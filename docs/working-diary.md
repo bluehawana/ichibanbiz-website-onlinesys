@@ -418,3 +418,25 @@ Owner is leaving Wix (renewal 17 Dec) and asked for everything the Wix plan offe
 Not exercised against the real services: Swish, WhatsApp Cloud API, live gift-card purchase, Resend/SMTP delivery.
 Not done: QR code for paying at the counter, partial refunds, floor plan, a certified cash register.
 
+
+## 2026-11-28 (cont.) — Pre-switch test pass on the demo; switch postponed
+
+Went through the Wix-to-our-server checklist against the real state, then tested every feature on
+demo.bluehawana.com. The switch itself is **not** done: the owner wants a test in the restaurant first.
+
+- **Checked:** ichiban.biz is registered at Cloudflare (not Wix) and mail runs through Cloudflare, so
+  cancelling Wix cannot take either. Wix menu (104 dishes, 18 sections) matches ours; no price differs.
+- **Server prep:** nginx answers ichiban.biz + www on :80 and :443 (bare domain → www), reached through the
+  cloudflared tunnel. Nightly backup of `data/` to `~/ichiban-backups` (30 days, same disk).
+- **Set up by the owner:** Gmail app password (mail from info@ichiban.biz works), company details.
+- **Tested live:** order → Stripe → Apple Pay payment → webhook → kitchen → emails → receipt → refund;
+  bookings; hours, closed days, pause, menu editor; discounts, tips, fee, gift cards, bonus; staff and time
+  clock; invoice drafts; reports and CSV; accounts; contact form; newsletter test send.
+- **Bug fixed:** price quotes shared the rate-limit counter with order attempts, so ten quick cart changes
+  blocked checkout. Quotes now count in their own bucket (`test/ratelimit.test.js`).
+- **Wix parity:** Google Maps, Facebook and Instagram links in every footer (Wix had them on all pages).
+- **Wording:** home and order page no longer say "pay in the restaurant" or promise Swish when orders are
+  paid online and Swish is off.
+
+65 tests. Open: Swish is requested but not active in Stripe; the Stripe webhook for www.ichiban.biz is
+created at the switch; the dashboard shows times in the device's timezone, not Swedish time.

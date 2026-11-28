@@ -199,13 +199,15 @@ function clientIp(req) {
   const fwd = local && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
   return fwd || sock;
 }
-function rateLimited(req, max = 20) {
-  const ip = clientIp(req);
+// Each bucket counts on its own: the cart asks for a price on every change ('quote'), and those calls must not
+// use up the few attempts a customer has for placing the order itself.
+function rateLimited(req, max = 20, bucket = 'post') {
+  const key = clientIp(req) + '|' + bucket;
   const now = Date.now();
-  const entry = rl.get(ip) || { t: now, n: 0 };
+  const entry = rl.get(key) || { t: now, n: 0 };
   if (now - entry.t > 60000) { entry.t = now; entry.n = 0; }
   entry.n++;
-  rl.set(ip, entry);
+  rl.set(key, entry);
   return entry.n > max;
 }
 

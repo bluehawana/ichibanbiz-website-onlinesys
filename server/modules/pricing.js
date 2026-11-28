@@ -266,7 +266,7 @@ module.exports = function init(ctx) {
   async function route(req, res, url, p) {
     // ---- public: price a cart before ordering
     if (p === '/api/quote' && req.method === 'POST') {
-      if (rateLimited(req, 120)) return sendJson(res, 429, { error: 'För många försök — vänta en stund.' }), true;
+      if (rateLimited(req, 120, 'quote')) return sendJson(res, 429, { error: 'För många försök — vänta en stund.' }), true;
       const body = await readJsonBody(req);
       try {
         const { subtotal } = ctx.buildLines(Array.isArray(body.items) ? body.items.slice(0, 60) : []);

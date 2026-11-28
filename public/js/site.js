@@ -123,6 +123,13 @@
       reviewSection.hidden = false;
     }
     if (cfg.hours && cfg.hours.open) { HOURS_OPEN = cfg.hours.open; renderHours(HOURS_OPEN); }
+    // web orders are paid online unless the owner allows paying in the restaurant: say so in "how it works"
+    const s3t = document.getElementById('step3-title'), s3d = document.getElementById('step3-desc');
+    if (s3t && s3d && (cfg.onlinePayment || cfg.swish) && !cfg.payAtRestaurant) {
+      s3t.textContent = '3 · Betala & hämta';
+      s3d.textContent = 'Betala säkert online när du beställer. Maten är nylagad när du kommer.';
+      if (window.I18N) window.I18N.refresh();
+    }
     showClosures(cfg.closures || []);
   }).catch(() => {});
 

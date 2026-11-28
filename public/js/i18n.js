@@ -50,6 +50,8 @@
     'Beställ online — hämta när det passar dig': 'Order online — pick up when it suits you',
     '1 · Välj dina rätter': '1 · Choose your dishes', '2 · Välj tid': '2 · Choose a time',
     '3 · Hämta & betala': '3 · Pick up & pay',
+    '3 · Betala & hämta': '3 · Pay & pick up',
+    'Betala säkert online när du beställer. Maten är nylagad när du kommer.': 'Pay securely online when you order. Your food is freshly made when you arrive.',
     'Starta en beställning': 'Start an order', 'Hitta hit': 'Find us',
     'Nära Liseberg och World of Volvo': 'Close to Liseberg and World of Volvo',
     'Ett stenkast bort — här hittar du riktigt god sushi.': 'Just a short walk away — where you\'ll find really good sushi.',
