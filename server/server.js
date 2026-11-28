@@ -63,6 +63,20 @@ const HOURS = {
   6: [13 * 60, 21 * 60], // lör
   0: [15 * 60, 21 * 60], // sön
 };
+// Online ordering window per weekday (pickup / arrival times offered). Defaults are the windows the
+// restaurant used on Wix; the dashboard can change them (settings.orderHours), likewise settings.openHours.
+const ORDER_HOURS = {
+  1: [11 * 60 + 30, 20 * 60 + 30], 2: [11 * 60 + 30, 20 * 60 + 30], 3: [11 * 60 + 30, 20 * 60 + 30], 4: [11 * 60 + 30, 20 * 60 + 30],
+  5: [11 * 60 + 30, 21 * 60 + 15], 6: [13 * 60 + 30, 21 * 60 + 15], 0: [15 * 60 + 20, 21 * 60 + 30],
+};
+function hoursFrom(custom, fallback, dow) {
+  const c = custom && custom[dow];
+  return Array.isArray(c) && c.length === 2 && c[0] >= 0 && c[1] <= 1440 && c[0] < c[1] ? c : fallback[dow];
+}
+// weekdays the restaurant is always closed (settings.closedDays, e.g. [1] = every Monday), set from the dashboard
+function closedDay(dow) { return Array.isArray(settings.closedDays) && settings.closedDays.includes(dow); }
+function openHours(dow) { return hoursFrom(settings.openHours, HOURS, dow); }
+function orderHours(dow) { return hoursFrom(settings.orderHours, ORDER_HOURS, dow); }
 const SLOT_STEP_MIN = 15;
 const MIN_LEAD_MIN = 30; // minimum preparation time
 
@@ -199,12 +213,13 @@ function rateLimited(req, max = 20) {
 function fmt2(n) { return String(n).padStart(2, '0'); }
 function slotsForDate(date, now) {
   const dow = date.getDay();
-  if (closureFor(isoDate(date))) return []; // closed that day: no pickup at all
-  const [open, close] = HOURS[dow];
+  if (closureFor(isoDate(date)) || closedDay(dow)) return []; // closed that day: no pickup at all
+  const [open, close] = orderHours(dow);
   const isToday = date.toDateString() === now.toDateString();
   const earliest = isToday ? (now.getHours() * 60 + now.getMinutes() + MIN_LEAD_MIN) : 0;
   const out = [];
-  for (let m = open; m <= close - 15; m += SLOT_STEP_MIN) {
+  // first slot = the window's start rounded up to a quarter; the window's end is itself a valid pickup time
+  for (let m = Math.ceil(open / SLOT_STEP_MIN) * SLOT_STEP_MIN; m <= close; m += SLOT_STEP_MIN) {
     if (m >= earliest) out.push(fmt2(Math.floor(m / 60)) + ':' + fmt2(m % 60));
   }
   return out;
@@ -259,6 +274,14 @@ setInterval(() => {
   for (const set of orderStreams.values()) for (const res of set) { try { res.write(': keepalive\n\n'); } catch { /* dropped */ } }
 }, 25000).unref();
 
+// ---------------------------------------------------------------- events for the feature modules (server/modules/*.js)
+// order:created (order, req) · order:paid (order) · order:status (order, previousStatus) · order:refunded (order)
+// reservation:created (reservation) · stripe:event (event)
+const listeners = {};
+function on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); }
+function emit(ev, ...args) { for (const fn of listeners[ev] || []) { try { const r = fn(...args); if (r && r.catch) r.catch((e) => console.error(`listener ${ev}:`, e.message)); } catch (e) { console.error(`listener ${ev}:`, e.message); } } }
+const services = {}; // modules publish helpers for each other here, looked up at call time: services.pricing, services.account, ...
+
 // ---------------------------------------------------------------- stripe (plain REST — no SDK)
 function stripeRequest(method, apiPath, formParams, extraHeaders) {
   return new Promise((resolve, reject) => {
@@ -297,38 +320,48 @@ function returnOrigin(req) {
   return o && /^https?:\/\/[^/\s]+$/.test(o) ? o : BASE_URL;
 }
 
-async function createCheckoutSession(order, origin = BASE_URL) {
+async function createCheckoutSession(order, origin = BASE_URL, idempotencyKey) {
   const params = {
     mode: 'payment',
     // no payment_method_types: the Stripe dashboard decides (cards, Apple Pay,
     // Google Pay, Klarna, ...) — enable/disable methods there, no code change.
     success_url: `${origin}/order?id=${order.id}&token=${order.token}`,
-    cancel_url: `${origin}/bestall?cancelled=1`,
+    cancel_url: idempotencyKey ? `${origin}/order?id=${order.id}&token=${order.token}` : `${origin}/bestall?cancelled=1`,
     'metadata[order_id]': order.id,
     locale: order.lang === 'en' ? 'en' : 'sv',
     expires_at: String(Math.floor(Date.now() / 1000) + 35 * 60), // 35 min (Stripe minimum is 30)
   };
   if (order.customer.email) params.customer_email = order.customer.email; // Stripe emails the receipt
-  order.lines.forEach((l, i) => {
-    params[`line_items[${i}][quantity]`] = String(l.qty);
-    params[`line_items[${i}][price_data][currency]`] = 'sek';
-    params[`line_items[${i}][price_data][unit_amount]`] = String(l.unitPrice * 100);
-    params[`line_items[${i}][price_data][product_data][name]`] = l.name + (l.option ? ` (${l.option})` : '');
-  });
+  const itemised = order.lines.reduce((sum, l) => sum + l.lineTotal, 0) === payable(order);
+  if (itemised) {
+    order.lines.forEach((l, i) => {
+      params[`line_items[${i}][quantity]`] = String(l.qty);
+      params[`line_items[${i}][price_data][currency]`] = 'sek';
+      params[`line_items[${i}][price_data][unit_amount]`] = String(l.unitPrice * 100);
+      params[`line_items[${i}][price_data][product_data][name]`] = l.name + (l.option ? ` (${l.option})` : '');
+    });
+  } else {
+    // a discount, fee, tip, gift card or bonus changed the sum: Stripe has no negative lines, so charge one amount
+    params['line_items[0][quantity]'] = '1';
+    params['line_items[0][price_data][currency]'] = 'sek';
+    params['line_items[0][price_data][unit_amount]'] = String(payable(order) * 100);
+    params['line_items[0][price_data][product_data][name]'] = `Ichiban Sushi — ${order.lang === 'en' ? 'order' : 'beställning'} #${pad3(order.number)}`;
+    params['line_items[0][price_data][product_data][description]'] = order.lines.map((l) => `${l.qty} × ${l.name}`).join(', ').slice(0, 480);
+  }
   // idempotency key: a network retry can never create two sessions for one order
-  const session = await stripeRequest('POST', '/v1/checkout/sessions', params, { 'Idempotency-Key': 'order-' + order.id });
+  const session = await stripeRequest('POST', '/v1/checkout/sessions', params, { 'Idempotency-Key': idempotencyKey || 'order-' + order.id });
   return session; // session.url is the hosted payment page
 }
 
 // Webhook-independent safety net: ask Stripe directly about a pending order.
 // Even if the webhook never arrives, a paid order becomes visible to the kitchen.
 async function reconcileOrder(o) {
-  if (!o || o.status !== 'pending_payment' || !o.stripeSessionId) return;
+  if (!o || o.paid || !o.stripeSessionId) return;
   try {
     const session = await stripeRequest('GET', `/v1/checkout/sessions/${o.stripeSessionId}`);
     if (session.payment_status === 'paid') {
       markOrderPaid(o.id, session.payment_intent);
-    } else if (session.status === 'expired') {
+    } else if (session.status === 'expired' && o.status === 'pending_payment') {
       o.status = 'cancelled';
       o.updatedAt = new Date().toISOString();
       saveJson('orders.json', orders);
@@ -412,19 +445,26 @@ function swishAlias(phone) {
   return /^46\d{8,10}$/.test(p) ? p : null;
 }
 
-async function createSwishPayment(order) {
-  const payerAlias = swishAlias(order.customer.phone);
-  if (!payerAlias) throw new Error('Ange ett svenskt mobilnummer för Swish.');
+// Two Swish flows, both approved by the customer with BankID inside the Swish app:
+//   same phone (inApp): no payer number is sent; Swish answers with a token and the site opens the Swish app
+//     directly with the amount filled in (swish://paymentrequest?token=...), then returns to the order page.
+//   other device: the request is pushed to the mobile number the customer typed, and they open Swish themselves.
+async function createSwishPayment(order, inApp) {
+  const payerAlias = inApp ? null : swishAlias(order.customer.phone);
+  if (!inApp && !payerAlias) throw new Error('Ange ett svenskt mobilnummer för Swish.');
   const uuid = crypto.randomUUID().replace(/-/g, '').toUpperCase();
-  await swishRequest('PUT', `/api/v2/paymentrequests/${uuid}`, {
+  const r = await swishRequest('PUT', `/api/v2/paymentrequests/${uuid}`, {
     payeePaymentReference: String(order.number).padStart(6, '0'),
     callbackUrl: `${BASE_URL}/api/swish/callback`,
-    payerAlias,
+    ...(payerAlias ? { payerAlias } : {}),
     payeeAlias: SWISH_PAYEE_ALIAS,
-    amount: String(order.total),
+    amount: String(payable(order)),
     currency: 'SEK',
     message: `Ichiban Sushi order #${pad3(order.number)}`,
   });
+  const token = inApp ? String((r.headers && r.headers.paymentrequesttoken) || '') : '';
+  if (inApp && !token) throw new Error('swish: no payment request token in the answer');
+  order.swishToken = token; // only needed until the customer has been sent to the app
   return uuid;
 }
 
@@ -450,7 +490,31 @@ function pad3(n) { const s = String(n); return s.length >= 3 ? s : ('000' + s).s
 // order activity log — a Wix-style timeline of what happened and when
 function logEvent(o, ev) { (o.events = o.events || []).push({ ev, t: new Date().toISOString() }); }
 
-function createOrder(body) {
+// Turn [{ id, qty, option }] into priced order lines. staff = true lets the till sell a dish marked sold out online.
+function buildLines(items, staff) {
+  const lines = [];
+  let subtotal = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') throw new Error('Okänd rätt i varukorgen.');
+    const it = ITEM_INDEX[String(raw.id)];
+    const o = ov(String(raw.id));
+    const qty = Math.max(1, Math.min(50, parseInt(raw.qty, 10) || 0));
+    if (!it || o.hidden || !qty) throw new Error('Okänd rätt i varukorgen.');
+    if (o.soldOut && !staff) throw new Error(`${it.name} är tyvärr slut just nu — ta bort den och försök igen.`);
+    const price = o.price != null ? o.price : it.price;
+    let option = null;
+    if (it.options && raw.option && it.options.choices.includes(String(raw.option))) option = String(raw.option);
+    lines.push({ id: it.id, name: it.name, name_en: it.name_en || '', hot: !!it.hot, qty, unitPrice: price, option, lineTotal: price * qty }); // name_en + hot: kitchen reads it in English and sees which lines go to the hot kitchen
+    subtotal += price * qty;
+  }
+  return { lines, subtotal };
+}
+// what is still to be charged for an order (older orders have no `due`: the whole total)
+function payable(o) { return o.due != null ? o.due : o.total; }
+
+function payAtRestaurantAllowed() { return !!settings.payAtRestaurant || !(ONLINE_PAYMENT || SWISH_ENABLED); }
+
+function createOrder(body, req) {
   const name = sanitizeStr(body.name, 80);
   const phone = sanitizeStr(body.phone, 30).replace(/[^\d+\s()-]/g, '');
   const email = sanitizeStr(body.email, 120);
@@ -473,23 +537,19 @@ function createOrder(body) {
     if (!slot || !slot.available) throw new Error('Tiden är tyvärr fullbokad — välj en annan ankomsttid.');
   }
 
-  const lines = [];
-  let total = 0;
-  for (const raw of items) {
-    const it = ITEM_INDEX[String(raw.id)];
-    const o = ov(String(raw.id));
-    const qty = Math.max(1, Math.min(50, parseInt(raw.qty, 10) || 0));
-    if (!it || o.hidden || !qty) throw new Error('Okänd rätt i varukorgen.');
-    if (o.soldOut) throw new Error(`${it.name} är tyvärr slut just nu — ta bort den och försök igen.`);
-    const price = o.price != null ? o.price : it.price;
-    let option = null;
-    if (it.options && raw.option && it.options.choices.includes(String(raw.option))) option = String(raw.option);
-    lines.push({ id: it.id, name: it.name, name_en: it.name_en || '', hot: !!it.hot, qty, unitPrice: price, option, lineTotal: price * qty }); // name_en + hot: kitchen reads it in English and sees which lines go to the hot kitchen
-    total += price * qty;
-  }
+  const { lines, subtotal } = buildLines(items);
+  // discounts, service fee, tip, gift card, bonus: the pricing module decides, and refuses a bad code with a message
+  const account = services.account ? services.account.fromRequest(req) : null;
+  const pr = services.pricing
+    ? services.pricing.quote({ subtotal, lines, coupon: body.coupon, tip: body.tip, giftCard: body.giftCard, usePoints: body.usePoints, serviceType: dineIn ? 'dinein' : 'pickup', pickupDate, pickupTime, phone, account })
+    : { subtotal, total: subtotal, due: subtotal };
+  const total = pr.total;
+  const covered = pr.due === 0 && total > 0; // a gift card / bonus pays for all of it: nothing left to charge
 
-  const wantsOnline = ONLINE_PAYMENT && body.paymentMethod === 'online';
-  const wantsSwish = SWISH_ENABLED && body.paymentMethod === 'swish';
+  // Online orders are paid on the website. "Pay in the restaurant" is only offered when the owner has switched it
+  // on in the dashboard (settings.payAtRestaurant) or when no online payment method is configured at all.
+  const wantsSwish = !covered && SWISH_ENABLED && body.paymentMethod === 'swish';
+  const wantsOnline = !covered && !wantsSwish && ONLINE_PAYMENT && (body.paymentMethod === 'online' || !payAtRestaurantAllowed());
   const id = crypto.randomUUID();
   const order = {
     id,
@@ -498,20 +558,34 @@ function createOrder(body) {
     createdAt: new Date().toISOString(),
     // pending_payment -> (webhook) -> new -> accepted -> ready -> done | cancelled
     status: (wantsOnline || wantsSwish) ? 'pending_payment' : 'new',
-    paid: false,
-    paymentMethod: wantsSwish ? 'swish' : wantsOnline ? 'online' : 'pickup',
+    paid: covered,
+    paymentMethod: covered ? 'giftcard' : wantsSwish ? 'swish' : wantsOnline ? 'online' : 'pickup',
+    source: 'online',
+    ...(account ? { accountId: account.id } : {}),
     serviceType: dineIn ? 'dinein' : 'pickup',
+    vatRate: vatRateFor({ serviceType: dineIn ? 'dinein' : 'pickup' }), // percent, fixed at the time of sale
     guests,
     lang: body.lang === 'en' ? 'en' : 'sv',
     customer: { name, phone, email },
     note,
     pickup: { date: pickupDate, time: pickupTime },
     lines,
+    // subtotal = the dishes; total = what the order costs after discount, fee and tip; due = what is still to be paid
+    // once a gift card or bonus has been taken off (equal to total when neither is used)
+    subtotal: pr.subtotal,
+    ...(pr.discount ? { discount: pr.discount } : {}),
+    ...(pr.serviceFee ? { serviceFee: pr.serviceFee, serviceFeeLabel: pr.serviceFeeLabel || '' } : {}),
+    ...(pr.tip ? { tip: pr.tip } : {}),
     total,
+    ...(pr.giftCard ? { giftCard: pr.giftCard } : {}),
+    ...(pr.points ? { points: pr.points } : {}),
+    due: pr.due,
     events: [{ ev: (wantsOnline || wantsSwish) ? 'awaiting_payment' : 'created', t: new Date().toISOString() }],
   };
   orders.push(order);
   saveJson('orders.json', orders);
+  if (services.pricing) { services.pricing.commit(order); saveJson('orders.json', orders); } // take the gift card / bonus / coupon use
+  if (body.newsletter && email && services.newsletter) { try { services.newsletter.subscribe(email, name, order.lang, 'checkout'); } catch (e) { console.error('newsletter:', e.message); } }
   if (dineIn) {
     // reserve the table immediately (counts toward capacity; no separate alarm —
     // the linked order is the thing the kitchen accepts)
@@ -538,7 +612,8 @@ function createOrder(body) {
     sendReceipt(order); // confirmation with receipt link (email/sms if configured)
     notifyStaffOrder(order); // alert the company inbox
   }
-  console.log(`ORDER #${order.number} (${order.serviceType}/${order.paymentMethod}) ${name} ${phone} — ${total} kr @ ${pickupDate} ${pickupTime}${dineIn ? ` · ${guests} gäster` : ''}`);
+  console.log(`ORDER #${order.number} (${order.serviceType}/${order.paymentMethod}) ${name} ${phone} — ${order.total} kr @ ${pickupDate} ${pickupTime}${dineIn ? ` · ${guests} gäster` : ''}`);
+  emit('order:created', order, req);
   return order;
 }
 
@@ -566,26 +641,49 @@ function markOrderPaid(orderId, paymentIntent, swishRef) {
   broadcast('order', publicAdminOrder(o)); // now the kitchen alarm rings
   sendReceipt(o);
   notifyStaffOrder(o); // alert the company inbox once payment is in
-  console.log(`PAID   #${o.number} — ${o.total} kr (Stripe)`);
+  console.log(`PAID   #${o.number} — ${o.total} kr (${swishRef ? 'Swish' : 'Stripe'})`);
+  emit('order:paid', o);
 }
 
 function publicAdminOrder(o) {
-  return { id: o.id, number: o.number, createdAt: o.createdAt, updatedAt: o.updatedAt || o.createdAt, status: o.status, paid: o.paid, refunded: !!o.refunded, canRefund: !!(o.paid && (o.paymentIntent || o.swishPaymentRef) && !o.refunded), paymentMethod: o.paymentMethod, paymentRef: o.paymentIntent || o.swishPaymentRef || '', serviceType: o.serviceType || 'pickup', guests: o.guests || 0, lang: o.lang || 'sv', customer: o.customer, note: o.note, pickup: o.pickup, lines: o.lines, total: o.total, events: o.events || [] };
+  return { id: o.id, number: o.number, createdAt: o.createdAt, updatedAt: o.updatedAt || o.createdAt, status: o.status, paid: o.paid, refunded: !!o.refunded, canRefund: !!(o.paid && (o.paymentIntent || o.swishPaymentRef) && !o.refunded), paymentMethod: o.paymentMethod, paymentRef: o.paymentIntent || o.swishPaymentRef || '', serviceType: o.serviceType || 'pickup', guests: o.guests || 0, lang: o.lang || 'sv', customer: o.customer, note: o.note, pickup: o.pickup, lines: o.lines, total: o.total, events: o.events || [], ...priceParts(o), source: o.source || 'online', counterPaid: !!o.counterPaid };
 }
 function publicCustomerOrder(o) {
-  return { number: o.number, status: o.status, paid: o.paid, refunded: !!o.refunded, paymentMethod: o.paymentMethod, serviceType: o.serviceType || 'pickup', guests: o.guests || 0, pickup: o.pickup, lines: o.lines, total: o.total, createdAt: o.createdAt };
+  return { number: o.number, status: o.status, paid: o.paid, refunded: !!o.refunded, paymentMethod: o.paymentMethod, serviceType: o.serviceType || 'pickup', guests: o.guests || 0, pickup: o.pickup, lines: o.lines, total: o.total, createdAt: o.createdAt, ...priceParts(o) };
 }
+// the money breakdown shown on receipts, the customer's page and the kitchen detail view
+function priceParts(o) {
+  const subtotal = o.subtotal != null ? o.subtotal : o.total;
+  const vatBase = o.total - (o.tip || 0); // a tip carries no VAT
+  return { subtotal, discount: o.discount || null, serviceFee: o.serviceFee || 0, serviceFeeLabel: o.serviceFeeLabel || '', tip: o.tip || 0,
+    giftCard: o.giftCard ? { code: maskCode(o.giftCard.code), amount: o.giftCard.amount } : null, points: o.points || null,
+    due: payable(o), vatRate: vatRateFor(o), vat: vatIn(vatBase, vatRateFor(o)) };
+}
+function maskCode(c) { const t = String(c || ''); return t.length > 4 ? '••••' + t.slice(-4) : t; }
 
 // ---------------------------------------------------------------- receipts (email/SMS — both optional)
 // Email via Resend (resend.com, RESEND_API_KEY + RECEIPT_FROM), SMS via 46elks
 // (46elks.com, ELKS_API_USER + ELKS_API_PASSWORD). Without keys: silently skipped —
 // Stripe's own receipt still covers online payments.
-const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
-const RECEIPT_FROM = process.env.RECEIPT_FROM || 'Ichiban Sushi <kvitto@ichiban.biz>';
+const mailer = require('./lib/mail')(process.env);
+const sendMail = mailer.sendMail; // Resend or SMTP, whichever is configured; resolves false when neither is
 const ELKS_USER = process.env.ELKS_API_USER || '';
 const ELKS_PASS = process.env.ELKS_API_PASSWORD || '';
 const SMS_ON_READY = process.env.SMS_ON_READY === '1'; // text the customer when food is ready
-const VAT_RATE = 0.12; // Swedish takeaway food VAT
+// VAT is included in every price; only the split differs. Sweden: food taken away is 6 % from 1 April 2026
+// to 31 December 2027 (12 % before and, as the law stands, after); food served in the restaurant is 12 %.
+// The dashboard can override both (settings.vat = { pickup, dinein }) if the rules change again.
+function vatRateFor(o) {
+  if (o && Number.isFinite(o.vatRate)) return o.vatRate; // stored on the order when it was placed
+  const dinein = o && o.serviceType === 'dinein';
+  const custom = settings.vat && settings.vat[dinein ? 'dinein' : 'pickup'];
+  if (Number.isFinite(custom) && custom >= 0 && custom <= 30) return custom;
+  if (dinein) return 12;
+  const day = isoDate(o && o.createdAt ? new Date(o.createdAt) : new Date());
+  return day >= '2026-04-01' && day <= '2027-12-31' ? 6 : 12;
+}
+// VAT contained in an amount that already includes it
+function vatIn(amount, ratePercent) { return Math.round(amount * ratePercent / (100 + ratePercent)); }
 
 function httpsJson(hostname, apiPath, headers, body) {
   return new Promise((resolve, reject) => {
@@ -602,11 +700,10 @@ function httpsJson(hostname, apiPath, headers, body) {
 // company inbox that gets an alert on every new order/booking (like Wix's staff email)
 const NOTIFY_EMAIL = process.env.NOTIFY_EMAIL || '';
 const esc2 = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function notifyEmail() { return (settings.notifyEmail || NOTIFY_EMAIL || '').trim(); } // company inbox: dashboard setting, else env
 function staffEmail(subject, html) {
-  if (!RESEND_API_KEY || !NOTIFY_EMAIL) return; // needs Resend + a company inbox configured
-  const body = JSON.stringify({ from: RECEIPT_FROM, to: NOTIFY_EMAIL.split(',').map((s) => s.trim()).filter(Boolean), subject, html });
-  httpsJson('api.resend.com', '/emails', { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }, body)
-    .then(() => console.log('STAFF NOTIFY:', subject)).catch((e) => console.error('staff notify failed:', e.message));
+  if (!mailer.configured || !notifyEmail()) return; // needs a mail transport + a company inbox
+  sendMail({ to: notifyEmail(), subject, html });
 }
 function notifyStaffOrder(o) {
   const rows = o.lines.map((l) => `<tr><td style="padding:4px 0">${l.hot ? '🔥 ' : ''}${l.qty} × ${esc2(l.name)}${l.option ? ' · ' + esc2(l.option) : ''}</td><td align="right">${l.lineTotal} kr</td></tr>`).join('');
@@ -632,10 +729,25 @@ function notifyStaffBooking(r) {
       ${r.note ? `<tr><td style="padding:2px 14px 2px 0;color:#666">Meddelande</td><td>${esc2(r.note)}</td></tr>` : ''}</table>
     <p style="margin-top:12px"><a href="${BASE_URL}/admin" style="background:#8a0018;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block">Öppna köksskärmen</a></p></div>`);
 }
+// discount / fee / tip / gift card / bonus rows for the emails (nothing when the order has none)
+function extraRows(o, en) {
+  const pp = priceParts(o); const r = [];
+  const row = (label, amount) => `<tr><td>${esc2(label)}</td><td align="right">${amount} kr</td></tr>`;
+  if (pp.discount || pp.serviceFee || pp.tip) r.push(row(en ? 'Subtotal' : 'Delsumma', pp.subtotal));
+  if (pp.discount) r.push(row((en ? 'Discount' : 'Rabatt') + ' — ' + ((en && pp.discount.label_en) || pp.discount.label || ''), '−' + pp.discount.amount));
+  if (pp.serviceFee) r.push(row(pp.serviceFeeLabel || (en ? 'Service fee' : 'Serviceavgift'), pp.serviceFee));
+  if (pp.tip) r.push(row(en ? 'Tip' : 'Dricks', pp.tip));
+  if (pp.giftCard) r.push(row((en ? 'Gift card ' : 'Presentkort ') + pp.giftCard.code, '−' + pp.giftCard.amount));
+  if (pp.points) r.push(row(en ? 'Bonus used' : 'Använd bonus', '−' + pp.points.value));
+  if (pp.giftCard || pp.points) r.push(row(en ? 'Left to pay' : 'Kvar att betala', pp.due));
+  return r.join('');
+}
+// the customer's printable receipt page (server/modules/receipt.js); `lang` also switches the order's language
+function receiptUrl(o, lang) { return `${BASE_URL}/kvitto?id=${o.id}&token=${o.token}${lang ? '&lang=' + lang : ''}`; }
 function receiptHtml(o) {
   const en = o.lang === 'en';
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const vat = Math.round(o.total * VAT_RATE / (1 + VAT_RATE));
+  const vat = priceParts(o).vat;
   const rows = o.lines.map((l) => `<tr><td style="padding:6px 0">${l.qty} × ${esc(l.name)}${l.option ? ' · ' + esc(l.option) : ''}</td><td align="right">${l.lineTotal} kr</td></tr>`).join('');
   return `<div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;color:#26211a">
     <div style="text-align:center;padding:6px 0 14px"><img src="${BASE_URL}/assets/img/site/logo-192.png" alt="Ichiban Sushi" width="84" height="84" style="display:inline-block"></div>
@@ -651,27 +763,25 @@ function receiptHtml(o) {
       ${o.serviceType === 'dinein' ? `<p style="font-size:13px;color:#666">${en ? 'Your table is reserved — the food is served shortly after you arrive.' : 'Ert bord är reserverat — maten serveras strax efter att ni kommit.'}</p>` : ''}
       <table width="100%" style="border-top:1px solid #ddd;border-bottom:1px solid #ddd;margin:12px 0;font-size:14px">${rows}</table>
       <table width="100%" style="font-size:14px">
-        <tr><td>${en ? 'VAT (12%) included' : 'Varav moms (12 %)'}</td><td align="right">${vat} kr</td></tr>
+        ${extraRows(o, en)}
+        <tr><td>${en ? `VAT (${vatRateFor(o)}%) included` : `Varav moms (${vatRateFor(o)} %)`}</td><td align="right">${vat} kr</td></tr>
         <tr><td style="font-size:17px;font-weight:bold;padding-top:6px">${en ? 'Total' : 'Summa'}</td><td align="right" style="font-size:17px;font-weight:bold;padding-top:6px">${o.total} kr</td></tr>
       </table>
       <p style="font-size:13px;color:#666">${o.paid ? (en ? 'Paid online.' : 'Betald online.') : (en ? 'Payment at pickup (card/Swish).' : 'Betalas vid avhämtning (kort/Swish).')}
       ${en ? 'Order status' : 'Beställningsstatus'}: <a href="${BASE_URL}/order?id=${o.id}&token=${o.token}" style="color:#8a0018">${BASE_URL}/order</a></p>
-      <p style="font-size:12px;color:#999">${en ? 'Digital receipt — nothing to print. Welcome back!' : 'Digitalt kvitto — inget att skriva ut. Välkommen åter!'} いらっしゃいませ</p>
+      <p style="margin:18px 0"><a href="${receiptUrl(o, o.lang)}" style="background:#8a0018;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:14px">${en ? 'Download receipt' : 'Ladda ner kvitto'}</a></p>
+      <p style="font-size:13px;color:#666">${en ? `Föredrar du svenska? <a href="${receiptUrl(o, 'sv')}" style="color:#8a0018">Visa på svenska</a>` : `Prefer English? <a href="${receiptUrl(o, 'en')}" style="color:#8a0018">View this in English</a>`}</p>
+      <p style="font-size:12px;color:#999">${en ? 'Questions about your order? Reply to this email or call 031-83 17 86. Welcome back!' : 'Frågor om din beställning? Svara på det här mejlet eller ring 031-83 17 86. Välkommen åter!'} いらっしゃいませ</p>
     </div>
   </div>`;
 }
 
 function sendReceipt(o) {
-  if (RESEND_API_KEY && o.customer.email) {
+  if (mailer.configured && o.customer.email) {
     const en = o.lang === 'en';
-    const body = JSON.stringify({
-      from: RECEIPT_FROM, to: [o.customer.email],
-      subject: en ? `Receipt — order #${pad3(o.number)}, Ichiban Sushi` : `Kvitto — beställning #${pad3(o.number)}, Ichiban Sushi`,
-      html: receiptHtml(o),
-    });
-    httpsJson('api.resend.com', '/emails', { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }, body)
-      .then(() => console.log(`RECEIPT emailed for #${o.number}`))
-      .catch((e) => console.error('receipt email failed:', e.message));
+    sendMail({ to: o.customer.email,
+      subject: en ? `Order confirmation #${pad3(o.number)} — Ichiban Sushi` : `Orderbekräftelse #${pad3(o.number)} — Ichiban Sushi`,
+      html: receiptHtml(o) }).then((ok) => { if (ok) { o.confirmationSentAt = new Date().toISOString(); saveJson('orders.json', orders); } });
   }
 }
 
@@ -701,8 +811,8 @@ function bookedGuestsAt(date, startMin) {
 function bookingSlots(dateStr, guests) {
   const d = new Date(dateStr + 'T12:00');
   if (isNaN(d)) return null;
-  if (closureFor(dateStr)) return []; // closed: nothing bookable
-  const [open, close] = HOURS[d.getDay()];
+  if (closureFor(dateStr) || closedDay(d.getDay())) return []; // closed: nothing bookable
+  const [open, close] = openHours(d.getDay());
   const now = new Date();
   const isToday = d.toDateString() === now.toDateString();
   const earliest = isToday ? now.getHours() * 60 + now.getMinutes() + MIN_LEAD_MIN : 0;
@@ -728,8 +838,8 @@ function createReservation(body) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) throw new Error('Ogiltigt datum eller tid.');
   const d = new Date(date + 'T' + time);
   if (isNaN(d) || d < new Date()) throw new Error('Tiden har redan passerat.');
-  if (closureFor(date)) throw new Error('Vi håller stängt den dagen.');
-  const [open, close] = HOURS[d.getDay()];
+  if (closureFor(date) || closedDay(d.getDay())) throw new Error('Vi håller stängt den dagen.');
+  const [open, close] = openHours(d.getDay());
   const [th, tm] = time.split(':').map(Number);
   const mins = th * 60 + tm;
   if (mins < open || mins > close - 45) throw new Error('Utanför våra öppettider.');
@@ -750,6 +860,7 @@ function createReservation(body) {
   broadcast('reservation', r);
   notifyStaffBooking(r); // alert the company inbox
   console.log(`RESERVATION ${name} ${guests}p @ ${date} ${time}`);
+  emit('reservation:created', r);
   return r;
 }
 
@@ -763,23 +874,18 @@ function notifyReservation(r) {
     : (en ? `Ichiban Sushi: we could not confirm your booking ${r.date} ${r.time}. Please call 031-83 17 86.`
           : `Ichiban Sushi: vi kunde tyvärr inte bekräfta er bokning ${r.date} kl ${r.time}. Ring oss gärna på 031-83 17 86.`);
   sendSms(r.phone, smsText);
-  if (RESEND_API_KEY && r.email) {
+  if (mailer.configured && r.email) {
     const subject = confirmed
       ? (en ? 'Table confirmed — Ichiban Sushi' : 'Bordsbokning bekräftad — Ichiban Sushi')
       : (en ? 'About your booking — Ichiban Sushi' : 'Om din bokning — Ichiban Sushi');
-    const body = JSON.stringify({
-      from: RECEIPT_FROM, to: [r.email], subject,
-      html: `<div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;color:#26211a">
+    sendMail({ to: r.email, subject, html: `<div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;color:#26211a">
         <div style="text-align:center;padding:6px 0 14px"><img src="${BASE_URL}/assets/img/site/logo-192.png" alt="Ichiban Sushi" width="84" height="84" style="display:inline-block"></div>
         <div style="background:#8a0018;color:#fff;border-radius:10px;padding:18px 22px">
           <div style="font-size:22px;font-weight:bold">Ichiban Sushi</div>
           <div style="opacity:.85;font-size:13px">Södra Vägen 91, 412 63 Göteborg · 031-83 17 86</div>
         </div>
         <div style="padding:20px 6px"><p style="font-size:16px">${smsText.replace('Ichiban Sushi: ', '')}</p></div>
-      </div>`,
-    });
-    httpsJson('api.resend.com', '/emails', { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }, body)
-      .catch((e) => console.error('booking email failed:', e.message));
+      </div>` });
   }
 }
 
@@ -790,6 +896,7 @@ const MIME = {
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg',
 };
+const htmlFilters = []; // modules may rewrite public HTML on the way out (SEO tags, shared navigation, ...)
 function serveStatic(res, baseDir, urlPath, fallback) {
   let p = decodeURIComponent(urlPath.split('?')[0]);
   if (p.endsWith('/')) p += 'index.html';
@@ -803,6 +910,11 @@ function serveStatic(res, baseDir, urlPath, fallback) {
       return res.end('<!doctype html><meta charset="utf-8"><title>404</title><p style="font-family:sans-serif;padding:3em">Sidan finns inte. <a href="/">Till startsidan</a>');
     }
     const ext = path.extname(file);
+    if (ext === '.html' && htmlFilters.length) {
+      let html = data.toString('utf8');
+      for (const f of htmlFilters) { try { html = f(html, p) || html; } catch (e) { console.error('html filter:', e.message); } }
+      data = Buffer.from(html, 'utf8');
+    }
     const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream' };
     if (/\/assets\//.test(p) || ext === '.woff2') headers['Cache-Control'] = 'public, max-age=604800';
     else headers['Cache-Control'] = 'no-cache';
@@ -811,12 +923,37 @@ function serveStatic(res, baseDir, urlPath, fallback) {
   });
 }
 
+// ---------------------------------------------------------------- feature modules
+// Every file in server/modules exports init(ctx) -> { route?(req, res, url, pathname) -> true when it answered }.
+// Modules own their data files and routes; the core above stays the ordering/booking engine.
+const ctx = {
+  fs, path, crypto, http, https, env: process.env, ROOT, DATA_DIR, PUBLIC_DIR, ADMIN_DIR, BASE_URL,
+  loadJson, saveJson, sendJson, readBody, readJsonBody, sanitizeStr, parseCookies, isAdmin, rateLimited, RATE_MAX, clientIp, hmac, timingEqual,
+  pad3, fmt2, isoDate, esc: esc2, logEvent, broadcast, on, emit, services, htmlFilters, serveStatic, MIME,
+  sendMail, mailer, notifyEmail, sendSms, smsConfigured: Boolean(ELKS_USER && ELKS_PASS), stripeRequest, returnOrigin,
+  ONLINE_PAYMENT, SWISH_ENABLED, vatRateFor, vatIn, MIN_LEAD_MIN, SLOT_STEP_MIN,
+  get orders() { return orders; }, get reservations() { return reservations; }, get settings() { return settings; }, get closures() { return closures; },
+  saveOrders() { saveJson('orders.json', orders); }, saveReservations() { saveJson('reservations.json', reservations); }, saveSettings() { saveJson('settings.json', settings); },
+  get MENU() { return MENU; }, ITEM_INDEX, ov, publicMenu, publicAdminOrder, publicCustomerOrder, nextOrderNumber, markOrderPaid, cancelLinkedReservation,
+  openHours, orderHours, closedDay, closureFor, pickupSlots, bookingSlots, buildLines, payable, priceParts, HOURS, ORDER_HOURS, receiptHtml, receiptUrl,
+};
+const modules = [];
+const MODULE_DIR = path.join(__dirname, 'modules');
+if (fs.existsSync(MODULE_DIR)) {
+  for (const f of fs.readdirSync(MODULE_DIR).filter((x) => x.endsWith('.js')).sort()) {
+    const m = require(path.join(MODULE_DIR, f))(ctx);
+    if (m) modules.push(m);
+  }
+}
+
 // ---------------------------------------------------------------- router
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
 
   try {
+    for (const m of modules) if (m.route && await m.route(req, res, url, p)) return;
+
     // ---------- public API
     if (p === '/api/menu' && req.method === 'GET') return sendJson(res, 200, publicMenu());
     if (p === '/api/config' && req.method === 'GET') {
@@ -827,6 +964,9 @@ const server = http.createServer(async (req, res) => {
         reviewUrl: REVIEW_URL || (GOOGLE_PLACE_ID ? `https://search.google.com/local/writereview?placeid=` : null),
         closures: upcomingClosures().map(publicClosure), // current + future closed periods, for the site's notice
         orderingPaused: !!settings.orderingPaused, pauseMessage: settings.pauseMessage || '', pauseMessage_en: settings.pauseMessage_en || '',
+        payAtRestaurant: payAtRestaurantAllowed(),
+        hours: { open: [0, 1, 2, 3, 4, 5, 6].map((d) => (closedDay(d) ? null : openHours(d))), order: [0, 1, 2, 3, 4, 5, 6].map((d) => (closedDay(d) ? null : orderHours(d))) }, // index 0 = Sunday, minutes from midnight, null = closed that weekday
+        extras: services.pricing ? services.pricing.publicConfig() : null,
       });
     }
 
@@ -856,11 +996,12 @@ const server = http.createServer(async (req, res) => {
       if (settings.orderingPaused) return sendJson(res, 503, { error: settings.pauseMessage || 'Vi tar tyvärr inte emot beställningar just nu — ring oss på 031-83 17 86.' });
       const body = await readJsonBody(req);
       try {
-        const order = createOrder(body);
+        const order = createOrder(body, req);
         let payUrl = null;
         if (order.paymentMethod === 'swish') {
           try {
-            order.swishId = await createSwishPayment(order);
+            try { order.swishId = await createSwishPayment(order, body.swishFlow === 'app'); }
+            catch (e) { if (body.swishFlow !== 'app') throw e; order.swishId = await createSwishPayment(order, false); } // app hand-over refused: push to the phone number instead
             saveJson('orders.json', orders);
           } catch (e) {
             console.error('swish payment request failed:', e.message);
@@ -892,7 +1033,7 @@ const server = http.createServer(async (req, res) => {
             broadcast('order', publicAdminOrder(order));
           }
         }
-        return sendJson(res, 201, { id: order.id, token: order.token, number: order.number, total: order.total, pickup: order.pickup, payUrl, swishPending: order.paymentMethod === 'swish' && order.status === 'pending_payment' });
+        return sendJson(res, 201, { id: order.id, token: order.token, number: order.number, total: order.total, pickup: order.pickup, payUrl, swishPending: order.paymentMethod === 'swish' && order.status === 'pending_payment', swishToken: (order.paymentMethod === 'swish' && order.swishToken) || '' });
       } catch (e) { return sendJson(res, 400, { error: e.message }); }
     }
 
@@ -914,6 +1055,7 @@ const server = http.createServer(async (req, res) => {
       }
       let event;
       try { event = JSON.parse(raw); } catch { return sendJson(res, 400, { error: 'bad json' }); }
+      emit('stripe:event', event);
       if (event.type === 'checkout.session.completed') {
         const obj = event.data && event.data.object;
         const orderId = obj && obj.metadata && obj.metadata.order_id;
@@ -922,7 +1064,7 @@ const server = http.createServer(async (req, res) => {
       if (event.type === 'checkout.session.expired') {
         const orderId = event.data && event.data.object && event.data.object.metadata && event.data.object.metadata.order_id;
         const o = orders.find((x) => x.id === orderId);
-        if (o && o.status === 'pending_payment') {
+        if (o && o.status === 'pending_payment' && (!o.stripeSessionId || o.stripeSessionId === event.data.object.id)) {
           o.status = 'cancelled';
           saveJson('orders.json', orders);
           cancelLinkedReservation(o);
@@ -943,13 +1085,28 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { const set = orderStreams.get(o.id); if (set) { set.delete(res); if (!set.size) orderStreams.delete(o.id); } });
       return;
     }
+    const mPay = p.match(/^\/api\/orders\/([a-f0-9-]+)\/pay$/);
+    if (mPay && req.method === 'POST') {
+      if (rateLimited(req, RATE_MAX)) return sendJson(res, 429, { error: 'För många försök — vänta en stund.' });
+      const o = orders.find(x => x.id === mPay[1]);
+      if (!o || !timingEqual(url.searchParams.get('token') || '', o.token)) return sendJson(res, 404, { error: 'not found' });
+      if (!ONLINE_PAYMENT) return sendJson(res, 503, { error: 'Onlinebetalning är inte tillgänglig just nu.' });
+      if (o.paid || o.refunded || o.status === 'cancelled' || payable(o) <= 0) return sendJson(res, 400, { error: 'Beställningen behöver inte betalas.' });
+      try {
+        const session = await createCheckoutSession(o, returnOrigin(req), 'pay-' + o.id + '-' + Date.now());
+        o.stripeSessionId = session.id; o.paymentMethod = 'online';
+        saveJson('orders.json', orders);
+        return sendJson(res, 200, { payUrl: session.url });
+      } catch (e) { console.error('late payment checkout failed:', e.message); return sendJson(res, 502, { error: 'Betalningen kunde inte startas — försök igen om en stund.' }); }
+    }
     const mOrder = p.match(/^\/api\/orders\/([a-f0-9-]+)$/);
     if (mOrder && req.method === 'GET') {
       const o = orders.find(x => x.id === mOrder[1]);
       if (!o || !timingEqual(url.searchParams.get('token') || '', o.token)) return sendJson(res, 404, { error: 'not found' });
       // confirm payment even if the callback/webhook is late or missing
       if (o.status === 'pending_payment') await (o.swishId ? reconcileSwishOrder(o) : reconcileOrder(o));
-      return sendJson(res, 200, publicCustomerOrder(o));
+      else if (!o.paid && o.stripeSessionId && ONLINE_PAYMENT) await reconcileOrder(o); // paid afterwards from the order page
+      return sendJson(res, 200, { ...publicCustomerOrder(o), canPayOnline: ONLINE_PAYMENT && !o.paid && !o.refunded && o.status !== 'cancelled' && o.status !== 'pending_payment' && payable(o) > 0 });
     }
 
     if (p === '/api/reservations' && req.method === 'POST') {
@@ -1076,12 +1233,22 @@ const server = http.createServer(async (req, res) => {
         const o = orders.find(x => x.id === mStatus[1]);
         const allowed = ['new', 'accepted', 'ready', 'done', 'cancelled'];
         if (!o || !allowed.includes(body.status)) return sendJson(res, 400, { error: 'bad request' });
+        const prevStatus = o.status;
         o.status = body.status;
         logEvent(o, body.status);
         o.updatedAt = new Date().toISOString();
         saveJson('orders.json', orders);
         broadcast('order-status', { id: o.id, status: o.status });
         if (o.status === 'cancelled') cancelLinkedReservation(o);
+        if (prevStatus !== o.status) emit('order:status', o, prevStatus);
+        if (body.status === 'ready' && prevStatus !== 'ready' && mailer.configured && o.customer && o.customer.email) {
+          const en = o.lang === 'en'; const dine = o.serviceType === 'dinein';
+          sendMail({ to: o.customer.email,
+            subject: en ? `Your order #${pad3(o.number)} is ready — Ichiban Sushi` : `Din beställning #${pad3(o.number)} är klar — Ichiban Sushi`,
+            html: `<div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;color:#26211a"><div style="background:#8a0018;color:#fff;border-radius:10px;padding:18px 22px"><div style="font-size:22px;font-weight:bold">Ichiban Sushi</div><div style="opacity:.85;font-size:13px">Södra Vägen 91, 412 63 Göteborg · 031-83 17 86</div></div>
+              <div style="padding:20px 6px"><p style="font-size:18px"><b>#${pad3(o.number)}</b> — ${dine ? (en ? 'your food is ready and will be served at your table.' : 'maten är klar och serveras vid ert bord.') : (en ? 'your food is ready for pickup. Welcome!' : 'maten är klar att hämtas. Välkommen!')}</p>
+              <p style="font-size:13px;color:#666"><a href="${receiptUrl(o, o.lang)}" style="color:#8a0018">${en ? 'Receipt' : 'Kvitto'}</a></p></div></div>` });
+        }
         if (body.status === 'ready' && SMS_ON_READY) {
           sendSms(o.customer.phone, o.lang === 'en'
             ? `Ichiban Sushi: your order #${pad3(o.number)} is ready for pickup!`
@@ -1105,7 +1272,7 @@ const server = http.createServer(async (req, res) => {
               originalPaymentReference: o.swishPaymentRef,
               callbackUrl: `${BASE_URL}/api/swish/callback`,
               payerAlias: SWISH_PAYEE_ALIAS,
-              amount: String(o.total),
+              amount: String(payable(o)),
               currency: 'SEK',
               message: `Återbetalning order #${pad3(o.number)}`,
             });
@@ -1123,6 +1290,7 @@ const server = http.createServer(async (req, res) => {
           logEvent(o, 'refunded'); saveJson('orders.json', orders);
           broadcast('order-status', { id: o.id, status: o.status }); // updates the kitchen list and the customer page
           console.log(`REFUND #${o.number} — ${o.total} kr (${refund.id})`);
+          emit('order:refunded', o);
           return sendJson(res, 200, { ok: true, refundId: refund.id });
         } catch (e) {
           console.error('refund failed:', e.message);

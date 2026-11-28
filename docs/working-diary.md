@@ -387,3 +387,34 @@ Printer confirmed: Star Micronics TSP143III (Bluetooth, with Zettle). For fully
 silent auto-print (no dialog) the LAN/Ethernet TSP143III variant supports Star
 WebPRNT/CloudPRNT — could POST tickets straight to the printer's IP; offered as
 a next step if they network it.
+
+## 2026-11-28 — Wix parity build, VAT split, new server
+
+Owner is leaving Wix (renewal 17 Dec) and asked for everything the Wix plan offers, plus fixes.
+
+- **Structure:** `server/modules/*.js` loaded at start with a shared `ctx`; `admin/app.js` exposes
+  `IchibanAdmin.registerTab`; `admin/kit.js` is the shared UI kit. Core emits `order:created/paid/status/refunded`.
+- **Checkout extras** (`pricing.js`): discount codes, automatic discounts (weekday/time/service type), tips, service
+  fee, gift cards (issued in the restaurant or bought over Stripe), bonus credit per phone number (spendable only
+  when logged in), cart suggestions. One discount per order, the larger wins. Everything off by default except
+  suggestions.
+- **VAT:** takeaway 6 % (1 Apr 2026 – 31 Dec 2027), eat-in 12 %; stored per order; receipts, reports and invoices
+  split per rate. Source: Skatteverket, "Livsmedelsmomsen sänks till 6 procent".
+- **Payment:** web orders are paid online; pay-in-restaurant is a dashboard switch (off). "Pay now" on the order
+  page for unpaid orders. Swish same-phone flow opens the app with a token.
+- **Email:** `server/lib/mail.js` (Resend or SMTP). Confirmation from info@ichiban.biz with receipt link and
+  language switch; "ready" email. `/kvitto` is the printable receipt.
+- **Hours:** weekday hours, closed weekdays and ordering windows are settings; default ordering windows are the
+  ones Wix had (Mon–Thu 11:30–20:30, Fri 11:30–21:15, Sat 13:30–21:15, Sun 15:20–21:30). Public pages read them.
+- **Back office** (`backoffice.js`): till/phone orders, calendar, reports + CSV + day report, staff timeclock and
+  pay summary, invoices with gap-free numbers.
+- **Customers/marketing** (`marketing.js`): accounts, contact form + inbox, newsletter + campaigns, WhatsApp links.
+- **SEO** (`seo.js`): robots, sitemap, canonical/OG/JSON-LD, 301s from the Wix addresses (/menu, /bokning, /tamed,
+  /eathere, /experiences, /about).
+- Menu: added Sparris roll, Super sparris roll, Tempura kyckling vårrullar, Ichiban special (on Wix, missing here).
+- Deploy target is now the Prepaid-Host server in Frankfurt (204.11.1.37); AlphaVPS is retired.
+
+63 tests (smoke 24, extras 14, backoffice 11, marketing 14). Screens checked in a browser on a local server.
+Not exercised against the real services: Swish, WhatsApp Cloud API, live gift-card purchase, Resend/SMTP delivery.
+Not done: QR code for paying at the counter, partial refunds, floor plan, a certified cash register.
+

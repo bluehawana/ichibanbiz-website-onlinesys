@@ -80,9 +80,22 @@
       <p style="margin-top:0.4rem"><strong>${L.total}</strong> ${o.total} kr — ${o.refunded ? (lang === 'en' ? 'refunded ↩' : 'återbetald ↩') : o.paid ? L.paid : L.paylater}</p>
       <div style="text-align:left;margin-top:1.4rem" class="muted">
         ${o.lines.map((l) => `<div style="display:flex;justify-content:space-between;padding:0.25rem 0"><span>${l.qty} × ${esc(l.name)}${l.option ? ' · ' + esc(l.option) : ''}</span><span>${l.lineTotal} kr</span></div>`).join('')}
-        <div style="display:flex;justify-content:space-between;padding:0.35rem 0;border-top:1px dashed var(--line);margin-top:0.4rem;font-size:0.9rem"><span>${lang === 'en' ? 'VAT (12%) included' : 'Varav moms (12 %)'}</span><span>${Math.round(o.total * 0.12 / 1.12)} kr</span></div>
+        ${(() => { // discount, fee, tip, gift card, bonus — only the rows this order actually has
+          const en = lang === 'en'; const r = [];
+          const row = (label, amount, strong) => `<div style="display:flex;justify-content:space-between;padding:0.2rem 0;font-size:0.92rem${strong ? ';font-weight:700;color:var(--ink)' : ''}"><span>${esc(label)}</span><span>${amount} kr</span></div>`;
+          if (o.discount || o.serviceFee || o.tip) r.push(`<div style="border-top:1px dashed var(--line);margin-top:0.4rem;padding-top:0.3rem">${row(en ? 'Subtotal' : 'Delsumma', o.subtotal)}</div>`);
+          if (o.discount) r.push(row((en ? 'Discount' : 'Rabatt') + ' — ' + ((en && o.discount.label_en) || o.discount.label || ''), '−' + o.discount.amount));
+          if (o.serviceFee) r.push(row(o.serviceFeeLabel || (en ? 'Service fee' : 'Serviceavgift'), o.serviceFee));
+          if (o.tip) r.push(row(en ? 'Tip' : 'Dricks', o.tip));
+          if (o.giftCard) r.push(row((en ? 'Gift card ' : 'Presentkort ') + o.giftCard.code, '−' + o.giftCard.amount));
+          if (o.points) r.push(row(en ? 'Bonus used' : 'Använd bonus', '−' + o.points.value));
+          if (o.giftCard || o.points) r.push(row(en ? 'Left to pay' : 'Kvar att betala', o.due, true));
+          return r.join('');
+        })()}
+        <div style="display:flex;justify-content:space-between;padding:0.35rem 0;border-top:1px dashed var(--line);margin-top:0.4rem;font-size:0.9rem"><span>${lang === 'en' ? `VAT (${o.vatRate}%) included` : `Varav moms (${o.vatRate} %)`}</span><span>${o.vat} kr</span></div>
       </div>
-      <button class="btn btn-ghost" onclick="window.print()" style="margin-top:1.4rem;font-size:0.9rem;padding:0.6rem 1.3rem">${lang === 'en' ? '🖨 Print receipt' : '🖨 Skriv ut kvitto'}</button>
+      ${o.canPayOnline ? `<button class="btn btn-primary" id="pay-now" style="margin-top:1.4rem;width:100%">${lang === 'en' ? `Pay now — ${o.due} kr` : `Betala nu — ${o.due} kr`}</button><p class="muted" style="font-size:0.85rem;margin-top:0.4rem">${lang === 'en' ? 'Card, Apple Pay or Google Pay on Stripe\'s secure page.' : 'Kort, Apple Pay eller Google Pay på Stripes säkra sida.'}</p>` : ''}
+      <a class="btn btn-ghost" href="/kvitto?id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}&lang=${lang === 'en' ? 'en' : 'sv'}" target="_blank" rel="noopener" style="margin-top:1.4rem;font-size:0.9rem;padding:0.6rem 1.3rem">${lang === 'en' ? '⬇ Receipt (PDF / print)' : '⬇ Kvitto (PDF / utskrift)'}</a>
       ${(o.status === 'done' || o.status === 'ready') && window.__reviewUrl ? `
       <div style="border-top:1px solid var(--line);margin-top:1.6rem;padding-top:1.4rem">
         <span class="review-stars" aria-hidden="true" style="font-size:1.2rem">★★★★★</span>
@@ -90,6 +103,15 @@
         <a class="review-cta" href="${window.__reviewUrl}" target="_blank" rel="noopener" style="font-size:0.92rem;padding:0.65rem 1.3rem"><span class="g">G</span> ${lang === 'en' ? 'Review us on Google' : 'Lämna ett omdöme'}</a>
       </div>` : ''}
       <p class="form-note" style="margin-top:1.2rem">Södra Vägen 91, Göteborg · <a href="tel:+4631831786" style="color:var(--aka-ink)">031-83 17 86</a><br>${L.save}</p>`;
+    const payBtn = document.getElementById('pay-now');
+    if (payBtn) payBtn.addEventListener('click', async () => {
+      payBtn.disabled = true;
+      try {
+        const r = await fetch(`/api/orders/${encodeURIComponent(id)}/pay?token=${encodeURIComponent(token)}`, { method: 'POST' });
+        const d = await r.json();
+        if (r.ok && d.payUrl) location.href = d.payUrl; else { payBtn.disabled = false; alert(d.error || 'Error'); }
+      } catch (e) { payBtn.disabled = false; }
+    });
   }
   function load() {
     fetch(`/api/orders/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`)

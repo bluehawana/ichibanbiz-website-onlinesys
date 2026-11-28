@@ -75,14 +75,42 @@
   }
 
   // Opening hours: highlight today's row + show today's hours in the hero.
-  const HOURS = { 1: '11:00–20:00', 2: '11:00–20:00', 3: '11:00–20:00', 4: '11:00–20:00', 5: '11:00–21:00', 6: '13:00–21:00', 0: '15:00–21:00' };
+  // The static rows in the HTML are only a fallback: the real hours are set by the owner in the dashboard
+  // and arrive with /api/config (minutes from midnight per weekday, null = closed that weekday).
   const dow = new Date().getDay();
   const todayEl = document.getElementById('today-hours');
-  if (todayEl) todayEl.textContent = HOURS[dow];
-  document.querySelectorAll('#hours-table tr').forEach((tr) => {
-    const days = (tr.dataset.days || '').split(',');
-    if (days.includes(String(dow))) tr.classList.add('today');
+  const markToday = () => document.querySelectorAll('#hours-table tr').forEach((tr) => {
+    tr.classList.toggle('today', (tr.dataset.days || '').split(',').includes(String(dow)));
   });
+  markToday();
+  function renderHours(open) {
+    if (!Array.isArray(open) || open.length !== 7) return;
+    const en = window.I18N && window.I18N.lang === 'en';
+    const NAMES = en ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : ['Söndag', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag'];
+    const SHORT = en ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Sön', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör'];
+    const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const brief = (m) => (m % 60 ? hm(m) : String(m / 60)); // footer style: 11–20, 11:30–20
+    const closedWord = en ? 'Closed' : 'Stängt';
+    const full = (h) => (h ? hm(h[0]) + '–' + hm(h[1]) : closedWord);
+    const short = (h) => (h ? brief(h[0]) + '–' + brief(h[1]) : closedWord);
+    // Monday first; consecutive weekdays with the same hours share a row ("Mån–tor")
+    const groups = [];
+    for (const d of [1, 2, 3, 4, 5, 6, 0]) {
+      const g = groups[groups.length - 1];
+      if (g && full(open[g.days[0]]) === full(open[d])) g.days.push(d); else groups.push({ days: [d] });
+    }
+    const label = (g) => (g.days.length === 1 ? NAMES[g.days[0]] : SHORT[g.days[0]] + '–' + SHORT[g.days[g.days.length - 1]].toLowerCase());
+    if (todayEl) todayEl.textContent = full(open[dow]);
+    document.querySelectorAll('#hours-table').forEach((tb) => {
+      tb.innerHTML = groups.map((g) => `<tr data-days="${g.days.join(',')}"><td>${label(g)}</td><td>${full(open[g.days[0]])}</td></tr>`).join('');
+    });
+    document.querySelectorAll('.foot-hours').forEach((ul) => {
+      ul.innerHTML = groups.map((g) => `<li><span>${label(g)}</span><span>${short(open[g.days[0]])}</span></li>`).join('');
+    });
+    markToday();
+  }
+  let HOURS_OPEN = null;
+  if (window.I18N && window.I18N.onChange) window.I18N.onChange(() => renderHours(HOURS_OPEN));
 
   const y = document.getElementById('year');
   if (y) y.textContent = String(new Date().getFullYear());
@@ -94,6 +122,7 @@
       document.getElementById('review-link').href = cfg.reviewUrl;
       reviewSection.hidden = false;
     }
+    if (cfg.hours && cfg.hours.open) { HOURS_OPEN = cfg.hours.open; renderHours(HOURS_OPEN); }
     showClosures(cfg.closures || []);
   }).catch(() => {});
 

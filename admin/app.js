@@ -26,7 +26,7 @@
       'btn.print': '🖨 Skriv ut', 'auto.print': 'Autoutskrift', 'card.pickupWord': 'Hämtas',
       'pause.title': 'Onlinebeställningar', 'tab.menu': 'Meny', 'menu.search': 'Sök rätt…', 'menu.inStock': 'I lager', 'menu.soldOut': 'Slut', 'menu.show': 'Visa', 'menu.hide': 'Dölj', 'pause.on': 'Tar emot beställningar', 'pause.off': 'Pausad — inga onlinebeställningar', 'pause.btnPause': 'Pausa beställningar', 'pause.btnResume': 'Återuppta', 'pause.msg': 'Meddelande till kunderna (valfritt)', 'pause.ph': 't.ex. Vi har mycket att göra — öppnar för beställningar igen snart!',
       'tab.history': 'Historik', 'hist.search': 'Sök nummer, namn, telefon…', 'hist.all': 'Alla', 'hist.none': 'Inga ordrar hittades.',
-      'd.placed': 'Lagd', 'd.items': 'Varor', 'd.payment': 'Betalning', 'd.subtotal': 'Delsumma', 'd.vat': 'varav moms (12%)', 'd.total': 'Totalt', 'd.paidAmt': 'Betalt belopp', 'd.paidWith': 'Betalt med', 'd.ref': 'Betalnings-ID', 'd.unpaidNote': 'Betalas vid avhämtning', 'd.contact': 'Kontakt', 'd.delivery': 'Leverans', 'd.address': 'Adress', 'd.activity': 'Orderhändelser', 'd.guests': 'gäster', 'd.eathere': 'Ät här', 'd.pickup': 'Avhämtning',
+      'd.placed': 'Lagd', 'd.items': 'Varor', 'd.payment': 'Betalning', 'd.subtotal': 'Delsumma', 'd.vat': 'varav moms ({r} %)', 'd.discount': 'Rabatt', 'd.fee': 'Serviceavgift', 'd.tip': 'Dricks', 'd.gift': 'Presentkort', 'd.bonus': 'Använd bonus', 'd.due': 'Kvar att betala', 'pm.giftcard': 'Presentkort / bonus', 'pm.cash': 'Kontant', 'pm.card': 'Kort (terminal)', 'pm.swish-manual': 'Swish i kassan', 'src.pos': 'Kassa', 'src.manual': 'Telefonorder', 'btn.wa': 'WhatsApp', 'd.total': 'Totalt', 'd.paidAmt': 'Betalt belopp', 'd.paidWith': 'Betalt med', 'd.ref': 'Betalnings-ID', 'd.unpaidNote': 'Betalas vid avhämtning', 'd.contact': 'Kontakt', 'd.delivery': 'Leverans', 'd.address': 'Adress', 'd.activity': 'Orderhändelser', 'd.guests': 'gäster', 'd.eathere': 'Ät här', 'd.pickup': 'Avhämtning',
       'pm.online': 'Kort · Apple Pay · Google Pay', 'pm.swish': 'Swish', 'pm.pickup': 'I restaurangen',
       'ev.created': 'Order mottagen', 'ev.awaiting_payment': 'Väntar på betalning', 'ev.paid': 'Betald', 'ev.new': 'Betald', 'ev.accepted': 'Accepterad', 'ev.ready': 'Klar för avhämtning', 'ev.done': 'Uthämtad', 'ev.cancelled': 'Avbruten', 'ev.refunded': 'Återbetald',
       'sound.btn': '🔔 Aktivera larmljud', 'sound.p': 'Tryck en gång så att surfplattan/telefonen får spela larm när nya beställningar kommer in. Lägg gärna till sidan på hemskärmen.',
@@ -53,7 +53,7 @@
       'btn.print': '🖨 Print', 'auto.print': 'Auto-print', 'card.pickupWord': 'Pickup',
       'pause.title': 'Online orders', 'tab.menu': 'Menu', 'menu.search': 'Search dish…', 'menu.inStock': 'In stock', 'menu.soldOut': 'Sold out', 'menu.show': 'Show', 'menu.hide': 'Hide', 'pause.on': 'Accepting orders', 'pause.off': 'Paused — no online orders', 'pause.btnPause': 'Pause orders', 'pause.btnResume': 'Resume', 'pause.msg': 'Message to customers (optional)', 'pause.ph': 'e.g. We are very busy — back to taking orders soon!',
       'tab.history': 'History', 'hist.search': 'Search number, name, phone…', 'hist.all': 'All', 'hist.none': 'No orders found.',
-      'd.placed': 'Placed', 'd.items': 'Items', 'd.payment': 'Payment', 'd.subtotal': 'Subtotal', 'd.vat': 'incl. VAT (12%)', 'd.total': 'Total', 'd.paidAmt': 'Amount paid', 'd.paidWith': 'Paid with', 'd.ref': 'Payment ID', 'd.unpaidNote': 'Pays at pickup', 'd.contact': 'Contact', 'd.delivery': 'Delivery', 'd.address': 'Address', 'd.activity': 'Order activity', 'd.guests': 'guests', 'd.eathere': 'Eat here', 'd.pickup': 'Pickup',
+      'd.placed': 'Placed', 'd.items': 'Items', 'd.payment': 'Payment', 'd.subtotal': 'Subtotal', 'd.vat': 'incl. VAT ({r}%)', 'd.discount': 'Discount', 'd.fee': 'Service fee', 'd.tip': 'Tip', 'd.gift': 'Gift card', 'd.bonus': 'Bonus used', 'd.due': 'Left to pay', 'pm.giftcard': 'Gift card / bonus', 'pm.cash': 'Cash', 'pm.card': 'Card (terminal)', 'pm.swish-manual': 'Swish at the counter', 'src.pos': 'Till', 'src.manual': 'Phone order', 'btn.wa': 'WhatsApp', 'd.total': 'Total', 'd.paidAmt': 'Amount paid', 'd.paidWith': 'Paid with', 'd.ref': 'Payment ID', 'd.unpaidNote': 'Pays at pickup', 'd.contact': 'Contact', 'd.delivery': 'Delivery', 'd.address': 'Address', 'd.activity': 'Order activity', 'd.guests': 'guests', 'd.eathere': 'Eat here', 'd.pickup': 'Pickup',
       'pm.online': 'Card · Apple Pay · Google Pay', 'pm.swish': 'Swish', 'pm.pickup': 'In the restaurant',
       'ev.created': 'Order received', 'ev.awaiting_payment': 'Awaiting payment', 'ev.paid': 'Paid', 'ev.new': 'Paid', 'ev.accepted': 'Accepted', 'ev.ready': 'Ready for pickup', 'ev.done': 'Picked up', 'ev.cancelled': 'Cancelled', 'ev.refunded': 'Refunded',
       'sound.btn': '🔔 Enable alarm sound', 'sound.p': 'Tap once so this tablet/phone is allowed to play the alarm when new orders come in. Add the page to the home screen.',
@@ -80,7 +80,7 @@
       'btn.print': '🖨 打印', 'auto.print': '自动打印', 'card.pickupWord': '取餐',
       'pause.title': '在线订单', 'tab.menu': '菜单', 'menu.search': '搜索菜品…', 'menu.inStock': '有货', 'menu.soldOut': '售罄', 'menu.show': '显示', 'menu.hide': '隐藏', 'pause.on': '正在接单', 'pause.off': '已暂停 — 不接在线订单', 'pause.btnPause': '暂停接单', 'pause.btnResume': '恢复接单', 'pause.msg': '给顾客的信息（可选）', 'pause.ph': '例如：我们很忙 — 稍后恢复接单！',
       'tab.history': '历史', 'hist.search': '搜索编号、姓名、电话…', 'hist.all': '全部', 'hist.none': '未找到订单。',
-      'd.placed': '下单', 'd.items': '商品', 'd.payment': '付款', 'd.subtotal': '小计', 'd.vat': '含增值税 (12%)', 'd.total': '合计', 'd.paidAmt': '已付金额', 'd.paidWith': '付款方式', 'd.ref': '付款编号', 'd.unpaidNote': '取餐时付款', 'd.contact': '联系', 'd.delivery': '取餐方式', 'd.address': '地址', 'd.activity': '订单记录', 'd.guests': '人', 'd.eathere': '堂食', 'd.pickup': '取餐',
+      'd.placed': '下单', 'd.items': '商品', 'd.payment': '付款', 'd.subtotal': '小计', 'd.vat': '含增值税 ({r}%)', 'd.discount': '折扣', 'd.fee': '服务费', 'd.tip': '小费', 'd.gift': '礼品卡', 'd.bonus': '已用积分', 'd.due': '待付', 'pm.giftcard': '礼品卡 / 积分', 'pm.cash': '现金', 'pm.card': '刷卡 (POS机)', 'pm.swish-manual': '柜台 Swish', 'src.pos': '收银', 'src.manual': '电话订单', 'btn.wa': 'WhatsApp', 'd.total': '合计', 'd.paidAmt': '已付金额', 'd.paidWith': '付款方式', 'd.ref': '付款编号', 'd.unpaidNote': '取餐时付款', 'd.contact': '联系', 'd.delivery': '取餐方式', 'd.address': '地址', 'd.activity': '订单记录', 'd.guests': '人', 'd.eathere': '堂食', 'd.pickup': '取餐',
       'pm.online': '银行卡 · Apple Pay · Google Pay', 'pm.swish': 'Swish', 'pm.pickup': '在餐厅',
       'ev.created': '已收到订单', 'ev.awaiting_payment': '等待付款', 'ev.paid': '已付款', 'ev.new': '已付款', 'ev.accepted': '已接单', 'ev.ready': '可取餐', 'ev.done': '已取餐', 'ev.cancelled': '已取消', 'ev.refunded': '已退款',
       'sound.btn': '🔔 开启提示音', 'sound.p': '点击一次，新订单到达时平板/手机才能播放提示音。建议把此页面添加到主屏幕。',
@@ -112,9 +112,12 @@
     lang = b.dataset.lang;
     try { localStorage.setItem('ichiban-admin-lang', lang); } catch {}
     applyStatic();
-    if (!$('app').hidden) { render(); syncAlarm(); }
+    langSubs.forEach((fn) => { try { fn(lang); } catch (er) {} });
+    if (!$('app').hidden) { if (extraTabs[tab]) extraTabs[tab].render($('list')); else render(); syncAlarm(); }
   });
 
+  const extraTabs = {}; // id -> { id, label, render } registered by admin/*.js modules
+  const langSubs = [];
   let ordersList = [];
   let bookings = [];
   let tab = 'orders';
@@ -133,7 +136,14 @@
       <div class="t-num">#${pad3(o.number)}</div>
       <div class="t-sub">${dinein ? `AT HAR - ${o.guests} gaster - ${esc(o.pickup.time)}` : `${t('card.pickupWord')} ${esc(o.pickup.time)}`}</div>
       <hr>${lines}<hr>
+      ${o.discount ? `<div class="t-line"><span>Rabatt ${esc(o.discount.label || '')}</span><span>-${o.discount.amount} kr</span></div>` : ''}
+      ${o.serviceFee ? `<div class="t-line"><span>${esc(o.serviceFeeLabel || 'Serviceavgift')}</span><span>${o.serviceFee} kr</span></div>` : ''}
+      ${o.tip ? `<div class="t-line"><span>Dricks</span><span>${o.tip} kr</span></div>` : ''}
       <div class="t-line" style="font-weight:bold"><span>Summa</span><span>${o.total} kr</span></div>
+      ${o.vat != null ? `<div class="t-line" style="font-size:10pt"><span>varav moms ${o.vatRate} %</span><span>${o.vat} kr</span></div>` : ''}
+      ${o.giftCard ? `<div class="t-line"><span>Presentkort</span><span>-${o.giftCard.amount} kr</span></div>` : ''}
+      ${o.points ? `<div class="t-line"><span>Bonus</span><span>-${o.points.value} kr</span></div>` : ''}
+      ${(o.giftCard || o.points) && !o.paid ? `<div class="t-line" style="font-weight:bold"><span>Att betala</span><span>${o.due} kr</span></div>` : ''}
       <div class="t-line"><span>${o.paid ? 'BETALD' : 'Betalas vid hamtning'}</span><span></span></div>
       ${o.note ? `<div class="t-note">! ${esc(o.note)}</div>` : ''}
       <div class="t-cust">${esc(o.customer.name)} - ${esc(o.customer.phone)}</div>
@@ -197,6 +207,13 @@
   // ---------------- rendering ----------------
   const fmtTime = (iso) => new Date(iso).toLocaleTimeString(LOCALE[lang], { hour: '2-digit', minute: '2-digit' });
 
+  // WhatsApp: opens the app with a ready-written message to the customer (helper comes from marketing.js)
+  function waBtn(o) {
+    const A = window.IchibanAdmin;
+    if (!A || !A.whatsappLink || !['accepted', 'ready'].includes(o.status) || !o.customer || !o.customer.phone) return '';
+    const href = A.whatsappLink(o, o.status === 'ready' ? 'ready' : 'accepted');
+    return href ? `<a class="b-print b-wa" href="${esc(href)}" target="_blank" rel="noopener">${t('btn.wa')}</a>` : '';
+  }
   function orderCard(o) {
     const st = o.refunded ? t('st.refunded') : (L.sv['st.' + o.status] ? t('st.' + o.status) : o.status);
     // paid online orders get a refund button (tap twice to confirm)
@@ -206,7 +223,7 @@
       accepted: `<button class="b-ready" data-a="ready">${t('btn.ready')}</button><button class="b-cancel" data-a="cancelled">${t('btn.cancel')}</button>`,
       ready: `<button class="b-done" data-a="done">${t('btn.done')}</button>`,
       done: '', cancelled: '',
-    }[o.status] || '') + refundBtn + `<button class="b-print" data-print="${esc(o.id)}">${t('btn.print')}</button>`;
+    }[o.status] || '') + refundBtn + `<button class="b-print" data-print="${esc(o.id)}">${t('btn.print')}</button>` + waBtn(o);
     const dinein = o.serviceType === 'dinein';
     return `<div class="card ${o.status === 'new' ? 'new' : ''}" data-id="${esc(o.id)}" data-kind="order">
       <div class="row">
@@ -221,7 +238,7 @@
         ${o.lines.map((l) => `<div class="${l.hot ? 'line-hot' : ''}"><span>${l.hot ? '🔥 ' : ''}<span class="q">${l.qty} ×</span> ${esc(dish(l))}${l.option ? ' · ' + esc(l.option) : ''}</span><span>${l.lineTotal} kr</span></div>`).join('')}
       </div>
       ${o.note ? `<div class="note">✎ ${esc(o.note)}</div>` : ''}
-      <div class="total"><span>${o.paid ? `<span class="paid">${t('card.paid')}</span>` : `<span class="unpaid">${t('card.unpaid')}</span>`}</span><span>${o.total} kr</span></div>
+      <div class="total"><span>${o.paid ? `<span class="paid">${o.paymentMethod === 'online' || o.paymentMethod === 'swish' ? t('card.paid') : '✓ ' + payLabel(o)}</span>` : `<span class="unpaid">${t('card.unpaid')}${o.due != null && o.due !== o.total ? ` · ${o.due} kr` : ''}</span>`}${o.source && o.source !== 'online' && L.sv['src.' + o.source] ? ` <span class="meta">· ${t('src.' + o.source)}</span>` : ''}</span><span>${o.total} kr</span></div>
       <div class="actions">${actions}</div>
     </div>`;
   }
@@ -244,6 +261,7 @@
   }
 
   function render() {
+    if (extraTabs[tab]) return; // module tabs draw themselves when opened; live events must not reset their forms
     if (tab === 'hours') { renderHours(); return; }
     if (tab === 'history') { if (!$('h-q')) renderHistory(); return; }
     if (tab === 'menu') { if (!$('m-q')) renderMenuTab(); return; }
@@ -287,6 +305,7 @@
       : `<p class="empty">${t('h.none')}</p>`;
     const paused = pauseState.orderingPaused;
     list.innerHTML = `
+      <div id="weekly-hours"></div>
       <div class="card">
         <div class="row" style="align-items:center;gap:1rem">
           <div><div class="num" style="font-size:1.1rem">${t('pause.title')}</div>
@@ -311,6 +330,7 @@
       </div>
       <div class="num" style="font-size:1rem;margin-top:0.4rem">${t('h.planned')}</div>
       ${listHtml}`;
+    if (window.IchibanAdmin && window.IchibanAdmin.renderWeeklyHours) window.IchibanAdmin.renderWeeklyHours($('weekly-hours')); // weekday hours + closed weekdays (settings.js)
     $('closure-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('cl-err').textContent = '';
@@ -383,6 +403,7 @@
     const pb = e.target.closest('button[data-print]');
     if (pb) { const o = ordersList.find((x) => x.id === pb.dataset.print) || allOrders.find((x) => x.id === pb.dataset.print); if (o) printOrder(o); return; }
     if (e.target.closest('button')) { await onActionClick(e); return; }
+    if (e.target.closest('a, input, select, textarea, label, form')) return;
     const card = e.target.closest('.card[data-kind="order"]');
     if (card) { const o = ordersList.find((x) => x.id === card.dataset.id) || allOrders.find((x) => x.id === card.dataset.id); if (o) openDetail(o); }
   });
@@ -393,7 +414,24 @@
 
   // ---------------- order detail (Wix-style) ----------------
   const dt = (iso) => new Date(iso).toLocaleString(LOCALE[lang], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  function payLabel(o) { return o.paymentMethod === 'online' ? t('pm.online') : o.paymentMethod === 'swish' ? t('pm.swish') : t('pm.pickup'); }
+  function payLabel(o) { return L.sv['pm.' + o.paymentMethod] ? t('pm.' + o.paymentMethod) : t('pm.pickup'); }
+  // discount / fee / tip / gift card / bonus rows — only what the order has
+  function extraPayRows(o) {
+    const r = [];
+    const row = (label, amount) => `<div class="pay-row"><span>${esc(label)}</span><span>${amount} kr</span></div>`;
+    if (o.discount) r.push(row(t('d.discount') + ' — ' + ((lang !== 'sv' && o.discount.label_en) || o.discount.label || ''), '−' + o.discount.amount));
+    if (o.serviceFee) r.push(row(o.serviceFeeLabel || t('d.fee'), o.serviceFee));
+    if (o.tip) r.push(row(t('d.tip'), o.tip));
+    return r.join('');
+  }
+  function paidWithRows(o) {
+    const r = [];
+    const row = (label, amount) => `<div class="pay-row"><span>${esc(label)}</span><span>${amount} kr</span></div>`;
+    if (o.giftCard) r.push(row(t('d.gift') + ' ' + o.giftCard.code, '−' + o.giftCard.amount));
+    if (o.points) r.push(row(t('d.bonus'), '−' + o.points.value));
+    if (o.giftCard || o.points) r.push(row(t('d.due'), o.due));
+    return r.join('');
+  }
   function actionBtns(o) {
     const b = [];
     if (o.status === 'new') b.push(`<button class="b-accept" data-a="accepted" data-id="${o.id}" data-kind="order">${t('btn.accept')}</button>`, `<button class="b-cancel" data-a="cancelled" data-id="${o.id}" data-kind="order">${t('btn.decline')}</button>`);
@@ -406,7 +444,7 @@
   function detailHtml(o) {
     const dinein = o.serviceType === 'dinein';
     const st = o.refunded ? t('st.refunded') : (L.sv['st.' + o.status] ? t('st.' + o.status) : o.status);
-    const vat = Math.round(o.total - o.total / 1.12);
+    const vat = o.vat != null ? o.vat : Math.round(o.total - o.total / 1.12);
     const items = o.lines.map((l) => `<div class="d-item ${l.hot ? 'hot' : ''}">${imgById[l.id] ? `<img src="/assets/img/menu/${imgById[l.id]}" alt="" loading="lazy">` : ''}<span class="di-q">${l.qty} ×</span><span class="di-name">${l.hot ? '🔥 ' : ''}${esc(dish(l))}${l.option ? ' · ' + esc(l.option) : ''}</span><span class="di-tot">${l.lineTotal} kr</span></div>`).join('');
     const timeline = (o.events || []).map((e) => `<li><span class="tl-ev">${t('ev.' + e.ev) !== 'ev.' + e.ev ? t('ev.' + e.ev) : e.ev}</span><span class="tl-t">${dt(e.t)}</span></li>`).join('');
     const payLine = o.refunded ? `<div class="pay-row total"><span class="pay-unpaid">${t('st.refunded')}</span><span>${o.total} kr</span></div>`
@@ -421,9 +459,11 @@
         <div>
           <div class="d-sec"><h4>${t('d.items')}</h4>${items}</div>
           <div class="d-sec"><h4>${t('d.payment')}</h4>
-            <div class="pay-row"><span>${t('d.subtotal')}</span><span>${o.total} kr</span></div>
-            <div class="pay-row"><span>${t('d.vat')}</span><span>${vat} kr</span></div>
+            <div class="pay-row"><span>${t('d.subtotal')}</span><span>${o.subtotal != null ? o.subtotal : o.total} kr</span></div>
+            ${extraPayRows(o)}
+            <div class="pay-row"><span>${t('d.vat', { r: o.vatRate != null ? o.vatRate : 12 })}</span><span>${vat} kr</span></div>
             ${payLine}
+            ${paidWithRows(o)}
             <div class="pay-row"><span>${t('d.paidWith')}</span><span>${payLabel(o)}</span></div>
             ${o.paymentRef ? `<div class="pay-ref">${t('d.ref')}: ${esc(o.paymentRef)}</div>` : ''}
           </div>
@@ -531,11 +571,45 @@
 
   // tabs
   const TABS = ['orders', 'bookings', 'hours', 'history', 'menu'];
-  TABS.forEach((t) => $('tab-' + t).addEventListener('click', () => {
-    tab = t;
-    TABS.forEach((x) => $('tab-' + x).classList.toggle('active', x === t));
-    render();
-  }));
+  function selectTab(id) {
+    tab = id;
+    TABS.forEach((x) => $('tab-' + x).classList.toggle('active', x === id));
+    if (extraTabs[id]) { $('list').innerHTML = ''; extraTabs[id].render($('list')); } else render();
+  }
+  TABS.forEach((id) => $('tab-' + id).addEventListener('click', () => selectTab(id)));
+
+  // ---------------- module tabs (admin/*.js files register their own screens) ----------------
+  // IchibanAdmin.registerTab({ id, label: { sv, en, zh }, render(container) })
+  function labelOf(def) { return (def.label && (def.label[lang] || def.label.sv)) || def.id; }
+  function registerTab(def) {
+    if (!def || !def.id || extraTabs[def.id] || TABS.includes(def.id)) return;
+    extraTabs[def.id] = def;
+    const b = document.createElement('button');
+    b.id = 'tab-' + def.id;
+    b.innerHTML = `<span data-tablabel="${esc(def.id)}">${esc(labelOf(def))}</span><span class="badge" id="badge-${esc(def.id)}" hidden></span>`;
+    document.querySelector('.tabs').appendChild(b);
+    TABS.push(def.id);
+    b.addEventListener('click', () => selectTab(def.id));
+  }
+  langSubs.push(() => document.querySelectorAll('[data-tablabel]').forEach((el) => { const d = extraTabs[el.dataset.tablabel]; if (d) el.textContent = labelOf(d); }));
+  function printHtml(html) { const area = $('print-area'); if (!area) return; area.innerHTML = html; window.print(); }
+  function setBadge(id, n) { const el = $('badge-' + id); if (el) { el.textContent = n; el.hidden = !n; } }
+  window.IchibanAdmin = {
+    registerTab, selectTab, api, esc, pad3, printHtml, printOrder, setBadge, openOrder: (o) => openDetail(o), reload: () => loadAll(),
+    get lang() { return lang; }, get locale() { return LOCALE[lang]; }, get currentTab() { return tab; },
+    onLang: (fn) => langSubs.push(fn),
+    tr: (o) => (o && (o[lang] || o.sv)) || '', // pick a string from { sv, en, zh }
+    // JSON helpers that surface the server's error text: post('/api/admin/x', body) -> data, throws Error(message)
+    async send(method, path, body) {
+      const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      if (res.status === 401) { showLogin(); throw new Error('unauthorized'); }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || t('err'));
+      return data;
+    },
+    post(path, body) { return this.send('POST', path, body || {}); },
+    del(path) { return this.send('DELETE', path); },
+  };
 
   // clock
   setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString(LOCALE[lang], { hour: '2-digit', minute: '2-digit' }); }, 1000);

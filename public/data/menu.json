@@ -360,6 +360,25 @@
           "name_en": "Vegetarian bibimbap",
           "desc_en": "Rice with sautéed tofu, fried egg, kimchi, cucumber, carrot, red pepper, red cabbage and bibimbap sauce",
           "hot": true
+        },
+        {
+          "id": "tempura-kyckling-varrullar",
+          "name": "Tempura kyckling vårrullar",
+          "desc": "6 st friterade kycklingvårrullar, sweet chilisås, sallad, serveras med ris",
+          "price": 135,
+          "tags": [],
+          "name_en": "Tempura chicken spring rolls",
+          "desc_en": "6 fried chicken spring rolls, sweet chili sauce, salad, served with rice",
+          "hot": true
+        },
+        {
+          "id": "ichiban-special",
+          "name": "Ichiban special",
+          "desc": "3 st friterade räkor, 3 st friterade vårrullar, yakiniku, sallad, sweet chilisås, serveras med ris",
+          "price": 169,
+          "tags": [],
+          "desc_en": "3 fried prawns, 3 fried spring rolls, yakiniku, salad, sweet chili sauce, served with rice",
+          "hot": true
         }
       ],
       "name_en": "Hot dishes"
@@ -784,6 +803,17 @@
           "name_en": "Crispy chicken",
           "desc_en": "Fried chicken, cucumber, salad, Japanese teriyaki sauce, topped with chili mayo and kimchi sesame seeds",
           "hot": true
+        },
+        {
+          "id": "sparris-roll",
+          "name": "Sparris roll",
+          "desc": "10 st. Sparris, gurka, avokado, vegansk chilimajo, inlindad med sesamfrön",
+          "price": 139,
+          "tags": [
+            "vegetarisk",
+            "vegansk"
+          ],
+          "desc_en": "10 pcs. Asparagus, cucumber, avocado, vegan chili mayo, rolled in sesame seeds"
         }
       ],
       "name_en": "Uramaki",
@@ -908,6 +938,17 @@
           "img": "tiger-roll.jpg",
           "desc_en": "Fried shrimp, avocado, topped with flamed salmon, teriyaki sauce, chili mayo and kimchi sesame seeds",
           "hot": true
+        },
+        {
+          "id": "super-sparris-roll",
+          "name": "Super sparris roll",
+          "desc": "10 st. Sparris, avokado, gurka, toppad med avokado, vegansk chilimajonnäs och tångkaviar",
+          "price": 159,
+          "tags": [
+            "vegetarisk",
+            "vegansk"
+          ],
+          "desc_en": "10 pcs. Asparagus, avocado, cucumber, topped with avocado, vegan chili mayo and seaweed caviar"
         }
       ],
       "name_en": "Deluxe rolls",

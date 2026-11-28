@@ -53,7 +53,7 @@ jobs:
           retention-days: 30
 
   deploy:
-    name: Deploy to AlphaVPS
+    name: Deploy to the VPS (Prepaid-Host, Frankfurt)
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -70,5 +70,5 @@ jobs:
           mkdir -p ~/.ssh
           echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H 94.72.141.71 >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new deploy@94.72.141.71 deploy-ichiban
+          ssh-keyscan -H 204.11.1.37 >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new deploy@204.11.1.37 deploy-ichiban

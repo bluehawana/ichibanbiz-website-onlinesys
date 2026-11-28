@@ -9,6 +9,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Gochi+Hand&family=Instrument+Sans:wght@400;500;600;700&family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/style.css">
+<style>
+  .xsell { margin:0.9rem 0 0.2rem; }
+  .xsell h4 { font-size:0.82rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted, #948a7b); margin-bottom:0.45rem; }
+  .xsell .xs-list { display:flex; gap:0.5rem; overflow-x:auto; padding-bottom:0.3rem; }
+  .xsell button { flex:none; display:grid; gap:0.1rem; text-align:left; padding:0.5rem 0.7rem; border-radius:10px; border:1px solid var(--line); background:none; color:inherit; font:inherit; font-size:0.88rem; cursor:pointer; max-width:11rem; }
+  .xsell button b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .xsell button span { opacity:0.75; }
+  .sum-rows { margin-top:0.6rem; display:grid; gap:0.15rem; font-size:0.93rem; }
+  .sum-rows div { display:flex; justify-content:space-between; gap:1rem; }
+  .sum-rows .minus { color:#5da96c; }
+  .tip-row { display:flex; gap:0.4rem; flex-wrap:wrap; }
+  .tip-row button { padding:0.5rem 0.85rem; border-radius:999px; border:1px solid var(--line); background:none; color:inherit; font:inherit; cursor:pointer; }
+  .tip-row button.active { background:var(--ink); color:var(--bg, #010801); border-color:var(--ink); }
+  .tip-row input { width:6.5rem; padding:0.5rem 0.7rem; border-radius:999px; }
+  .code-row { display:grid; grid-template-columns:1fr 1fr auto; gap:0.4rem; }
+  .code-row .btn { padding:0.55rem 0.9rem; }
+  @media (max-width:420px) { .code-row { grid-template-columns:1fr 1fr; } .code-row .btn { grid-column:1/-1; } }
+  .check-row { display:flex; gap:0.6rem; align-items:flex-start; margin:0.2rem 0 0.9rem; font-size:0.93rem; }
+  .check-row input { width:1.15rem; height:1.15rem; margin-top:0.15rem; flex:none; }
+</style>
 <link rel="icon" type="image/png" href="/assets/img/site/favicon.png">
 <link rel="apple-touch-icon" href="/assets/img/site/apple-touch-icon.png">
 </head>
@@ -52,7 +72,10 @@
           <h3>Varukorg <span class="muted" id="cart-count" style="font-size:0.9rem;font-weight:500"></span></h3>
           <div class="cart-lines" id="cart-lines"></div>
           <p class="empty" id="cart-empty">Din varukorg är tom — lägg till något gott från menyn.</p>
-          <div class="cart-total" id="cart-total-row" hidden><span>Summa</span><span id="cart-total">0 kr</span></div>
+          <div id="xsell" class="xsell" hidden></div>
+          <div id="sum-rows" class="sum-rows"></div>
+          <div class="cart-total" id="cart-total-row" hidden><span id="cart-total-label">Summa</span><span id="cart-total">0 kr</span></div>
+          <p class="form-note" id="vat-note" style="margin-top:0.3rem" hidden></p>
 
           <form id="checkout" style="margin-top:1.4rem" hidden>
             <div class="form-error" id="form-error"></div>
@@ -80,8 +103,8 @@
               <input id="f-phone" name="phone" type="tel" autocomplete="tel" required maxlength="20" placeholder="07x-xxx xx xx">
             </div>
             <div class="field">
-              <label for="f-email">E-post för digitalt kvitto <span class="muted">(valfritt)</span></label>
-              <input id="f-email" name="email" type="email" autocomplete="email" maxlength="120" placeholder="namn@example.com">
+              <label for="f-email">E-post <span class="muted">— orderbekräftelse och kvitto skickas hit</span></label>
+              <input id="f-email" name="email" type="email" autocomplete="email" maxlength="120" required placeholder="namn@example.com">
             </div>
             <div class="field">
               <label id="slot-label">Avhämtningstid</label>
@@ -92,6 +115,22 @@
               <label for="f-note">Meddelande till köket <span class="muted">(valfritt)</span></label>
               <textarea id="f-note" name="note" rows="2" maxlength="400" placeholder="Allergier, önskemål …"></textarea>
             </div>
+            <div class="field" id="tip-field" hidden>
+              <label>Dricks <span class="muted">(valfritt)</span></label>
+              <div class="tip-row" id="tip-row"></div>
+            </div>
+            <div class="field">
+              <label for="f-coupon">Rabattkod eller presentkort <span class="muted">(valfritt)</span></label>
+              <div class="code-row">
+                <input id="f-coupon" maxlength="24" autocomplete="off" autocapitalize="characters" placeholder="Rabattkod">
+                <input id="f-giftcard" maxlength="24" autocomplete="off" autocapitalize="characters" placeholder="Presentkort">
+                <button type="button" class="btn btn-ghost" id="code-apply">Använd</button>
+              </div>
+              <p class="form-note" id="code-msg" style="margin-top:0.35rem"></p>
+            </div>
+            <label class="check-row" id="bonus-field" hidden>
+              <input type="checkbox" id="f-bonus"> <span id="bonus-label"></span>
+            </label>
             <div class="field" id="pay-field" hidden>
               <label>Betalning</label>
               <div style="display:grid;gap:0.5rem">
@@ -107,6 +146,9 @@
               </div>
               <p class="form-note" style="margin-top:0.5rem">Inga kortuppgifter sparas hos oss — Swish godkänns i din app, kortbetalning sker på Stripes säkra sida.</p>
             </div>
+            <label class="check-row">
+              <input type="checkbox" id="f-news"> <span>Ja tack, skicka erbjudanden och nyheter från Ichiban via e-post</span>
+            </label>
             <button class="btn btn-primary" type="submit" id="submit-btn" style="width:100%">Skicka beställning</button>
             <p class="form-note" style="margin-top:0.8rem" data-i18n="order.paynote">Ingen betalning online — du betalar när du hämtar. Vi bekräftar inte via sms; visa beställningsnumret i kassan.</p>
           </form>

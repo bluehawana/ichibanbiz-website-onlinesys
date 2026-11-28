@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mitt konto — Ichiban Sushi Göteborg</title>
+<meta name="description" content="Logga in eller skapa ett konto hos Ichiban Sushi: se dina beställningar, beställ igen och håll koll på dina poäng.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Gochi+Hand&family=Instrument+Sans:wght@400;500;600;700&family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" type="image/png" href="/assets/img/site/favicon.png">
+<link rel="apple-touch-icon" href="/assets/img/site/apple-touch-icon.png">
+<style>
+  .acct-wrap { max-width: 560px; }
+  .panel { background: var(--bg-card); border: 1px solid var(--line); border-radius: 16px; padding: 1.5rem 1.4rem; margin-top: 1.6rem; }
+  .panel h2 { font-size: 1.25rem; margin-bottom: 1rem; }
+  .panel[hidden], [hidden] { display: none !important; }
+  .form-ok { background: rgba(93,169,108,.14); border: 1px solid rgba(93,169,108,.55); color: #a9dcb3; border-radius: 10px; padding: .7rem 1rem; margin-bottom: 1rem; font-size: .93rem; display: none; }
+  .form-ok.show { display: block; }
+  .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--ink-dim); text-decoration: underline; cursor: pointer; }
+  .linkish:hover { color: var(--ink); }
+  .check { display: flex; gap: .6rem; align-items: flex-start; font-weight: 500; color: var(--ink); margin-bottom: 1.05rem; }
+  .check input { width: 1.15rem; height: 1.15rem; margin-top: .2rem; flex: none; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .tabs2 { display: flex; gap: .4rem; margin-bottom: 1.2rem; }
+  .tabs2 button { flex: 1; padding: .6rem; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink-dim); font: inherit; font-weight: 600; cursor: pointer; }
+  .tabs2 button.active { background: var(--ink); color: var(--bg, #141110); border-color: var(--ink); }
+  .points { display: flex; align-items: baseline; gap: .6rem; }
+  .points b { font-family: var(--font-display); font-size: 2rem; }
+  .ord { border-top: 1px dashed var(--line); padding: .9rem 0; }
+  .ord:first-of-type { border-top: 0; padding-top: 0; }
+  .ord .top { display: flex; justify-content: space-between; gap: .8rem; flex-wrap: wrap; align-items: baseline; }
+  .ord .num { font-weight: 700; }
+  .ord .st { font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; padding: .15rem .6rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-dim); }
+  .ord .st.live { color: var(--gold, #e2b13c); border-color: var(--gold, #e2b13c); }
+  .ord .lines { color: var(--ink-dim); font-size: .93rem; margin: .35rem 0 .6rem; }
+  .ord .act { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .ord .act .btn { padding: .5rem 1rem; font-size: .9rem; }
+  .danger { border-color: rgba(195,48,46,.5); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Hoppa till innehåll</a>
+
+<header class="site-head">
+  <div class="bar">
+    <a class="brand" href="/">
+      <img class="logo-badge" src="/assets/img/site/logo-192.png" alt="" width="46" height="46">
+      <img class="wordmark" src="/assets/img/site/wordmark-chalk-wide.png" alt="Ichiban Sushi" width="1074" height="101">
+    </a>
+    <button class="nav-toggle" type="button" aria-label="Öppna meny" aria-expanded="false" aria-controls="site-nav"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <nav class="nav" id="site-nav" aria-label="Huvudmeny">
+      <a href="/">Hem</a>
+      <a href="/meny">Meny</a>
+      <a href="/boka">Boka bord</a>
+      <a href="/om">Om oss</a>
+      <a class="cta" href="/bestall">Beställ avhämtning</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="block tight">
+    <div class="wrap acct-wrap">
+      <p class="kicker" data-t="kicker">Mitt konto</p>
+      <h1 style="font-size:clamp(2rem,4.5vw,3rem)" data-t="h1">Ditt konto hos Ichiban</h1>
+      <p class="lead" style="margin-top:.8rem" id="lead" data-t="lead">Spara dina uppgifter, se tidigare beställningar och beställ favoriterna igen med ett tryck.</p>
+
+      <!-- signed out -->
+      <div class="panel" id="auth" hidden>
+        <div class="tabs2" id="auth-tabs">
+          <button type="button" data-mode="login" class="active" data-t="tab.login">Logga in</button>
+          <button type="button" data-mode="register" data-t="tab.register">Skapa konto</button>
+        </div>
+        <div class="form-error" id="auth-err" role="alert"></div>
+        <div class="form-ok" id="auth-ok" role="status"></div>
+
+        <form id="f-login" novalidate>
+          <div class="field"><label for="l-email" data-t="email">E-post</label><input id="l-email" type="email" autocomplete="email" required maxlength="120"></div>
+          <div class="field"><label for="l-pass" data-t="password">Lösenord</label><input id="l-pass" type="password" autocomplete="current-password" required maxlength="200"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%" data-t="btn.login">Logga in</button>
+          <p class="form-note" style="margin-top:.9rem"><button type="button" class="linkish" id="to-forgot" data-t="forgot.link">Glömt lösenordet?</button></p>
+        </form>
+
+        <form id="f-register" novalidate hidden>
+          <div class="field"><label for="r-name" data-t="name">Namn</label><input id="r-name" autocomplete="name" required maxlength="80"></div>
+          <div class="field"><label for="r-email" data-t="email">E-post</label><input id="r-email" type="email" autocomplete="email" required maxlength="120"></div>
+          <div class="field"><label for="r-phone" data-t="phone">Mobilnummer</label><input id="r-phone" type="tel" autocomplete="tel" maxlength="20" placeholder="07x-xxx xx xx"></div>
+          <div class="field"><label for="r-pass" data-t="password.new">Lösenord (minst 8 tecken)</label><input id="r-pass" type="password" autocomplete="new-password" required minlength="8" maxlength="200"></div>
+          <label class="check"><input type="checkbox" id="r-marketing"> <span data-t="marketing">Ja tack, skicka nyheter och erbjudanden via e-post. Du kan avsluta när du vill.</span></label>
+          <button class="btn btn-primary" type="submit" style="width:100%" data-t="btn.register">Skapa konto</button>
+          <p class="form-note" style="margin-top:.9rem" data-t="register.note">Vi sparar bara det som behövs för dina beställningar. Läs mer i vår <a href="/integritet">integritetspolicy</a>.</p>
+        </form>
+
+        <form id="f-forgot" novalidate hidden>
+          <p class="form-note" style="margin-bottom:1rem" data-t="forgot.intro">Skriv din e-postadress så skickar vi en länk där du väljer ett nytt lösenord.</p>
+          <div class="field"><label for="g-email" data-t="email">E-post</label><input id="g-email" type="email" autocomplete="email" required maxlength="120"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%" data-t="btn.forgot">Skicka länk</button>
+          <p class="form-note" style="margin-top:.9rem"><button type="button" class="linkish" id="back-login" data-t="back.login">Tillbaka till inloggning</button></p>
+        </form>
+
+        <form id="f-reset" novalidate hidden>
+          <p class="form-note" style="margin-bottom:1rem" data-t="reset.intro">Välj ett nytt lösenord för ditt konto.</p>
+          <div class="field"><label for="n-pass" data-t="password.new">Lösenord (minst 8 tecken)</label><input id="n-pass" type="password" autocomplete="new-password" required minlength="8" maxlength="200"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%" data-t="btn.reset">Spara nytt lösenord</button>
+        </form>
+      </div>
+
+      <!-- signed in -->
+      <div id="account" hidden>
+        <div class="notice" id="verified-note" hidden></div>
+
+        <div class="panel" id="points-panel" hidden>
+          <h2 data-t="points.h">Dina poäng</h2>
+          <div class="points"><b id="points-n">0</b><span class="muted" data-t="points.unit">poäng</span></div>
+          <p class="form-note" style="margin-top:.5rem" data-t="points.note">Du samlar poäng på dina beställningar och kan använda dem i kassan.</p>
+        </div>
+
+        <div class="panel">
+          <h2 data-t="orders.h">Dina beställningar</h2>
+          <div id="orders"></div>
+        </div>
+
+        <div class="panel">
+          <h2 data-t="profile.h">Dina uppgifter</h2>
+          <div class="form-error" id="p-err" role="alert"></div>
+          <div class="form-ok" id="p-ok" role="status"></div>
+          <form id="f-profile" novalidate>
+            <div class="field"><label for="p-name" data-t="name">Namn</label><input id="p-name" autocomplete="name" required maxlength="80"></div>
+            <div class="field"><label for="p-email" data-t="email">E-post</label><input id="p-email" type="email" disabled></div>
+            <div class="field"><label for="p-phone" data-t="phone">Mobilnummer</label><input id="p-phone" type="tel" autocomplete="tel" maxlength="20"></div>
+            <label class="check"><input type="checkbox" id="p-marketing"> <span data-t="marketing">Ja tack, skicka nyheter och erbjudanden via e-post. Du kan avsluta när du vill.</span></label>
+            <button class="btn btn-primary" type="submit" data-t="btn.save">Spara</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2 data-t="pw.h">Byt lösenord</h2>
+          <div class="form-error" id="w-err" role="alert"></div>
+          <div class="form-ok" id="w-ok" role="status"></div>
+          <form id="f-pass" novalidate>
+            <div class="field"><label for="w-cur" data-t="pw.current">Nuvarande lösenord</label><input id="w-cur" type="password" autocomplete="current-password" required maxlength="200"></div>
+            <div class="field"><label for="w-new" data-t="password.new">Lösenord (minst 8 tecken)</label><input id="w-new" type="password" autocomplete="new-password" required minlength="8" maxlength="200"></div>
+            <button class="btn btn-ghost" type="submit" data-t="btn.pw">Byt lösenord</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <button class="btn btn-ghost" type="button" id="logout" data-t="btn.logout">Logga ut</button>
+        </div>
+
+        <div class="panel danger">
+          <h2 data-t="del.h">Radera kontot</h2>
+          <p class="form-note" style="margin-bottom:1rem" data-t="del.note">Kontot och dina sparade uppgifter tas bort direkt. Kvitton för genomförda köp sparas så länge bokföringslagen kräver.</p>
+          <div class="form-error" id="d-err" role="alert"></div>
+          <form id="f-delete" novalidate>
+            <div class="field"><label for="d-pass" data-t="del.pass">Bekräfta med ditt lösenord</label><input id="d-pass" type="password" autocomplete="current-password" required maxlength="200"></div>
+            <button class="btn btn-ghost" type="submit" data-t="btn.delete">Radera mitt konto</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="fine"><span>© <span id="year">2026</span> Ichiban Sushi · Södra Vägen 91, Göteborg · <a href="tel:+4631831786">031-83 17 86</a></span><span><a href="/integritet">Integritetspolicy</a></span></div>
+  </div>
+</footer>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/site.js"></script>
+<script src="/js/account.js"></script>
+</body>
+</html>

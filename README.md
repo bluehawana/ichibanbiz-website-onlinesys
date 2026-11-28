@@ -155,3 +155,66 @@ på VPS:en (30 dagar sparas). Återställ med:
 sudo tar xzf /root/backups/ichiban/data-ÅÅÅÅ-MM-DD.tgz -C /opt/ichiban
 sudo systemctl restart ichiban
 ```
+
+## Funktioner utöver grundsystemet (2026-11)
+
+Allt nedan är moduler i `server/modules/` (laddas automatiskt) med egna skärmar i köksappen (`admin/*.js`).
+Fortfarande inga npm-beroenden. Data ligger som JSON i `data/`.
+
+| Modul | Innehåll | Skärm i `/admin` |
+|---|---|---|
+| `pricing.js` | Rabattkoder, automatiska rabatter, dricks, serviceavgift, presentkort, bonus, förslag i varukorgen, inställningar | Erbjudanden, Inställningar, Öppettider |
+| `backoffice.js` | Kassa och telefonorder, kalender, rapporter + CSV, personal/stämpelklocka/löneunderlag, fakturor | Kassa, Kalender, Rapporter, Personal, Fakturor |
+| `marketing.js` | Kundkonton (`/konto`), kontaktformulär (`/kontakt`), nyhetsbrev och utskick, WhatsApp-länkar | Kunder, Inkorg, Utskick |
+| `receipt.js` | Kvittosida `/kvitto` (svenska/engelska, utskrift = PDF) | — |
+| `seo.js` | `robots.txt`, `sitemap.xml`, canonical/Open Graph/strukturerad data, omdirigeringar från Wix-adresserna | — |
+
+### Moms
+
+Priserna är inklusive moms och ändras inte. Momssatsen följer ordertypen och sparas på ordern:
+**ta med 6 %** (1 april 2026 – 31 december 2027, därefter 12 % enligt gällande lag), **ät här 12 %**.
+Kvitton, rapporter, dagsrapport och fakturor visar moms per sats. Ändras under Inställningar → Moms om reglerna ändras.
+
+### Betalning
+
+Beställningar på hemsidan betalas online (kort/Apple Pay/Google Pay via Stripe, Swish när Swish Handel är inlagt).
+"Betala i restaurangen" visas bara om det slås på under Inställningar → Betalning online, eller om ingen
+onlinebetalning är konfigurerad. Obetalda ordrar har knappen "Betala nu" på kundens ordersida.
+Swish: på mobil öppnas Swish-appen direkt med beloppet (kunden godkänner med BankID); från dator skickas
+betalförfrågan till mobilnumret.
+
+### E-post (orderbekräftelse från info@ichiban.biz)
+
+Varje order med e-postadress får en bekräftelse på kundens språk med länk till kvittot och en länk för att byta
+språk; ett mejl till när maten är klar. Avsändare är `MAIL_FROM` (standard `Ichiban Sushi <info@ichiban.biz>`).
+Servern behöver **ett** av följande i `/opt/ichiban/.env`:
+
+```
+RESEND_API_KEY=re_...            # resend.com, domänen ichiban.biz verifierad (DKIM-poster i Cloudflare)
+# eller valfri SMTP-tjänst som får skicka som info@ichiban.biz:
+SMTP_HOST=smtp.example.com
+SMTP_PORT=465                    # 465 = TLS, annars STARTTLS
+SMTP_USER=...
+SMTP_PASS=...
+NOTIFY_EMAIL=info@ichiban.biz    # personalens inkorg (kan också sättas i Inställningar)
+```
+
+Obs: ichiban.biz tar idag emot post via Cloudflare Email Routing, som inte kan skicka. Testknapp finns under
+Inställningar → E-post.
+
+### Öppettider
+
+Ägaren ändrar allt i `/admin` → Öppettider (fungerar på mobil, surfplatta och dator): öppettider per veckodag,
+stängda veckodagar, tider för onlinebeställning, enstaka stängda dagar och paus av beställningar.
+Hemsidan, bokningen, beställningen och Googles strukturerade data följer direkt.
+
+### Kassan
+
+Kassan registrerar försäljning för köket och rapporterna men är **inte** ett certifierat kassaregister
+(kontrollenhet). Kort- och kontantförsäljning i restaurangen ska fortfarande gå genom det certifierade registret.
+
+### Inte testat mot riktiga tjänster
+
+Swish (kräver Swish Handel-certifikat), WhatsApp Cloud API (kräver Meta-konto och godkänd mall), presentkortsköp
+online (Stripe live) och utskick via Resend är byggda och testade mot simulerade tjänster, inte mot de riktiga.
+

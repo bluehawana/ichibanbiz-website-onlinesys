@@ -14,6 +14,11 @@
   let slots = { days: [] };
   let selDay = null, selTime = null;
   let serviceType = 'pickup'; // 'pickup' | 'dinein' (order-ahead to the table)
+  let EXTRAS = null;          // checkout extras switched on in the dashboard (tips, fee, bonus, suggestions)
+  let ACCOUNT = null;         // logged-in customer, if any
+  let tipChoice = { pct: 0, kr: 0 }; // a percentage preset or a custom amount
+  let codes = { coupon: '', giftCard: '' };
+  let QUOTE = null;           // last price breakdown from the server
 
   // ---------- cart persistence ----------
   try { cart = JSON.parse(localStorage.getItem('ichiban-cart') || '[]'); } catch { cart = []; }
@@ -130,6 +135,8 @@
     document.getElementById('cart-empty').style.display = cart.length ? 'none' : 'block';
     document.getElementById('cart-total-row').hidden = !cart.length;
     document.getElementById('cart-total').textContent = kr(total);
+    renderSuggestions();
+    requestQuote();
     document.getElementById('cart-count').textContent = cart.length ? `· ${cartCount()} st` : '';
     document.getElementById('checkout').hidden = !cart.length;
 
@@ -140,6 +147,88 @@
 
     lines.querySelectorAll('.rm').forEach((b) => b.addEventListener('click', () => removeFromCart(b.dataset.id, b.dataset.opt || null, true)));
   }
+
+  // ---------- extras: suggestions, tip, codes, bonus, live price ----------
+  const en = () => window.I18N && window.I18N.lang === 'en';
+  function tipAmount() { return tipChoice.kr || Math.round(cartTotal() * tipChoice.pct / 100); }
+  function renderSuggestions() {
+    const box = document.getElementById('xsell');
+    const ids = (EXTRAS && EXTRAS.crossSell || []).filter((id) => ITEM[id] && !ITEM[id].soldOut && !ITEM[id].options && !cart.some((l) => l.id === id)).slice(0, 4);
+    if (!cart.length || !ids.length) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `<h4>${en() ? 'Add to your order' : 'Lägg till något?'}</h4><div class="xs-list">${ids.map((id) => `<button type="button" data-xs="${esc(id)}"><b>+ ${esc(lf(ITEM[id], 'name'))}</b><span>${kr(ITEM[id].price)}</span></button>`).join('')}</div>`;
+    box.querySelectorAll('[data-xs]').forEach((b) => b.addEventListener('click', () => addToCart(b.dataset.xs, null)));
+  }
+  function renderTips() {
+    const t = EXTRAS && EXTRAS.tips;
+    document.getElementById('tip-field').hidden = !(t && t.enabled);
+    if (!t || !t.enabled) return;
+    const row = document.getElementById('tip-row');
+    row.innerHTML = `<button type="button" data-pct="0" class="${!tipChoice.pct && !tipChoice.kr ? 'active' : ''}">${en() ? 'No tip' : 'Ingen'}</button>`
+      + t.presets.map((p) => `<button type="button" data-pct="${p}" class="${tipChoice.pct === p ? 'active' : ''}">${p} %</button>`).join('')
+      + `<input id="tip-custom" type="number" min="0" max="5000" inputmode="numeric" placeholder="${en() ? 'Other, kr' : 'Annat, kr'}" value="${tipChoice.kr || ''}">`;
+    row.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { tipChoice = { pct: Number(b.dataset.pct), kr: 0 }; renderTips(); requestQuote(); }));
+    document.getElementById('tip-custom').addEventListener('change', (e) => { tipChoice = { pct: 0, kr: Math.max(0, Math.min(5000, parseInt(e.target.value, 10) || 0)) }; renderTips(); requestQuote(); });
+  }
+  function renderSummary() {
+    const box = document.getElementById('sum-rows');
+    const q = QUOTE;
+    const note = document.getElementById('vat-note');
+    if (!q || !cart.length) { box.innerHTML = ''; note.hidden = true; document.getElementById('cart-total-label').textContent = tt('Summa'); return; }
+    const rows = [];
+    const row = (label, amount, cls) => `<div class="${cls || ''}"><span>${esc(label)}</span><span>${amount}</span></div>`;
+    const changed = q.discount || q.serviceFee || q.tip || q.giftCard || q.points;
+    if (changed) rows.push(row(en() ? 'Subtotal' : 'Delsumma', kr(q.subtotal)));
+    if (q.discount) rows.push(row((en() ? 'Discount' : 'Rabatt') + ' — ' + ((en() && q.discount.label_en) || q.discount.label), '−' + kr(q.discount.amount), 'minus'));
+    if (q.serviceFee) rows.push(row((en() && q.serviceFeeLabel_en) || q.serviceFeeLabel, kr(q.serviceFee)));
+    if (q.tip) rows.push(row(en() ? 'Tip' : 'Dricks', kr(q.tip)));
+    if (q.giftCard) rows.push(row(en() ? 'Gift card' : 'Presentkort', '−' + kr(q.giftCard.amount), 'minus'));
+    if (q.points) rows.push(row(en() ? 'Bonus' : 'Bonus', '−' + kr(q.points.value), 'minus'));
+    box.innerHTML = rows.join('');
+    document.getElementById('cart-total-label').textContent = (q.giftCard || q.points) ? (en() ? 'To pay' : 'Att betala') : tt('Summa');
+    document.getElementById('cart-total').textContent = kr(q.due);
+    document.getElementById('cartbar-total').textContent = kr(q.due);
+    note.hidden = false;
+    note.textContent = en() ? `Includes ${q.vatRate}% VAT (${kr(q.vat)})` : `Varav moms ${q.vatRate} % (${kr(q.vat)})`;
+    // nothing left to charge: the payment choice is irrelevant
+    const anyOnline = CONFIG.onlinePayment || CONFIG.swish;
+    document.getElementById('pay-field').hidden = !anyOnline || q.due === 0;
+    // bonus: only for logged-in customers with something to spend
+    const bf = document.getElementById('bonus-field');
+    const bal = q.bonusBalance || 0;
+    bf.hidden = !(EXTRAS && EXTRAS.loyalty && ACCOUNT && bal > 0);
+    if (!bf.hidden) document.getElementById('bonus-label').textContent = en() ? `Use my bonus (${kr(bal)} available)` : `Använd min bonus (${kr(bal)} tillgängligt)`;
+  }
+  let quoteTimer = null, quoteSeq = 0;
+  function requestQuote(showErrors) {
+    clearTimeout(quoteTimer);
+    if (!cart.length) { QUOTE = null; renderSummary(); return; }
+    quoteTimer = setTimeout(async () => {
+      const seq = ++quoteSeq;
+      const msg = document.getElementById('code-msg');
+      try {
+        const res = await fetch('/api/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          items: cart, coupon: codes.coupon, giftCard: codes.giftCard, tip: tipAmount(), usePoints: document.getElementById('f-bonus').checked,
+          serviceType, pickupDate: selDay, pickupTime: selTime, phone: document.getElementById('f-phone').value }) });
+        const data = await res.json();
+        if (seq !== quoteSeq) return; // a newer request is on its way
+        if (!res.ok) {
+          // a code that does not work is dropped so the rest of the price stays right
+          if (codes.coupon || codes.giftCard) { msg.textContent = data.error || ''; msg.style.color = '#ff8f8f'; codes = { coupon: '', giftCard: '' }; return requestQuote(); }
+          QUOTE = null; renderSummary(); return;
+        }
+        QUOTE = data;
+        if (showErrors) { msg.style.color = ''; msg.textContent = (data.discount && codes.coupon) || data.giftCard ? (en() ? 'Applied ✓' : 'Tillagt ✓') : (codes.coupon ? (en() ? 'A better offer is already applied.' : 'Ett bättre erbjudande gäller redan.') : ''); }
+        renderSummary();
+      } catch { /* offline: the order request will report it */ }
+    }, 180);
+  }
+  document.getElementById('code-apply').addEventListener('click', () => {
+    codes = { coupon: document.getElementById('f-coupon').value.trim(), giftCard: document.getElementById('f-giftcard').value.trim() };
+    document.getElementById('code-msg').textContent = '';
+    requestQuote(true);
+  });
+  document.getElementById('f-bonus').addEventListener('change', () => requestQuote());
 
   // ---------- pickup slots ----------
   function renderSlotDays() {
@@ -158,7 +247,7 @@
       const avail = typeof s === 'string' ? true : s.available;
       return `<button type="button" data-t="${esc(t)}" class="${t === selTime ? 'active' : ''} ${avail ? '' : 'unavail'}" ${avail ? '' : 'disabled'}>${esc(t)}</button>`;
     }).join('');
-    grid.querySelectorAll('button:not(.unavail)').forEach((b) => b.addEventListener('click', () => { selTime = b.dataset.t; renderSlotGrid(); }));
+    grid.querySelectorAll('button:not(.unavail)').forEach((b) => b.addEventListener('click', () => { selTime = b.dataset.t; renderSlotGrid(); requestQuote(); })); // time-limited offers depend on the slot
   }
   async function loadSlots() {
     // pickup: plain lead-time slots. dine-in: table-capacity-aware slots per day.
@@ -188,6 +277,7 @@
     document.getElementById('slot-label').textContent = serviceType === 'dinein' ? tt('Ankomsttid') : tt('Avhämtningstid');
     selTime = null;
     loadSlots();
+    requestQuote(); // VAT and offers depend on take-away vs eat-here
   }));
   document.getElementById('f-guests').addEventListener('change', () => { selTime = null; loadSlots(); });
 
@@ -220,6 +310,11 @@
           serviceType,
           guests: serviceType === 'dinein' ? document.getElementById('f-guests').value : undefined,
           paymentMethod: (CONFIG.onlinePayment || CONFIG.swish) && payRadio ? payRadio.value : 'pickup',
+          coupon: codes.coupon, giftCard: codes.giftCard, tip: tipAmount(),
+          usePoints: document.getElementById('f-bonus').checked,
+          newsletter: document.getElementById('f-news').checked,
+          // on a phone the Swish app is opened directly with the amount; elsewhere the request is pushed to the number
+          swishFlow: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'app' : 'push',
           lang: window.I18N ? window.I18N.lang : 'sv',
         }),
       });
@@ -229,8 +324,17 @@
       // Stripe (or just wanted to look), /bestall still has their dishes. The
       // confirmation page clears it.
       if (!data.payUrl) { cart = []; persist(); }
+      const orderPage = `/order?id=${encodeURIComponent(data.id)}&token=${encodeURIComponent(data.token)}`;
+      if (data.swishToken) {
+        // open the Swish app with the amount filled in (the customer approves with BankID); Swish sends them back
+        // to the order page, and if the app is not installed the page is shown anyway a moment later
+        const back = location.origin + orderPage;
+        setTimeout(() => { location.href = orderPage; }, 1500);
+        location.href = `swish://paymentrequest?token=${encodeURIComponent(data.swishToken)}&callbackurl=${encodeURIComponent(back)}`;
+        return;
+      }
       // online payment: hand over to Stripe's hosted checkout; otherwise straight to confirmation
-      location.href = data.payUrl || `/order?id=${encodeURIComponent(data.id)}&token=${encodeURIComponent(data.token)}`;
+      location.href = data.payUrl || orderPage;
     } catch (err) {
       showError(err.message);
       btn.disabled = false; btn.textContent = 'Skicka beställning';
@@ -257,6 +361,8 @@
   // ---------- boot ----------
   fetch('/api/config').then((r) => r.json()).then((cfg) => {
     CONFIG = cfg;
+    EXTRAS = cfg.extras || null;
+    renderTips(); renderSuggestions(); requestQuote();
     if (cfg.orderingPaused) {
       const en = window.I18N && window.I18N.lang === 'en';
       const msg = (en && cfg.pauseMessage_en) || cfg.pauseMessage || (en ? 'We are not taking online orders right now — please call us on 031-83 17 86.' : 'Vi tar inte emot beställningar online just nu — ring oss gärna på 031-83 17 86.');
@@ -266,6 +372,16 @@
     }
     const anyOnline = cfg.onlinePayment || cfg.swish;
     document.getElementById('pay-field').hidden = !anyOnline;
+    // web orders are paid on the website unless the owner allows paying in the restaurant
+    const atRestaurant = document.querySelector('input[name="paymethod"][value="pickup"]');
+    if (atRestaurant) atRestaurant.closest('label').hidden = !cfg.payAtRestaurant;
+    if (anyOnline && !cfg.payAtRestaurant) {
+      const e2 = window.I18N && window.I18N.lang === 'en';
+      const lead = document.querySelector('[data-i18n="order.lead"]'); const note = document.querySelector('[data-i18n="order.paynote"]');
+      if (lead) { lead.removeAttribute('data-i18n'); lead.textContent = e2 ? 'Add dishes, choose a pickup time and pay securely online by card, Apple Pay, Google Pay or Swish. Earliest pickup 30 minutes after ordering.' : 'Lägg till rätter, välj avhämtningstid och betala säkert online med kort, Apple Pay, Google Pay eller Swish. Tidigast avhämtning 30 minuter efter beställning.'; }
+      if (note) { note.removeAttribute('data-i18n'); note.textContent = e2 ? 'You get an order confirmation and receipt by email. Show your order number when you pick up.' : 'Du får orderbekräftelse och kvitto via e-post. Visa beställningsnumret när du hämtar.'; }
+      const btn = document.getElementById('submit-btn'); if (btn) btn.textContent = e2 ? 'Go to payment' : 'Gå till betalning';
+    }
     document.getElementById('pay-online').hidden = !cfg.onlinePayment;
     document.getElementById('pay-swish').hidden = !cfg.swish;
     // preselect the most local option: Swish first, then card, then in-restaurant
@@ -278,11 +394,21 @@
     MENU = menu;
     for (const c of menu.categories) for (const it of c.items) ITEM[it.id] = it;
     renderMenu(); renderCart();
-    if (window.I18N) window.I18N.onChange(() => { renderMenu(); renderCart(); renderSlotDays(); });
+    if (window.I18N) window.I18N.onChange(() => { renderMenu(); renderCart(); renderSlotDays(); renderTips(); renderSummary(); });
     return loadSlots();
   }).catch(() => {
     document.getElementById('order-menu').innerHTML =
       '<p class="muted">Beställningen är inte tillgänglig just nu — ring oss på <a href="tel:+4631831786">031-83 17 86</a> så hjälper vi dig direkt.</p>';
   });
   setInterval(loadSlots, 5 * 60 * 1000); // keep slot list fresh
+
+  // logged-in customers: fill in their details and offer their bonus (the endpoint is absent or 401 for guests)
+  fetch('/api/account/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
+    const a = me && (me.account || me.profile || me);
+    if (!a || !a.email) return;
+    ACCOUNT = a;
+    const set = (id, v) => { const el = document.getElementById(id); if (el && !el.value && v) el.value = v; };
+    set('f-name', a.name); set('f-phone', a.phone); set('f-email', a.email);
+    requestQuote();
+  }).catch(() => {});
 })();

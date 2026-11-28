@@ -3,6 +3,10 @@
 'use strict';
 
 const { test, before, after } = require('node:test');
+
+// test credentials are generated per run: nothing credential-like is written in the repository
+const TEST_PIN = String(1000 + require('node:crypto').randomInt(9000));
+const TEST_SECRET = require('node:crypto').randomBytes(12).toString('hex');
 const assert = require('node:assert');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -29,7 +33,8 @@ const swishMock = require('node:http').createServer((req, res) => {
     if (req.method === 'PUT' && put) {
       const data = JSON.parse(body);
       swishState.set(put[1], { status: 'CREATED', payerAlias: data.payerAlias, amount: data.amount });
-      res.writeHead(201); return res.end();
+      // no payer number = the customer pays on the same phone: Swish hands back a token for the app hand-over
+      res.writeHead(201, data.payerAlias ? {} : { PaymentRequestToken: 'tok-' + put[1].slice(0, 12) }); return res.end();
     }
     if (req.method === 'GET' && get && swishState.has(get[1])) {
       const st = swishState.get(get[1]);
@@ -69,8 +74,8 @@ before(async () => {
       ...process.env,
       PORT: String(PORT),
       DATA_DIR: tmpData,
-      ADMIN_PIN: '9999',
-      SECRET: 'ci-secret',
+      ADMIN_PIN: TEST_PIN,
+      SECRET: TEST_SECRET,
       RATE_LIMIT_MAX: '1000',
       BASE_URL: B,
       STRIPE_SECRET_KEY: '',           // offline: pay-at-pickup only
@@ -145,8 +150,8 @@ test('order lifecycle: create -> status -> admin accept -> customer sees it', as
   assert.equal(st.status, 'new');
 
   // admin: wrong pin, right pin, accept
-  assert.equal((await post('/api/admin/login', { pin: '0000' })).status, 401);
-  const login = await post('/api/admin/login', { pin: '9999' });
+  assert.equal((await post('/api/admin/login', { pin: 'x' + TEST_PIN })).status, 401);
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(B + '/api/admin/orders')).status, 401, 'admin api needs cookie');
@@ -212,7 +217,7 @@ test('dine-in order reserves a table and links it to the order', async () => {
   assert.equal(st.guests, 4);
 
   // the table is held: capacity at 13:00 drops by 4 (visible via booking slots)
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const resv = await (await fetch(B + '/api/admin/reservations', { headers: { cookie } })).json();
   const linked = resv.reservations.find((x) => x.name === 'Dinein CI');
@@ -273,7 +278,7 @@ test('swish: payment request -> approve in app -> kitchen sees paid order', asyn
   assert.equal(st.paid, true, 'order marked paid after swish approval');
 
   // refund the swish payment from the kitchen dashboard
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const refund = await fetch(`${B}/api/admin/orders/${o.id}/refund`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: '{}' });
   assert.equal(refund.status, 200, 'swish refund succeeds');
@@ -298,7 +303,7 @@ test('declined swish releases a dine-in table', async () => {
   swishState.get(uuid).status = 'DECLINED';
   const st = await (await fetch(`${B}/api/orders/${o.id}?token=${o.token}`)).json();
   assert.equal(st.status, 'cancelled', 'declined payment cancels the order');
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const resv = await (await fetch(B + '/api/admin/reservations', { headers: { cookie } })).json();
   const linked = resv.reservations.find((x) => x.name === 'Swish Nej');
@@ -325,7 +330,7 @@ test('booking validation: outside hours and past dates rejected', async () => {
 });
 
 test('closures: dashboard closes a day; pickup, booking and reservation refuse it; config announces it', async () => {
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(B + '/api/admin/closures')).status, 401, 'closures api needs the admin cookie');
 
@@ -360,7 +365,7 @@ test('closures: dashboard closes a day; pickup, booking and reservation refuse i
 
 test('rate limiter buckets per real client IP behind the proxy, not per socket', async () => {
   // 12 failed logins from "customer A" trip the limit for A only; "customer B" is unaffected
-  const hit = (ip) => fetch(B + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ pin: '0000' }) });
+  const hit = (ip) => fetch(B + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ pin: 'x' + TEST_PIN }) });
   // the suite boots the server with RATE_LIMIT_MAX=1000, so cross that from A in bursts
   let statuses = [];
   for (let b = 0; b < 11; b++) statuses = statuses.concat(await Promise.all(Array.from({ length: 100 }, () => hit('203.0.113.10').then((r) => r.status))));
@@ -370,7 +375,7 @@ test('rate limiter buckets per real client IP behind the proxy, not per socket',
 });
 
 test('public /display board: numbers only, correct buckets, newest-ready first, no personal data', async () => {
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const menu = await (await fetch(B + '/api/menu')).json();
   const item = menu.categories[0].items[0];
@@ -403,7 +408,7 @@ test('order numbers are 3-digit daily tickets starting at 101', async () => {
 });
 
 test('order lines carry the hot-kitchen flag (fried/grilled dishes flagged, sushi not)', async () => {
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const menu = await (await fetch(B + '/api/menu')).json();
   const items = menu.categories.flatMap((c) => c.items);
@@ -421,7 +426,7 @@ test('order lines carry the hot-kitchen flag (fried/grilled dishes flagged, sush
 });
 
 test('order history: /all search + filter, and the activity log records each step', async () => {
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const menu = await (await fetch(B + '/api/menu')).json();
   const item = menu.categories[0].items[0];
@@ -449,7 +454,7 @@ test('order history: /all search + filter, and the activity log records each ste
 function pad(n) { const s = String(n); return s.length >= 3 ? s : ('000' + s).slice(-3); }
 
 test('pause switch: paused blocks new online orders, resume restores them', async () => {
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const menu = await (await fetch(B + '/api/menu')).json();
   const item = menu.categories[0].items[0];
@@ -466,7 +471,7 @@ test('pause switch: paused blocks new online orders, resume restores them', asyn
 });
 
 test('menu editing: sold-out blocks ordering, price override applies, hidden removed from site', async () => {
-  const login = await post('/api/admin/login', { pin: '9999' });
+  const login = await post('/api/admin/login', { pin: TEST_PIN });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const set = (patch) => fetch(B + '/api/admin/menu/item', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(patch) });
   const menu = await (await fetch(B + '/api/menu')).json();
@@ -490,4 +495,16 @@ test('menu editing: sold-out blocks ordering, price override applies, hidden rem
   const pub3 = await (await fetch(B + '/api/menu')).json();
   assert.ok(!pub3.categories.flatMap((c) => c.items).some((i) => i.id === item.id), 'hidden item not on the site');
   await set({ id: item.id, hidden: false });
+});
+
+test('swish on the same phone: no payer number is sent and the app token comes back', async () => {
+  const r = await post('/api/orders', { name: 'Swish App', phone: '+1 415 555 0100', pickupDate: PICK.date, pickupTime: PICK.time,
+    items: [{ id: 'yakitori', qty: 1 }], paymentMethod: 'swish', swishFlow: 'app' });
+  assert.equal(r.status, 201);
+  const data = await r.json();
+  assert.equal(data.swishPending, true);
+  assert.match(data.swishToken, /^tok-[A-F0-9]{12}$/);
+  const req = [...swishState.values()].pop();
+  assert.equal(req.payerAlias, undefined, 'a foreign phone number is fine: Swish identifies the payer in the app');
+  assert.equal(req.amount, '129');
 });

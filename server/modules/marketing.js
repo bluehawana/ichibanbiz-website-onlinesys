@@ -1,0 +1,577 @@
+'use strict';
+// Customers and marketing: accounts (/konto), contact form (/kontakt), newsletter + email campaigns,
+// WhatsApp order updates. Data lives in DATA_DIR: accounts.json, messages.json, subscribers.json, campaigns.json.
+//
+// Publishes for the other modules:
+//   ctx.services.account    = { fromRequest(req) -> account | null, publicProfile(account) }
+//   ctx.services.newsletter = { subscribe(email, name, lang, source) }
+//   ctx.services.whatsapp   = { link(order, kind) -> https://wa.me/... | null }
+
+module.exports = function init(ctx) {
+  const { crypto, https, sendJson, readJsonBody, sanitizeStr, loadJson, saveJson, isAdmin, timingEqual, BASE_URL } = ctx;
+  const esc = ctx.esc;
+
+  let accounts = loadJson('accounts.json', []);
+  let messages = loadJson('messages.json', []);
+  let subscribers = loadJson('subscribers.json', []);
+  let campaigns = loadJson('campaigns.json', []);
+  const saveAccounts = () => saveJson('accounts.json', accounts);
+  const saveMessages = () => saveJson('messages.json', messages);
+  const saveSubscribers = () => saveJson('subscribers.json', subscribers);
+  const saveCampaigns = () => saveJson('campaigns.json', campaigns);
+
+  // ---------------------------------------------------------------- small helpers
+  const SESSION_DAYS = 60;
+  const SECURE = BASE_URL.startsWith('https://') ? '; Secure' : '';
+  const ADDRESS = 'Ichiban Sushi · Södra Vägen 91, 412 63 Göteborg · 031-83 17 86';
+  const GENERIC_LOGIN = 'Fel e-post eller lösenord.';
+  const GENERIC_REGISTER = 'Det gick inte att skapa kontot — kontrollera uppgifterna. Har du redan ett konto? Logga in eller återställ lösenordet.';
+
+  const normEmail = (s) => sanitizeStr(s, 120).toLowerCase();
+  const emailOk = (s) => /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[^@\s<>"',;]{2,}$/.test(s);
+  const digits = (s) => String(s || '').replace(/\D/g, '');
+  // the last 9 digits identify a Swedish mobile whether it was typed as 070..., +4670... or 004670...
+  const phoneKey = (s) => { const d = digits(s); return d.length >= 7 ? d.slice(-9) : ''; };
+  const cleanPhone = (s) => sanitizeStr(s, 30).replace(/[^\d+\s()-]/g, '');
+  // like sanitizeStr but keeps line breaks (messages, campaign bodies)
+  const text = (s, max) => String(s || '').replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+  const nowIso = () => new Date().toISOString();
+  const bad = (res, msg, code = 400) => { sendJson(res, code, { error: msg }); return true; };
+  const ok = (res, obj = { ok: true }, code = 200) => { sendJson(res, code, obj); return true; };
+  async function body(req, res) {
+    try { return await readJsonBody(req); } catch { bad(res, 'Ogiltig förfrågan.'); return null; }
+  }
+  const limited = (req, res) => (ctx.rateLimited(req, ctx.RATE_MAX) ? bad(res, 'För många försök — vänta en stund.', 429) : false);
+
+  // ---------------------------------------------------------------- passwords + sessions
+  function hashPassword(pw) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    return salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex');
+  }
+  function checkPassword(pw, stored) {
+    const [salt, hash] = String(stored || '').split(':');
+    if (!salt || !hash) return false;
+    return timingEqual(crypto.scryptSync(String(pw), salt, 32).toString('hex'), hash);
+  }
+  const DUMMY_HASH = hashPassword(crypto.randomBytes(8).toString('hex')); // keeps login timing equal for unknown emails
+  const passwordOk = (pw) => typeof pw === 'string' && pw.length >= 8 && pw.length <= 200;
+
+  // acct=<id>.<expiry>.<hmac>; the account's session version is part of the signature, so a password
+  // change or a deleted account ends every session that was open.
+  const sign = (a, exp) => ctx.hmac(`acct.${a.id}.${exp}.${a.sv || 0}`);
+  function sessionCookie(a) {
+    const exp = Date.now() + SESSION_DAYS * 86400000;
+    return `acct=${a.id}.${exp}.${sign(a, exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${SECURE}`;
+  }
+  const clearCookie = `acct=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SECURE}`;
+  function fromRequest(req) {
+    if (!req || !req.headers) return null;
+    const raw = ctx.parseCookies(req).acct;
+    if (!raw) return null;
+    const parts = raw.split('.');
+    if (parts.length !== 3) return null;
+    const [id, expStr, mac] = parts;
+    const exp = Number(expStr);
+    if (!Number.isFinite(exp) || exp < Date.now()) return null;
+    const a = accounts.find((x) => x.id === id);
+    if (!a || !timingEqual(mac, sign(a, exp))) return null;
+    return a;
+  }
+  const publicProfile = (a) => ({ id: a.id, email: a.email, name: a.name, phone: a.phone });
+  ctx.services.account = { fromRequest, publicProfile };
+
+  // Which orders belong to an account: the ones placed while logged in, plus — only once the mailbox is
+  // proven (a link we emailed was used) — earlier guest orders with the same email. Never by phone or by
+  // an unverified email: anyone can type someone else's number or address into a sign-up form.
+  function ordersFor(a) {
+    return ctx.orders
+      .filter((o) => o.status !== 'pending_payment' && (o.accountId === a.id || (a.emailVerified && o.customer && normEmail(o.customer.email) === a.email)))
+      .slice().reverse()
+      .map((o) => ({ ...ctx.publicCustomerOrder(o), id: o.id, token: o.token }));
+  }
+  function mePayload(a) {
+    const pricing = ctx.services.pricing;
+    let points = null;
+    try { points = pricing && pricing.loyaltyBalance ? pricing.loyaltyBalance(a.phone) : null; } catch { points = null; }
+    return { account: { ...publicProfile(a), marketing: !!a.marketing, emailVerified: !!a.emailVerified, createdAt: a.createdAt }, orders: ordersFor(a), points: points === undefined ? null : points };
+  }
+
+  // ---------------------------------------------------------------- newsletter
+  function subscribe(email, name, lang, source) {
+    email = normEmail(email);
+    if (!emailOk(email)) return null;
+    let s = subscribers.find((x) => x.email === email);
+    if (s) {
+      if (s.unsubscribedAt) { delete s.unsubscribedAt; s.resubscribedAt = nowIso(); saveSubscribers(); }
+      return s;
+    }
+    s = { id: crypto.randomUUID(), email, name: sanitizeStr(name, 80), lang: lang === 'en' ? 'en' : 'sv',
+      source: ['checkout', 'account', 'footer', 'admin'].includes(source) ? source : 'footer', createdAt: nowIso(), token: crypto.randomBytes(18).toString('hex') };
+    subscribers.push(s);
+    saveSubscribers();
+    return s;
+  }
+  function unsubscribeEmail(email) {
+    const s = subscribers.find((x) => x.email === normEmail(email));
+    if (s && !s.unsubscribedAt) { s.unsubscribedAt = nowIso(); saveSubscribers(); }
+  }
+  ctx.services.newsletter = { subscribe };
+  const activeSubscribers = () => subscribers.filter((s) => !s.unsubscribedAt);
+  const publicSubscriber = (s) => ({ id: s.id, email: s.email, name: s.name, lang: s.lang, source: s.source, createdAt: s.createdAt, unsubscribedAt: s.unsubscribedAt || null });
+
+  // ---------------------------------------------------------------- email layout (same look as the receipts)
+  function layout(inner, footer) {
+    return `<div style="font-family:Georgia,serif;max-width:520px;margin:0 auto;color:#26211a">
+    <div style="text-align:center;padding:6px 0 14px"><img src="${BASE_URL}/assets/img/site/logo-192.png" alt="Ichiban Sushi" width="84" height="84" style="display:inline-block"></div>
+    <div style="background:#8a0018;color:#fff;border-radius:10px;padding:18px 22px">
+      <div style="font-size:22px;font-weight:bold">Ichiban Sushi</div>
+      <div style="opacity:.85;font-size:13px">Södra Vägen 91, 412 63 Göteborg · 031-83 17 86</div>
+    </div>
+    <div style="padding:20px 6px;font-size:16px;line-height:1.55">${inner}</div>
+    <div style="border-top:1px solid #ddd;padding:12px 6px;font-size:12px;color:#888;line-height:1.5">${footer || esc(ADDRESS)}</div>
+  </div>`;
+  }
+  // staff write plain text: blank line = new paragraph, URLs become links, everything else is escaped
+  function bodyToHtml(plain) {
+    return text(plain, 8000).split(/\n{2,}/).map((para) => {
+      const html = esc(para).replace(/\n/g, '<br>').replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:#8a0018">${u}</a>`);
+      return `<p style="margin:0 0 14px">${html}</p>`;
+    }).join('');
+  }
+  function campaignHtml(subject, plain, sub) {
+    const en = sub && sub.lang === 'en';
+    const link = sub && sub.token ? `${BASE_URL}/unsubscribe?t=${sub.token}` : `${BASE_URL}/unsubscribe`;
+    const footer = `${esc(ADDRESS)}<br>${en
+      ? `You receive this because you subscribed to news from Ichiban Sushi. <a href="${link}" style="color:#888">Unsubscribe</a>`
+      : `Du får det här mejlet eftersom du prenumererar på nyheter från Ichiban Sushi. <a href="${link}" style="color:#888">Avsluta prenumerationen</a>`}`;
+    return layout(`<h2 style="margin:0 0 14px;font-size:21px">${esc(subject)}</h2>${bodyToHtml(plain)}`, footer);
+  }
+  const MAIL_OFF = 'E-post är inte inställd på servern ännu — lägg in SMTP- eller Resend-uppgifter först.';
+  const CAMPAIGN_DELAY_MS = Math.max(0, parseInt(ctx.env.CAMPAIGN_DELAY_MS || '400', 10) || 0);
+  let sending = false;
+  async function runCampaign(c, plain) {
+    sending = true;
+    try {
+      for (const s of activeSubscribers()) {
+        const sent = await ctx.sendMail({ to: s.email, subject: c.subject, html: campaignHtml(c.subject, plain, s) });
+        if (sent) c.sent++; else c.failed++;
+        saveCampaigns();
+        if (CAMPAIGN_DELAY_MS) await new Promise((r) => setTimeout(r, CAMPAIGN_DELAY_MS));
+      }
+      c.sentAt = nowIso();
+      c.status = 'done';
+      saveCampaigns();
+      console.log(`CAMPAIGN "${c.subject}" — ${c.sent} sent, ${c.failed} failed`);
+    } finally { sending = false; }
+  }
+
+  // ---------------------------------------------------------------- WhatsApp
+  // 070-123 45 67 -> 46701234567; numbers typed with a country code (+47..., 0047...) are kept as they are
+  function msisdn(phone) {
+    const raw = String(phone || '').trim();
+    let d = digits(raw);
+    if (raw.startsWith('+')) { /* already international */ }
+    else if (d.startsWith('00')) d = d.slice(2);
+    else if (d.startsWith('0')) d = '46' + d.slice(1);
+    return /^\d{8,15}$/.test(d) ? d : null;
+  }
+  function whatsappText(o, kind) {
+    const en = o.lang === 'en';
+    const n = ctx.pad3(o.number);
+    const t = (o.pickup && o.pickup.time) || '';
+    if (kind === 'accepted') {
+      return en ? `Hi ${o.customer.name}! Ichiban Sushi here — we have received your order #${n} and are preparing it${t ? ` for ${t}` : ''}.`
+        : `Hej ${o.customer.name}! Ichiban Sushi här — vi har tagit emot din beställning #${n} och lagar den${t ? ` till kl ${t}` : ''}.`;
+    }
+    if (o.serviceType === 'dinein') {
+      return en ? `Hi ${o.customer.name}! Ichiban Sushi here — your table and order #${n} are ready. Welcome!`
+        : `Hej ${o.customer.name}! Ichiban Sushi här — ert bord och beställning #${n} är redo. Välkomna!`;
+    }
+    return en ? `Hi ${o.customer.name}! Ichiban Sushi here — your order #${n} is ready for pickup at Södra Vägen 91. Welcome!`
+      : `Hej ${o.customer.name}! Ichiban Sushi här — din beställning #${n} är klar att hämtas på Södra Vägen 91. Välkommen!`;
+  }
+  function whatsappLink(o, kind) {
+    const to = o && o.customer && msisdn(o.customer.phone);
+    return to ? `https://wa.me/${to}?text=${encodeURIComponent(whatsappText(o, kind === 'accepted' ? 'accepted' : 'ready'))}` : null;
+  }
+  ctx.services.whatsapp = { link: whatsappLink };
+
+  // Automatic "your order is ready" message through the WhatsApp Cloud API. Needs a Meta business account,
+  // a registered sender number (WHATSAPP_PHONE_ID), a permanent token (WHATSAPP_TOKEN) and an APPROVED
+  // message template whose body has exactly one variable, the order number (WHATSAPP_TEMPLATE_READY; the
+  // template must exist in Swedish "sv" and English "en"). Business-initiated WhatsApp messages are only
+  // delivered through approved templates. NOT exercised against the live API — treat the first real order
+  // as the test and watch the server log.
+  const WA = { token: ctx.env.WHATSAPP_TOKEN || '', phoneId: ctx.env.WHATSAPP_PHONE_ID || '', template: ctx.env.WHATSAPP_TEMPLATE_READY || '' };
+  const WA_AUTO = Boolean(WA.token && WA.phoneId && WA.template);
+  function whatsappSendReady(o) {
+    const to = msisdn(o.customer && o.customer.phone);
+    if (!to) return;
+    const payload = JSON.stringify({
+      messaging_product: 'whatsapp', to, type: 'template',
+      template: { name: WA.template, language: { code: o.lang === 'en' ? 'en' : 'sv' },
+        components: [{ type: 'body', parameters: [{ type: 'text', text: ctx.pad3(o.number) }] }] },
+    });
+    const req = https.request({ hostname: 'graph.facebook.com', path: `/v20.0/${encodeURIComponent(WA.phoneId)}/messages`, method: 'POST',
+      headers: { Authorization: 'Bearer ' + WA.token, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, (res) => {
+      let d = ''; res.on('data', (c) => (d += c));
+      res.on('end', () => (res.statusCode < 400 ? console.log(`WHATSAPP ready sent for #${o.number}`) : console.error(`whatsapp ${res.statusCode}: ${d.slice(0, 200)}`)));
+    });
+    req.on('error', (e) => console.error('whatsapp failed:', e.message));
+    req.setTimeout(10000, () => req.destroy(new Error('whatsapp timeout')));
+    req.end(payload);
+  }
+  if (WA_AUTO) ctx.on('order:status', (o) => { if (o.status === 'ready') whatsappSendReady(o); });
+
+  // ---------------------------------------------------------------- customers (accounts + guests from orders)
+  function customerList(q) {
+    const map = new Map(); // key -> row
+    for (const a of accounts) {
+      map.set('a:' + a.id, { id: a.id, hasAccount: true, name: a.name, phone: a.phone, email: a.email, marketing: !!a.marketing, createdAt: a.createdAt, orders: 0, spent: 0, lastOrder: null });
+    }
+    const byPhone = new Map(); const byEmail = new Map();
+    for (const a of accounts) { if (phoneKey(a.phone)) byPhone.set(phoneKey(a.phone), 'a:' + a.id); byEmail.set(a.email, 'a:' + a.id); }
+    for (const o of ctx.orders) {
+      if (o.status === 'pending_payment' || !o.customer) continue;
+      const pk = phoneKey(o.customer.phone);
+      const em = normEmail(o.customer.email);
+      let key = (o.accountId && map.has('a:' + o.accountId) && 'a:' + o.accountId) || (pk && byPhone.get(pk)) || (em && byEmail.get(em));
+      if (!key) {
+        if (!pk) continue; // counter sales without a phone number are not customers
+        key = 'g:' + pk;
+        if (!map.has(key)) map.set(key, { id: key, hasAccount: false, name: o.customer.name, phone: o.customer.phone, email: o.customer.email || '', marketing: false, createdAt: o.createdAt, orders: 0, spent: 0, lastOrder: null });
+        byPhone.set(pk, key);
+      }
+      const row = map.get(key);
+      row.orders++;
+      if (o.status !== 'cancelled' && !o.refunded) row.spent += Number(o.total) || 0;
+      if (!row.lastOrder || o.createdAt >= row.lastOrder) { row.lastOrder = o.createdAt; if (!row.hasAccount) row.name = o.customer.name; }
+      if (!row.hasAccount && !row.email && o.customer.email) row.email = o.customer.email;
+    }
+    let list = [...map.values()];
+    if (q) list = list.filter((c) => (c.name || '').toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q) || digits(c.phone).includes(digits(q) || '\u0000'));
+    return list.sort((a, b) => String(b.lastOrder || b.createdAt).localeCompare(String(a.lastOrder || a.createdAt)));
+  }
+
+  const csvCell = (v) => { let s = String(v == null ? '' : v); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
+  function unsubscribePage(state, token) {
+    const en = false;
+    const inner = state === 'done'
+      ? '<h1>Prenumerationen är avslutad</h1><p>Du får inga fler nyhetsmejl från oss. <span lang="en">You have been unsubscribed.</span></p><p><a href="/">Till startsidan</a></p>'
+      : state === 'confirm'
+        ? `<h1>Avsluta prenumerationen?</h1><p>Vill du sluta få nyhetsmejl från Ichiban Sushi? <span lang="en">Stop receiving news emails from Ichiban Sushi?</span></p>
+           <form method="post" action="/unsubscribe"><input type="hidden" name="t" value="${esc(token)}"><button type="submit">Ja, avsluta · Unsubscribe</button></form>`
+        : '<h1>Länken gäller inte längre</h1><p>Vi hittade ingen prenumeration för den här länken. <span lang="en">This unsubscribe link is not valid.</span></p><p><a href="/">Till startsidan</a></p>';
+    return `<!doctype html><html lang="${en ? 'en' : 'sv'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Nyhetsbrev — Ichiban Sushi</title>
+<style>body{margin:0;background:#141110;color:#f3ede3;font-family:system-ui,sans-serif;line-height:1.55;display:grid;place-items:center;min-height:100vh;padding:1.5rem}main{max-width:30rem;text-align:center}h1{font-size:1.5rem}a{color:#e5c4ac}span[lang]{display:block;color:#948a7b;margin-top:.4rem}button{margin-top:1rem;padding:.85rem 1.6rem;border:0;border-radius:999px;background:#8a0018;color:#fff;font:inherit;font-weight:700;cursor:pointer}</style></head><body><main>${inner}</main></body></html>`;
+  }
+  function sendHtml(res, code, html) { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html); return true; }
+
+  // ---------------------------------------------------------------- routes
+  async function route(req, res, url, p) {
+    const M = req.method;
+
+    // ---------- accounts
+    if (p === '/api/account/register' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      const email = normEmail(b.email);
+      const name = sanitizeStr(b.name, 80);
+      const phone = cleanPhone(b.phone);
+      if (name.length < 2) return bad(res, 'Ange ditt namn.');
+      if (!emailOk(email)) return bad(res, 'Ange en giltig e-postadress.');
+      if (!passwordOk(b.password)) return bad(res, 'Lösenordet måste vara minst 8 tecken.');
+      if (phone && digits(phone).length < 7) return bad(res, 'Ange ett giltigt telefonnummer.');
+      if (accounts.some((a) => a.email === email)) return bad(res, GENERIC_REGISTER);
+      const a = { id: crypto.randomUUID(), email, name, phone, passHash: hashPassword(b.password), createdAt: nowIso(), marketing: !!b.marketing, sv: 0, emailVerified: false,
+        lang: b.lang === 'en' ? 'en' : 'sv' };
+      if (ctx.mailer.configured) {
+        a.verifyToken = crypto.randomBytes(24).toString('hex');
+        const en = a.lang === 'en';
+        ctx.sendMail({ to: email, subject: en ? 'Confirm your email — Ichiban Sushi' : 'Bekräfta din e-post — Ichiban Sushi',
+          html: layout(en
+            ? `<p>Welcome, ${esc(name)}!</p><p><a href="${BASE_URL}/konto?verify=${a.verifyToken}" style="color:#8a0018">Confirm your email address</a> to see earlier orders placed with it in your account.</p>`
+            : `<p>Välkommen, ${esc(name)}!</p><p><a href="${BASE_URL}/konto?verify=${a.verifyToken}" style="color:#8a0018">Bekräfta din e-postadress</a> så visas även tidigare beställningar med samma adress i ditt konto.</p>`) });
+      }
+      accounts.push(a);
+      saveAccounts();
+      if (a.marketing) subscribe(email, name, a.lang, 'account');
+      res.setHeader('Set-Cookie', sessionCookie(a));
+      return ok(res, mePayload(a), 201);
+    }
+    if (p === '/api/account/login' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      const a = accounts.find((x) => x.email === normEmail(b.email));
+      const pw = typeof b.password === 'string' ? b.password.slice(0, 200) : '';
+      const good = checkPassword(pw, a ? a.passHash : DUMMY_HASH) && Boolean(a);
+      if (!good) return bad(res, GENERIC_LOGIN, 401);
+      res.setHeader('Set-Cookie', sessionCookie(a));
+      return ok(res, mePayload(a));
+    }
+    if (p === '/api/account/logout' && M === 'POST') {
+      res.setHeader('Set-Cookie', clearCookie);
+      return ok(res);
+    }
+    if (p === '/api/account/me' && M === 'GET') {
+      const a = fromRequest(req);
+      if (!a) return bad(res, 'Inte inloggad.', 401);
+      return ok(res, mePayload(a));
+    }
+    if (p === '/api/account/update' && M === 'POST') {
+      const a = fromRequest(req);
+      if (!a) return bad(res, 'Inte inloggad.', 401);
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      if ('name' in b) { const name = sanitizeStr(b.name, 80); if (name.length < 2) return bad(res, 'Ange ditt namn.'); a.name = name; }
+      if ('phone' in b) { const phone = cleanPhone(b.phone); if (phone && digits(phone).length < 7) return bad(res, 'Ange ett giltigt telefonnummer.'); a.phone = phone; }
+      if (b.newPassword) {
+        if (!checkPassword(typeof b.currentPassword === 'string' ? b.currentPassword.slice(0, 200) : '', a.passHash)) return bad(res, 'Nuvarande lösenord stämmer inte.', 403);
+        if (!passwordOk(b.newPassword)) return bad(res, 'Lösenordet måste vara minst 8 tecken.');
+        a.passHash = hashPassword(b.newPassword);
+        a.sv = (a.sv || 0) + 1; // other devices are signed out
+        res.setHeader('Set-Cookie', sessionCookie(a));
+      }
+      if ('marketing' in b) {
+        a.marketing = !!b.marketing;
+        if (a.marketing) subscribe(a.email, a.name, a.lang, 'account'); else unsubscribeEmail(a.email);
+      }
+      saveAccounts();
+      return ok(res, mePayload(a));
+    }
+    if (p === '/api/account/delete' && M === 'POST') {
+      const a = fromRequest(req);
+      if (!a) return bad(res, 'Inte inloggad.', 401);
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      if (!checkPassword(typeof b.password === 'string' ? b.password.slice(0, 200) : '', a.passHash)) return bad(res, 'Lösenordet stämmer inte.', 403);
+      accounts = accounts.filter((x) => x.id !== a.id);
+      saveAccounts();
+      // the subscriber record goes entirely; orders stay (bookkeeping) but lose the link to the account
+      const before = subscribers.length;
+      subscribers = subscribers.filter((s) => s.email !== a.email);
+      if (subscribers.length !== before) saveSubscribers();
+      let touched = false;
+      for (const o of ctx.orders) if (o.accountId === a.id) { delete o.accountId; touched = true; }
+      if (touched) ctx.saveOrders();
+      res.setHeader('Set-Cookie', clearCookie);
+      return ok(res);
+    }
+    if (p === '/api/account/forgot' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      const a = accounts.find((x) => x.email === normEmail(b.email));
+      if (a) {
+        a.resetToken = crypto.randomBytes(24).toString('hex');
+        a.resetExpires = Date.now() + 3600000;
+        saveAccounts();
+        const en = a.lang === 'en';
+        ctx.sendMail({ to: a.email, subject: en ? 'Reset your password — Ichiban Sushi' : 'Återställ ditt lösenord — Ichiban Sushi',
+          html: layout(en
+            ? `<p>Hi ${esc(a.name)},</p><p><a href="${BASE_URL}/konto?reset=${a.resetToken}" style="color:#8a0018">Choose a new password</a>. The link works for one hour. If you did not ask for this you can ignore this email.</p>`
+            : `<p>Hej ${esc(a.name)},</p><p><a href="${BASE_URL}/konto?reset=${a.resetToken}" style="color:#8a0018">Välj ett nytt lösenord</a>. Länken gäller i en timme. Om du inte bad om detta kan du bortse från mejlet.</p>`) });
+      }
+      return ok(res, { ok: true, mail: ctx.mailer.configured }); // same answer whether or not the address has an account
+    }
+    if (p === '/api/account/reset' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      const token = sanitizeStr(b.token, 80);
+      const a = token.length >= 32 ? accounts.find((x) => x.resetToken && timingEqual(x.resetToken, token)) : null;
+      if (!a || !a.resetExpires || a.resetExpires < Date.now()) return bad(res, 'Länken gäller inte längre — be om en ny.');
+      if (!passwordOk(b.password)) return bad(res, 'Lösenordet måste vara minst 8 tecken.');
+      a.passHash = hashPassword(b.password);
+      a.sv = (a.sv || 0) + 1;
+      a.emailVerified = true; // the link only ever went to this mailbox
+      delete a.resetToken; delete a.resetExpires; delete a.tempPassword;
+      saveAccounts();
+      res.setHeader('Set-Cookie', sessionCookie(a));
+      return ok(res, mePayload(a));
+    }
+    if (p === '/api/account/verify' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      const token = sanitizeStr(b.token, 80);
+      const a = token.length >= 32 ? accounts.find((x) => x.verifyToken && timingEqual(x.verifyToken, token)) : null;
+      if (!a) return bad(res, 'Länken gäller inte längre.');
+      a.emailVerified = true; delete a.verifyToken;
+      saveAccounts();
+      return ok(res);
+    }
+
+    // ---------- contact form
+    if (p === '/api/contact' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      if (b.website) return ok(res, { ok: true }, 201); // honeypot: a field people never see; bots fill it
+      const name = sanitizeStr(b.name, 80);
+      const email = normEmail(b.email);
+      const phone = cleanPhone(b.phone);
+      const subject = sanitizeStr(b.subject, 120);
+      const message = text(b.message, 3000);
+      if (name.length < 2) return bad(res, 'Ange ditt namn.');
+      if (!emailOk(email)) return bad(res, 'Ange en giltig e-postadress.');
+      if (message.length < 5) return bad(res, 'Skriv ett meddelande.');
+      const m = { id: crypto.randomUUID(), createdAt: nowIso(), status: 'new', lang: b.lang === 'en' ? 'en' : 'sv', name, email, phone, subject, message };
+      messages.push(m);
+      saveMessages();
+      if (ctx.mailer.configured && ctx.notifyEmail()) {
+        ctx.sendMail({ to: ctx.notifyEmail(), replyTo: `${name.replace(/[<>"]/g, '')} <${email}>`, subject: `Meddelande från hemsidan — ${subject || name}`,
+          html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;color:#222">
+            <h2 style="margin:0 0 6px">Nytt meddelande från kontaktformuläret</h2>
+            <p style="margin:0 0 12px;color:#666">${esc(name)} · <a href="mailto:${esc(email)}">${esc(email)}</a>${phone ? ' · ' + esc(phone) : ''}</p>
+            ${subject ? `<p style="font-weight:bold">${esc(subject)}</p>` : ''}
+            <p style="white-space:pre-wrap;font-size:15px">${esc(message)}</p>
+            <p style="color:#888;font-size:13px">Svara på det här mejlet för att svara kunden.</p></div>` });
+      }
+      ctx.broadcast('message', { id: m.id });
+      return ok(res, { ok: true }, 201);
+    }
+
+    // ---------- newsletter
+    if (p === '/api/newsletter/subscribe' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      if (b.website) return ok(res, { ok: true }, 201);
+      if (!emailOk(normEmail(b.email))) return bad(res, 'Ange en giltig e-postadress.');
+      subscribe(b.email, b.name, b.lang, 'footer');
+      return ok(res, { ok: true }, 201);
+    }
+    // The emailed link opens a confirmation page; only the button (POST) unsubscribes — mail scanners that
+    // pre-open links must not unsubscribe people.
+    if (p === '/unsubscribe' && M === 'GET') {
+      const token = sanitizeStr(url.searchParams.get('t'), 80);
+      const s = token.length >= 20 ? subscribers.find((x) => timingEqual(x.token, token)) : null;
+      if (!s) return sendHtml(res, 404, unsubscribePage('unknown'));
+      return sendHtml(res, 200, unsubscribePage(s.unsubscribedAt ? 'done' : 'confirm', token));
+    }
+    if (p === '/unsubscribe' && M === 'POST') {
+      let token = '';
+      try { token = sanitizeStr(new URLSearchParams(await ctx.readBody(req, 2048)).get('t'), 80); } catch { /* too large */ }
+      const s = token.length >= 20 ? subscribers.find((x) => timingEqual(x.token, token)) : null;
+      if (!s) return sendHtml(res, 404, unsubscribePage('unknown'));
+      if (!s.unsubscribedAt) { s.unsubscribedAt = nowIso(); saveSubscribers(); }
+      const a = accounts.find((x) => x.email === s.email);
+      if (a && a.marketing) { a.marketing = false; saveAccounts(); }
+      return sendHtml(res, 200, unsubscribePage('done'));
+    }
+
+    // ---------- admin
+    if (!p.startsWith('/api/admin/')) return false;
+    const mine = p === '/api/admin/customers' || p.startsWith('/api/admin/customers/') || p === '/api/admin/messages' || p.startsWith('/api/admin/messages/')
+      || p === '/api/admin/subscribers' || p.startsWith('/api/admin/subscribers/')
+      || p === '/api/admin/campaigns' || p.startsWith('/api/admin/campaigns/') || p === '/api/admin/whatsapp-link';
+    if (!mine) return false;
+    if (!isAdmin(req)) return bad(res, 'unauthorized', 401);
+
+    if (p === '/api/admin/customers' && M === 'GET') {
+      const q = sanitizeStr(url.searchParams.get('q'), 60).toLowerCase();
+      const list = customerList(q);
+      return ok(res, { total: list.length, customers: list.slice(0, 300) });
+    }
+    const mReset = p.match(/^\/api\/admin\/customers\/([a-f0-9-]+)\/reset-password$/);
+    if (mReset && M === 'POST') {
+      const a = accounts.find((x) => x.id === mReset[1]);
+      if (!a) return bad(res, 'Kunden har inget konto.', 404);
+      const temp = crypto.randomBytes(9).toString('base64').replace(/[+/=]/g, 'x').slice(0, 10);
+      a.passHash = hashPassword(temp);
+      a.sv = (a.sv || 0) + 1;
+      delete a.resetToken; delete a.resetExpires;
+      saveAccounts();
+      return ok(res, { ok: true, email: a.email, tempPassword: temp }); // shown once to staff, never stored in clear
+    }
+
+    if (p === '/api/admin/messages' && M === 'GET') {
+      const list = messages.slice().reverse();
+      return ok(res, { unread: messages.filter((m) => m.status === 'new').length, messages: list.slice(0, 300) });
+    }
+    const mMsg = p.match(/^\/api\/admin\/messages\/([a-f0-9-]+)$/);
+    if (mMsg && M === 'POST') {
+      const b = await body(req, res); if (!b) return true;
+      const m = messages.find((x) => x.id === mMsg[1]);
+      if (!m || !['new', 'read', 'archived'].includes(b.status)) return bad(res, 'bad request');
+      m.status = b.status;
+      saveMessages();
+      return ok(res);
+    }
+    if (mMsg && M === 'DELETE') {
+      const before = messages.length;
+      messages = messages.filter((x) => x.id !== mMsg[1]);
+      if (messages.length === before) return bad(res, 'not found', 404);
+      saveMessages();
+      return ok(res);
+    }
+
+    if (p === '/api/admin/subscribers' && M === 'GET') {
+      return ok(res, { active: activeSubscribers().length, total: subscribers.length, subscribers: subscribers.slice().reverse().map(publicSubscriber) });
+    }
+    if (p === '/api/admin/subscribers' && M === 'POST') {
+      const b = await body(req, res); if (!b) return true;
+      if (!emailOk(normEmail(b.email))) return bad(res, 'Ange en giltig e-postadress.');
+      const s = subscribe(b.email, b.name, b.lang, 'admin');
+      return ok(res, { subscriber: publicSubscriber(s) }, 201);
+    }
+    const mSub = p.match(/^\/api\/admin\/subscribers\/([a-f0-9-]+)$/);
+    if (mSub && M === 'DELETE') {
+      const s = subscribers.find((x) => x.id === mSub[1]);
+      if (!s) return bad(res, 'not found', 404);
+      subscribers = subscribers.filter((x) => x !== s);
+      saveSubscribers();
+      const a = accounts.find((x) => x.email === s.email);
+      if (a && a.marketing) { a.marketing = false; saveAccounts(); }
+      return ok(res);
+    }
+    if (p === '/api/admin/subscribers/export.csv' && M === 'GET') {
+      const rows = [['email', 'name', 'language', 'source', 'subscribed', 'unsubscribed']]
+        .concat(subscribers.map((s) => [s.email, s.name, s.lang, s.source, s.createdAt, s.unsubscribedAt || '']));
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="subscribers.csv"', 'Cache-Control': 'no-store' });
+      res.end('﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n');
+      return true;
+    }
+
+    if (p === '/api/admin/campaigns' && M === 'GET') {
+      return ok(res, { mailConfigured: ctx.mailer.configured, sending, subscribers: activeSubscribers().length,
+        campaigns: campaigns.slice().reverse().slice(0, 50).map((c) => ({ id: c.id, subject: c.subject, createdAt: c.createdAt, sentAt: c.sentAt || null, status: c.status, recipients: c.recipients, sent: c.sent, failed: c.failed })) });
+    }
+    if (p === '/api/admin/campaigns/preview' && M === 'POST') {
+      const b = await body(req, res); if (!b) return true;
+      return ok(res, { html: campaignHtml(sanitizeStr(b.subject, 150) || '…', b.body, null) });
+    }
+    if ((p === '/api/admin/campaigns/test' || p === '/api/admin/campaigns/send') && M === 'POST') {
+      const b = await body(req, res); if (!b) return true;
+      const subject = sanitizeStr(b.subject, 150);
+      const plain = text(b.body, 8000);
+      if (subject.length < 3) return bad(res, 'Skriv en ämnesrad.');
+      if (plain.length < 10) return bad(res, 'Skriv ett meddelande.');
+      if (!ctx.mailer.configured) return bad(res, MAIL_OFF);
+      if (p.endsWith('/test')) {
+        const to = normEmail(b.to) || ctx.notifyEmail();
+        if (!emailOk(normEmail(to))) return bad(res, 'Ange en e-postadress att testa till.');
+        const sent = await ctx.sendMail({ to, subject: '[TEST] ' + subject, html: campaignHtml(subject, plain, null) });
+        return sent ? ok(res, { ok: true, to }) : bad(res, 'Mejlet kunde inte skickas: ' + (ctx.sendMail.lastError || 'okänt fel'), 502);
+      }
+      if (sending) return bad(res, 'Ett utskick pågår redan — vänta tills det är klart.', 409);
+      const n = activeSubscribers().length;
+      if (!n) return bad(res, 'Det finns inga prenumeranter ännu.');
+      const c = { id: crypto.randomUUID(), subject, body: plain, html: campaignHtml(subject, plain, null), createdAt: nowIso(), sentAt: null, status: 'sending', recipients: n, sent: 0, failed: 0 };
+      campaigns.push(c);
+      saveCampaigns();
+      runCampaign(c, plain).catch((e) => { console.error('campaign failed:', e.message); c.status = 'failed'; saveCampaigns(); });
+      return ok(res, { ok: true, id: c.id, recipients: n }, 202);
+    }
+
+    if (p === '/api/admin/whatsapp-link' && M === 'GET') {
+      const o = ctx.orders.find((x) => x.id === url.searchParams.get('orderId'));
+      if (!o) return bad(res, 'not found', 404);
+      const kind = url.searchParams.get('kind') === 'accepted' ? 'accepted' : 'ready';
+      const link = whatsappLink(o, kind);
+      if (!link) return bad(res, 'Kunden har inget giltigt mobilnummer.');
+      return ok(res, { link, text: whatsappText(o, kind), auto: WA_AUTO });
+    }
+
+    return bad(res, 'not found', 404);
+  }
+
+  return { route };
+};
