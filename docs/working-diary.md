@@ -508,3 +508,18 @@ who works there, each person with their own login.
 
 95 tests (8 new for roles). Checked in the browser: a Kassa login shows only its six tabs; log-out returns to
 /personal. Next: the owner sets up staff with roles and codes, and re-logs the kitchen tablet as Kassa.
+
+## 2026-11-29 (cont.) — Starting codes, three role accounts, API for the phone apps
+
+- **Starting codes:** a code the owner sets for someone is a starting code. At first login the person must choose
+  their own 6-digit code (typed twice; not the starting code, not an easy sequence, not someone else's or the
+  master PIN) before anything opens; that ends the old session. "Byt kod" in the dashboard header for staff.
+- **Accounts on the demo:** Kassa, Admin and Ägare were created with random starting codes (given to the owner);
+  each must be replaced at first login. The owner's master PIN still works.
+- **Phone apps (new project `~/Projects/ichiban-apps`):** React Native (Expo SDK 58) customer app and staff app on
+  top of this server. Server support: `X-Client: app` gets the session value in the login answer (staff login,
+  change code, email code) and the apps send it back as `X-Session` — React Native's cookies are not reliable.
+  `server/modules/push.js`: Expo push to staff phones on new orders/bookings (the moment the kitchen alarm rings)
+  and to the guest when their order is accepted and ready; devices Expo reports gone are dropped.
+
+100 tests. Push needs an Expo (EAS) project ID and Apple/Google push credentials before it delivers for real.
