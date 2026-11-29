@@ -53,12 +53,13 @@ datat ligger utanför git.
 
 ```bash
 git checkout main                          # eller din egen restaurangs gren
-git merge origin/restaurant-self-service   # hämtar in funktionen
+git merge --no-ff origin/restaurant-self-service   # hämtar in funktionen som en egen merge-commit
 node --test test/*.test.js                 # alla tester ska gå igenom
 git push                                   # på main: läggs ut automatiskt när testerna är gröna
 ```
 
-Vill du inte ha funktionen längre: `git revert -m 1 <merge-commit>` tar bort den igen utan att röra ditt data.
+Vill du inte ha funktionen längre: `git revert -m 1 <merge-commit>` tar bort den igen utan att röra ditt data
+(`git log --merges -1` visar merge-commiten; `--no-ff` ovan ser till att den alltid finns).
 
 ### Hålla en funktionsgren aktuell
 
