@@ -238,9 +238,12 @@ function timingEqual(a, b) {
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 function adminToken() { return 'v1.' + hmac('admin.v1'); }
+// The phone apps cannot rely on cookies (React Native's cookie handling is unreliable), so they send the same
+// session values in an X-Session header ("adm=...; acct=..."). They are read exactly like cookies.
+const isAppClient = (req) => req.headers['x-client'] === 'app';
 function parseCookies(req) {
   const out = {};
-  (req.headers.cookie || '').split(';').forEach(p => {
+  [req.headers.cookie || '', req.headers['x-session'] || ''].join(';').split(';').forEach(p => {
     const i = p.indexOf('='); if (i > 0) out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
   });
   return out;
@@ -265,7 +268,7 @@ const OWNER_ONLY = [/^\/api\/admin\/(staff|payroll|timecards|invoices)(\/|$)/, /
 const KASSA_ALLOWED = [
   ['GET', /^\/api\/admin\/(me|orders|orders\/all|reservations|stream|settings|closures|menu|calendar|calendar\/day|whatsapp-link|config|giftcards|loyalty)$/],
   ['POST', /^\/api\/admin\/orders\/manual$/], ['POST', /^\/api\/admin\/orders\/[a-f0-9-]+\/(status|pay)$/],
-  ['POST', /^\/api\/admin\/reservations\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/(menu\/item|timeclock|pause)$/],
+  ['POST', /^\/api\/admin\/reservations\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/(menu\/item|timeclock|pause|push-token)$/],
 ];
 function roleAllows(role, method, p) {
   if (role === 'owner') return true;
@@ -388,6 +391,7 @@ const sseClients = new Set();
 const displayClients = new Set(); // public order board (/display) — no auth, no personal data
 const orderStreams = new Map(); // orderId -> Set(res): the customer's own status page, live
 function broadcast(event, data) {
+  if (event === 'order' || event === 'reservation') emit('kitchen:' + event, data); // the moment the kitchen alarm rings (push module)
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of sseClients) { try { res.write(msg); } catch { /* dropped */ } }
   // the public pickup board only needs to know *something* changed, then it re-fetches /api/display
@@ -713,6 +717,7 @@ function createOrder(body, req) {
     serviceType: dineIn ? 'dinein' : 'pickup',
     vatRate: vatRateFor({ serviceType: dineIn ? 'dinein' : 'pickup' }), // percent, fixed at the time of sale
     guests,
+    ...(/^ExponentPushToken\[[\w-]{10,64}\]$/.test(String(body.pushToken || '')) ? { pushToken: String(body.pushToken) } : {}), // the customer app: "your order is ready" 
     lang: body.lang === 'en' ? 'en' : 'sv',
     customer: { name, phone, email },
     note,
@@ -1076,7 +1081,7 @@ function serveStatic(res, baseDir, urlPath, fallback) {
 // Modules own their data files and routes; the core above stays the ordering/booking engine.
 const ctx = {
   fs, path, crypto, http, https, env: process.env, ROOT, DATA_DIR, PUBLIC_DIR, ADMIN_DIR, BASE_URL,
-  loadJson, saveJson, sendJson, readBody, readJsonBody, sanitizeStr, parseCookies, isAdmin, adminSession, rateLimited, RATE_MAX, clientIp, hmac, timingEqual,
+  loadJson, saveJson, sendJson, readBody, readJsonBody, sanitizeStr, parseCookies, isAdmin, adminSession, isAppClient, rateLimited, RATE_MAX, clientIp, hmac, timingEqual,
   pad3, fmt2, isoDate, esc: esc2, logEvent, broadcast, on, emit, services, htmlFilters, serveStatic, MIME,
   sendMail, mailer, notifyEmail, sendSms, smsConfigured: Boolean(ELKS_USER && ELKS_PASS), stripeRequest, returnOrigin,
   ONLINE_PAYMENT, SWISH_ENABLED, vatRateFor, vatIn, MIN_LEAD_MIN, SLOT_STEP_MIN,
@@ -1113,9 +1118,10 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req);
         try {
           const ver = services.staffAuth.setOwnCode(who.sid, body.code, [ADMIN_PIN]);
-          res.setHeader('Set-Cookie', adminCookie(who.role, who.sid, ver)); // the old session ended with the old code; this is the new one
+          const cookie = adminCookie(who.role, who.sid, ver);
+          res.setHeader('Set-Cookie', cookie); // the old session ended with the old code; this is the new one
           console.log(`CODE changed by ${who.name}`);
-          return sendJson(res, 200, { ok: true });
+          return sendJson(res, 200, { ok: true, ...(isAppClient(req) ? { session: cookie.split(';')[0] } : {}) });
         } catch (e) { return sendJson(res, 400, { error: e.message }); }
       }
       if (who.mustChange) return sendJson(res, 403, { error: 'Välj din egen kod först.', mustChange: true });
@@ -1313,9 +1319,10 @@ const server = http.createServer(async (req, res) => {
         if (ROLES.indexOf(body.role) > ROLES.indexOf(who.role)) return sendJson(res, 403, { error: `Den koden ger inte behörighet som ${ROLE_LABEL[body.role]}.` });
         role = body.role;
       }
-      res.setHeader('Set-Cookie', adminCookie(role, who.sid, who.ver));
-      console.log(`LOGIN ${role} ${who.sid === 'pin' ? '(owner PIN)' : who.name}`);
-      return sendJson(res, 200, { ok: true, role, name: who.name, tabs: ROLE_TABS[role], mustChange: Boolean(who.mustChange) });
+      const cookie = adminCookie(role, who.sid, who.ver);
+      res.setHeader('Set-Cookie', cookie);
+      console.log(`LOGIN ${role} ${who.sid === 'pin' ? '(owner PIN)' : who.name}${isAppClient(req) ? ' (app)' : ''}`);
+      return sendJson(res, 200, { ok: true, role, name: who.name, tabs: ROLE_TABS[role], mustChange: Boolean(who.mustChange), ...(isAppClient(req) ? { session: cookie.split(';')[0] } : {}) });
     }
     if (p === '/api/admin/logout' && req.method === 'POST') {
       res.setHeader('Set-Cookie', 'adm=; Path=/; Max-Age=0');

@@ -434,8 +434,9 @@ module.exports = function init(ctx) {
         accounts.push(a);
       }
       saveAccounts();
-      res.setHeader('Set-Cookie', sessionCookie(a));
-      return ok(res, mePayload(a));
+      const cookie = sessionCookie(a);
+      res.setHeader('Set-Cookie', cookie);
+      return ok(res, { ...mePayload(a), ...(ctx.isAppClient && ctx.isAppClient(req) ? { session: cookie.split(';')[0] } : {}) }); // the app keeps the session itself
     }
     const mOauth = p.match(/^\/api\/account\/oauth\/(google|facebook)(\/callback)?$/);
     if (mOauth && M === 'GET') {
