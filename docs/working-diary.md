@@ -440,3 +440,25 @@ demo.bluehawana.com. The switch itself is **not** done: the owner wants a test i
 
 65 tests. Open: Swish is requested but not active in Stripe; the Stripe webhook for www.ichiban.biz is
 created at the switch; the dashboard shows times in the device's timezone, not Swedish time.
+
+## 2026-11-29 — Sign-in, menu editor, customer import, Cloudflare backup, Swish, kiosk branch
+
+The switch from Wix is on hold until the owner has tested in the restaurant. Everything below is on the demo.
+
+- **Swish:** tested against Swish's simulator with their test certificates: both flows paid, refund accepted.
+  `#` in the payment message is refused by Swish (RP02); removed, and the test mock now enforces the field rules.
+- **Sign-in:** Google and Facebook (on once the provider's id and secret are in `.env`); no password sign-up
+  while a provider is on. Email is now required on web orders.
+- **Menu editor (dashboard, phone-sized):** add, change, delete, restore dishes; new categories; photo from the
+  phone (shrunk in the browser, stored in `data/uploads`); campaign price with the regular price crossed out.
+  Owner changes live in `data/menu-edits.json` on top of `menu.json`.
+- **Customers:** import a contact export (CSV, e.g. Wix) without duplicates; newsletter only for those who
+  subscribed there; export all customers as CSV.
+- **Backup:** nightly archive of `data/` to a private Cloudflare R2 bucket through `deploy/cloudflare-backup`
+  (`scripts/backup-offsite.sh`, `scripts/restore-offsite.sh`); restore verified identical to the live data.
+- **Branch `restaurant-self-service` (not on main, not deployed):** /kiosk self-ordering screen — take away or
+  eat here, pay by QR on the guest's phone (Stripe), Swish QR with the company number and exact amount, or at
+  the counter; waiting number and printable slip. Own QR generator, verified with a browser QR reader.
+
+86 tests on the branch, 80 on main. Not tested with real services: Google/Facebook sign-in (no credentials yet),
+a real Swish payment, the kiosk's Stripe payment (tested against a stand-in), printing from an iPad.
