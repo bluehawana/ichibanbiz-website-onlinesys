@@ -556,3 +556,16 @@ who works there, each person with their own login.
 - **Still to decide before public release:** the apps point at the demo server while ichiban.biz is on Wix.
   Both stores need the privacy policy URL (`/integritet`), screenshots and texts; the first Google Play upload is
   done by hand in Play Console.
+
+## 2026-11-29 (cont.) — On TestFlight; privacy policy for the apps; a login for the App Store reviewer
+
+- **TestFlight:** both apps uploaded (build 1.0.0 (1)): the customer app as **Ichibangbg** (the name "Ichiban
+  Sushi" was taken in the App Store) and **Ichiban Personal**. Encryption answered "none of the above" (HTTPS only;
+  now `usesNonExemptEncryption: false` in both app.json). Internal group "Team" with the owner in each app.
+- **Plan:** customer app public and free, staff app Unlisted; both stay on demo.bluehawana.com until the VPS move.
+- **Privacy policy** (`/integritet`) rewritten for the website and both apps, Swedish and English (`#en`): push
+  tokens, the staff app's codes and time clock, payment (Stripe, Swish), the services that see data, deleting the
+  account in the app, the right to complain to IMY. It is the privacy URL for both store listings.
+- **Review login:** `APP_REVIEW_LOGIN="address 123456"` lets one address sign in with a fixed code and no email
+  (Apple's reviewer cannot read our mail). Other addresses are unchanged. Ten wrong codes lock it for an hour.
+  Set on the demo only, in a systemd drop-in; the address and code are kept outside the repo. 104 tests.

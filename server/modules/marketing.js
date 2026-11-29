@@ -104,6 +104,14 @@ module.exports = function init(ctx) {
   const emailLogin = () => Boolean(ctx.mailer && ctx.mailer.configured);
   const loginCodes = new Map(); // email -> { mac, exp, tries, sentAt }; kept in memory only, a restart just means "ask for a new code"
   const CODE_MINUTES = 10, CODE_TRIES = 5, CODE_RESEND_MS = 30000;
+  // App Store / Google Play review: the reviewer cannot read our email, so one address may sign in with a fixed
+  // code. APP_REVIEW_LOGIN="address 123456", set on the demo server only; unset, nothing changes.
+  const REVIEW = (() => {
+    const [mail, code] = String(process.env.APP_REVIEW_LOGIN || '').trim().split(/\s+/);
+    const email = normEmail(mail || '');
+    return emailOk(email) && /^\d{6}$/.test(code || '') ? { email, code, misses: 0, lockedUntil: 0 } : null;
+  })();
+  const isReview = (email) => Boolean(REVIEW && email === REVIEW.email);
   setInterval(() => { const now = Date.now(); for (const [k, v] of loginCodes) if (v.exp < now) loginCodes.delete(k); }, 60000).unref();
   const OAUTH_NEXT = { konto: '/konto', bestall: '/bestall' }; // where to land afterwards: never a caller-supplied address
   const oauthCookie = (value, maxAge) => `oauth=${value}; Path=/api/account/oauth; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${SECURE}`;
@@ -396,6 +404,7 @@ module.exports = function init(ctx) {
     if (p === '/api/account/email/start' && M === 'POST') {
       if (limited(req, res)) return true;
       const b = await body(req, res); if (!b) return true;
+      if (isReview(normEmail(b.email))) return ok(res, { ok: true }); // the reviewer already has the code: no email
       if (!emailLogin()) return bad(res, MAIL_OFF, 503);
       const email = normEmail(b.email);
       if (!emailOk(email)) return bad(res, 'Ange en giltig e-postadress.');
@@ -418,10 +427,20 @@ module.exports = function init(ctx) {
       const code = String(b.code || '').replace(/\D/g, '');
       const rec = loginCodes.get(email);
       const WRONG = 'Koden stämmer inte eller har gått ut — be om en ny.';
-      if (!rec || rec.exp < Date.now()) { loginCodes.delete(email); return bad(res, WRONG, 401); }
-      if (++rec.tries > CODE_TRIES) { loginCodes.delete(email); return bad(res, WRONG, 401); } // too many guesses: that code is dead
-      if (code.length !== 6 || !timingEqual(rec.mac, ctx.hmac(`code.${email}.${code}`))) return bad(res, WRONG, 401);
-      loginCodes.delete(email); // works once
+      if (isReview(email)) {
+        // a fixed code can be guessed from many addresses at once: after 10 wrong tries it stops working for an hour
+        if (REVIEW.lockedUntil > Date.now()) return bad(res, WRONG, 401);
+        if (!timingEqual(code, REVIEW.code)) {
+          if (++REVIEW.misses >= 10) { REVIEW.misses = 0; REVIEW.lockedUntil = Date.now() + 3600000; }
+          return bad(res, WRONG, 401);
+        }
+        REVIEW.misses = 0;
+      } else {
+        if (!rec || rec.exp < Date.now()) { loginCodes.delete(email); return bad(res, WRONG, 401); }
+        if (++rec.tries > CODE_TRIES) { loginCodes.delete(email); return bad(res, WRONG, 401); } // too many guesses: that code is dead
+        if (code.length !== 6 || !timingEqual(rec.mac, ctx.hmac(`code.${email}.${code}`))) return bad(res, WRONG, 401);
+        loginCodes.delete(email); // works once
+      }
       let a = accounts.find((x) => x.email === email);
       if (a) {
         // the mailbox is now proven: an older password that was set without proof ends here, as with Google/Facebook
