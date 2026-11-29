@@ -1,0 +1,9 @@
+# Offsite backup endpoint (see worker.js). Deploy:  wrangler deploy   then   wrangler secret put BACKUP_TOKEN
+name = "ichiban-backup"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "ichiban-backup"
