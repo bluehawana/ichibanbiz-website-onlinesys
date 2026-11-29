@@ -523,3 +523,21 @@ who works there, each person with their own login.
   and to the guest when their order is accepted and ready; devices Expo reports gone are dropped.
 
 100 tests. Push needs an Expo (EAS) project ID and Apple/Google push credentials before it delivers for real.
+
+## 2026-11-29 (cont.) — Phone apps running on iPhone and Android; customer app checkout like the website
+
+- **Both apps built and running** in the iPhone simulator (Xcode 27: the simulator window is now in DeviceHub) and
+  on an Android emulator (Android Studio's bundled Java). The first iOS launch showed only a red error: F-Secure on
+  the Mac blocked the apps from saving their JavaScript in the simulator. F-Secure was uninstalled; macOS's own
+  protection stays on.
+- **Customer app (`ichiban-apps` bbd7b91), now matching the website's checkout:**
+  - The price comes from `/api/quote`: offers, service fee, discount code, gift card, tip and bonus as separate
+    lines, and the button shows what will be charged.
+  - Payment: Swish (opens the Swish app with the amount and comes back to the order), card / Apple Pay /
+    Google Pay, or pay in the restaurant, each only when switched on here.
+  - Account: bonus balance, recent orders (also in the Orders tab, including website orders), and "Delete my
+    account", which Apple requires.
+  - A dish sheet with photo and full description; the cart and the language choice survive closing the app.
+- Checked on Android: dish sheet, cart price from the server, a wrong discount code refused with the server's
+  message, the cart kept after a restart. Not yet checked: Swish, tips and bonus (switched off on the demo) and
+  account deletion (needs a real email sign-in).
