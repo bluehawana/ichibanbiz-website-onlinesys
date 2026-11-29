@@ -410,10 +410,12 @@
     if (!a || !a.id) {
       // not signed in: offer Google / Facebook sign-in (optional; guests order just the same)
       fetch('/api/account/providers').then((r) => (r.ok ? r.json() : null)).then((pr) => {
-        if (!pr || !(pr.google || pr.facebook)) return;
+        if (!pr || !(pr.google || pr.facebook || pr.email)) return;
         const el = (id) => document.getElementById(id);
         if (window.I18N && window.I18N.lang === 'en') el('signin-text').textContent = 'Ordered before? Sign in and your details are filled in:';
         el('signin-google').hidden = !pr.google; el('signin-facebook').hidden = !pr.facebook; el('signin-sep').hidden = !(pr.google && pr.facebook);
+        el('signin-email').hidden = !pr.email; el('signin-sep2').hidden = !(pr.email && (pr.google || pr.facebook));
+        if (window.I18N && window.I18N.lang === 'en') el('signin-email').textContent = 'Email';
         el('signin-hint').hidden = false;
       }).catch(() => {});
       return;

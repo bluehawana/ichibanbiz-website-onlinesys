@@ -30,7 +30,9 @@
       'verify.ok': 'Tack — din e-postadress är bekräftad.', 'verify.bad': 'Bekräftelselänken gäller inte längre.',
       'del.confirm': 'Radera kontot för gott? Det går inte att ångra.', err: 'Något gick fel — försök igen.', 'err.pw': 'Lösenordet måste vara minst 8 tecken.',
       'social.google': 'Fortsätt med Google', 'social.facebook': 'Fortsätt med Facebook',
-      'social.note': 'Inget nytt lösenord att komma ihåg. Telefonnummer och e-post fyller du i när du beställer.',
+      'social.note': 'Inget lösenord att komma ihåg. Telefonnummer fyller du i när du beställer.',
+      'mail.or': 'eller med e-post', 'mail.send': 'Skicka inloggningskod', 'mail.code': 'Kod (6 siffror)', 'mail.login': 'Logga in', 'mail.again': 'Skicka en ny kod', 'mail.other': 'Annan adress',
+      'mail.sent': 'Vi har skickat en kod till {e}. Den gäller i 10 minuter — titta även i skräpposten.', 'mail.resent': 'En ny kod är på väg.',
       'login.failed': 'Inloggningen gick inte igenom — försök igen.', 'login.cancelled': 'Inloggningen avbröts.',
     },
     en: {
@@ -55,7 +57,9 @@
       'verify.ok': 'Thank you — your email address is confirmed.', 'verify.bad': 'The confirmation link is no longer valid.',
       'del.confirm': 'Delete the account for good? This cannot be undone.', err: 'Something went wrong — please try again.', 'err.pw': 'The password must be at least 8 characters.',
       'social.google': 'Continue with Google', 'social.facebook': 'Continue with Facebook',
-      'social.note': 'No new password to remember. You enter your phone number and email when you order.',
+      'social.note': 'No password to remember. You enter your phone number when you order.',
+      'mail.or': 'or with email', 'mail.send': 'Send sign-in code', 'mail.code': 'Code (6 digits)', 'mail.login': 'Sign in', 'mail.again': 'Send a new code', 'mail.other': 'Another address',
+      'mail.sent': 'We have sent a code to {e}. It is valid for 10 minutes — check your spam folder too.', 'mail.resent': 'A new code is on its way.',
       'login.failed': 'The sign-in did not go through — please try again.', 'login.cancelled': 'The sign-in was cancelled.',
     },
   };
@@ -66,7 +70,8 @@
     'Ange ditt namn.': 'Please enter your name.', 'Ange en giltig e-postadress.': 'Please enter a valid email address.',
     'Lösenordet måste vara minst 8 tecken.': 'The password must be at least 8 characters.', 'Ange ett giltigt telefonnummer.': 'Please enter a valid phone number.',
     'Nuvarande lösenord stämmer inte.': 'The current password is not correct.', 'Lösenordet stämmer inte.': 'The password is not correct.',
-    'Länken gäller inte längre — be om en ny.': 'The link is no longer valid — please request a new one.', 'För många försök — vänta en stund.': 'Too many attempts — please wait a moment.',
+    'Länken gäller inte längre — be om en ny.': 'The link is no longer valid — please request a new one.',
+    'Koden stämmer inte eller har gått ut — be om en ny.': 'The code is wrong or has expired — please request a new one.', 'Mejlet kunde inte skickas — försök igen om en stund.': 'The email could not be sent — please try again in a moment.', 'För många försök — vänta en stund.': 'Too many attempts — please wait a moment.',
   };
   const t = (k, vars) => String((T[isEn() ? 'en' : 'sv'][k]) || T.sv[k] || k).replace(/\{(\w+)\}/g, (_, v) => (vars && vars[v] != null ? vars[v] : ''));
   const srv = (msg) => (isEn() && SERVER_EN[msg]) || msg || t('err');
@@ -131,6 +136,26 @@
     history.replaceState(null, '', location.pathname);
     render();
   });
+
+  // ---------- sign in with a one-time code by email
+  let codeEmail = '';
+  const afterLogin = () => { if (params.get('next') === 'bestall') { location.href = '/bestall'; return; } render(); };
+  async function sendCode() { await call('/api/account/email/start', { email: codeEmail, lang: isEn() ? 'en' : 'sv' }); }
+  guard($('f-mail'), $('social-err'), async () => {
+    codeEmail = $('m-email').value.trim();
+    await sendCode();
+    $('f-mail').hidden = true; $('f-code').hidden = false; $('mail-or').hidden = true;
+    $('code-sent').textContent = t('mail.sent', { e: codeEmail });
+    $('m-code').value = ''; $('m-code').focus();
+  });
+  guard($('f-code'), $('social-err'), async () => {
+    me = await call('/api/account/email/verify', { email: codeEmail, code: $('m-code').value, lang: isEn() ? 'en' : 'sv' });
+    $('m-code').value = ''; $('f-code').hidden = true; $('f-mail').hidden = false; $('mail-or').hidden = false;
+    afterLogin();
+  });
+  $('m-code').addEventListener('input', () => { if ($('m-code').value.replace(/\D/g, '').length === 6) $('f-code').requestSubmit(); }); // the sixth digit signs in
+  $('code-again').addEventListener('click', async () => { clearMsgs(); try { await sendCode(); $('code-sent').textContent = t('mail.resent'); } catch (e) { show($('social-err'), e.message); } });
+  $('code-back').addEventListener('click', () => { clearMsgs(); $('f-code').hidden = true; $('f-mail').hidden = false; $('mail-or').hidden = false; $('m-email').focus(); });
 
   // ---------- signed in
   function statusOf(o) { return o.refunded ? 'refunded' : o.status; }
@@ -206,7 +231,8 @@
     try {
       const pr = await call('/api/account/providers');
       $('s-google').hidden = !pr.google; $('s-facebook').hidden = !pr.facebook;
-      $('social').hidden = !(pr.google || pr.facebook);
+      $('mail-login').hidden = !pr.email; $('mail-or').hidden = !(pr.google || pr.facebook);
+      $('social').hidden = !(pr.google || pr.facebook || pr.email);
       $('pw-auth').hidden = !pr.password && !resetToken;
     } catch (er) { /* keep the form */ }
     const loginResult = params.get('login');

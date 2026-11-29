@@ -100,6 +100,11 @@ module.exports = function init(ctx) {
   };
   const oauthOn = (name) => Boolean(OAUTH[name] && OAUTH[name].id && OAUTH[name].secret);
   const socialLogin = () => oauthOn('google') || oauthOn('facebook');
+  // sign in with a one-time code by email: on whenever the site can send email
+  const emailLogin = () => Boolean(ctx.mailer && ctx.mailer.configured);
+  const loginCodes = new Map(); // email -> { mac, exp, tries, sentAt }; kept in memory only, a restart just means "ask for a new code"
+  const CODE_MINUTES = 10, CODE_TRIES = 5, CODE_RESEND_MS = 30000;
+  setInterval(() => { const now = Date.now(); for (const [k, v] of loginCodes) if (v.exp < now) loginCodes.delete(k); }, 60000).unref();
   const OAUTH_NEXT = { konto: '/konto', bestall: '/bestall' }; // where to land afterwards: never a caller-supplied address
   const oauthCookie = (value, maxAge) => `oauth=${value}; Path=/api/account/oauth; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${SECURE}`;
   const redirectUri = (name) => `${BASE_URL}/api/account/oauth/${name}/callback`;
@@ -383,7 +388,54 @@ module.exports = function init(ctx) {
 
     // ---------- sign in with Google / Facebook
     if (p === '/api/account/providers' && M === 'GET') {
-      return ok(res, { google: oauthOn('google'), facebook: oauthOn('facebook'), password: !socialLogin() });
+      // email = sign in with a one-time code sent to the address; password = our own older log-in form, shown only when nothing else is on
+      return ok(res, { google: oauthOn('google'), facebook: oauthOn('facebook'), email: emailLogin(), password: !socialLogin() && !emailLogin() });
+    }
+
+    // ---------- sign in with email: a one-time code, no password. The address is the account.
+    if (p === '/api/account/email/start' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      if (!emailLogin()) return bad(res, MAIL_OFF, 503);
+      const email = normEmail(b.email);
+      if (!emailOk(email)) return bad(res, 'Ange en giltig e-postadress.');
+      const prev = loginCodes.get(email);
+      if (prev && Date.now() - prev.sentAt < CODE_RESEND_MS) return ok(res, { ok: true }); // one code per half minute per address
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      loginCodes.set(email, { mac: ctx.hmac(`code.${email}.${code}`), exp: Date.now() + CODE_MINUTES * 60000, tries: 0, sentAt: Date.now() });
+      const en = b.lang === 'en';
+      const sent = await ctx.sendMail({ to: email, subject: en ? `${code} is your Ichiban Sushi code` : `${code} är din kod hos Ichiban Sushi`,
+        html: layout(en
+          ? `<p>Your code to sign in:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:10px 0">${code}</p><p>It works once and for ${CODE_MINUTES} minutes. If you did not ask for it, ignore this email: nobody can sign in without the code.</p>`
+          : `<p>Din kod för att logga in:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:10px 0">${code}</p><p>Den gäller en gång och i ${CODE_MINUTES} minuter. Har du inte bett om den kan du bortse från mejlet: ingen kan logga in utan koden.</p>`) });
+      if (!sent) { loginCodes.delete(email); return bad(res, 'Mejlet kunde inte skickas — försök igen om en stund.', 502); }
+      return ok(res, { ok: true });
+    }
+    if (p === '/api/account/email/verify' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      const email = normEmail(b.email);
+      const code = String(b.code || '').replace(/\D/g, '');
+      const rec = loginCodes.get(email);
+      const WRONG = 'Koden stämmer inte eller har gått ut — be om en ny.';
+      if (!rec || rec.exp < Date.now()) { loginCodes.delete(email); return bad(res, WRONG, 401); }
+      if (++rec.tries > CODE_TRIES) { loginCodes.delete(email); return bad(res, WRONG, 401); } // too many guesses: that code is dead
+      if (code.length !== 6 || !timingEqual(rec.mac, ctx.hmac(`code.${email}.${code}`))) return bad(res, WRONG, 401);
+      loginCodes.delete(email); // works once
+      let a = accounts.find((x) => x.email === email);
+      if (a) {
+        // the mailbox is now proven: an older password that was set without proof ends here, as with Google/Facebook
+        if (!a.emailVerified) { a.passHash = ''; a.sv = (a.sv || 0) + 1; }
+        a.emailVerified = true;
+      } else {
+        const guess = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+/g, '').trim();
+        a = { id: crypto.randomUUID(), email, name: sanitizeStr(guess.replace(/\b\p{L}/gu, (c) => c.toUpperCase()), 80) || 'Gäst', phone: '', passHash: '', createdAt: nowIso(), marketing: false, sv: 0,
+          emailVerified: true, lang: b.lang === 'en' ? 'en' : 'sv' };
+        accounts.push(a);
+      }
+      saveAccounts();
+      res.setHeader('Set-Cookie', sessionCookie(a));
+      return ok(res, mePayload(a));
     }
     const mOauth = p.match(/^\/api\/account\/oauth\/(google|facebook)(\/callback)?$/);
     if (mOauth && M === 'GET') {

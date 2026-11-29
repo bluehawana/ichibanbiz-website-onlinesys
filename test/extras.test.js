@@ -140,6 +140,60 @@ test('mail test button reports success through SMTP', async () => {
 });
 
 // ---------------------------------------------------------------- discount codes + automatic discounts
+test('sign in with email: a one-time code is mailed, works once, and the address becomes the account', async () => {
+  const cookieOf = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
+  const me = (c) => fetch(B + '/api/account/me', { headers: { Cookie: c } });
+  const pr = await (await fetch(B + '/api/account/providers')).json();
+  assert.equal(pr.email, true); assert.equal(pr.password, false, 'no password form once codes can be mailed');
+  assert.equal((await post('/api/account/email/start', { email: 'inte en adress' })).status, 400);
+
+  const email = 'Kod.Kund@Example.com';
+  assert.equal((await post('/api/account/email/start', { email })).status, 200);
+  const raw = await findMail((r, html, subj) => /är din kod hos Ichiban Sushi/.test(subj) && /kod\.kund@example\.com/i.test(r));
+  assert.ok(raw, 'the code is mailed');
+  const code = subjectOf(raw).slice(0, 6);
+  assert.match(code, /^\d{6}$/); assert.ok(mailBody(raw).includes(code));
+
+  // a wrong code does not sign in; the right one does, once
+  const wrong = String((Number(code) + 1) % 1000000).padStart(6, '0');
+  assert.equal((await post('/api/account/email/verify', { email, code: wrong })).status, 401);
+  const good = await post('/api/account/email/verify', { email, code });
+  assert.equal(good.status, 200);
+  const session = cookieOf(good);
+  const acc = (await good.json()).account;
+  assert.equal(acc.email, 'kod.kund@example.com'); assert.equal(acc.name, 'Kod Kund'); assert.equal(acc.emailVerified, true); assert.equal(acc.hasPassword, false);
+  assert.equal((await me(session)).status, 200);
+  assert.equal((await post('/api/account/email/verify', { email, code })).status, 401, 'a used code is dead');
+
+  // next time: a new code, the same account
+  assert.equal((await post('/api/account/email/start', { email: 'kod.kund@example.com' })).status, 200);
+  const again = await findMail((r, html, subj) => /är din kod/.test(subj) && /kod\.kund@example\.com/i.test(r) && subjectOf(r).slice(0, 6) !== code);
+  const good2 = await post('/api/account/email/verify', { email: 'KOD.kund@example.com', code: subjectOf(again).slice(0, 6) });
+  assert.equal((await good2.json()).account.id, acc.id);
+
+  // asking twice in a row sends one mail, not two
+  const before = mails.filter((r) => /dubbel@example\.com/.test(r)).length;
+  await post('/api/account/email/start', { email: 'dubbel@example.com' });
+  await post('/api/account/email/start', { email: 'dubbel@example.com' });
+  await findMail((r) => /dubbel@example\.com/.test(r));
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(mails.filter((r) => /dubbel@example\.com/.test(r)).length, before + 1);
+
+  // five wrong guesses kill a code, so six digits cannot be tried through
+  const other = 'gissa@example.com';
+  await post('/api/account/email/start', { email: other });
+  const raw2 = await findMail((r, html, subj) => /är din kod/.test(subj) && /gissa@example\.com/.test(r));
+  const code2 = subjectOf(raw2).slice(0, 6);
+  const bad2 = String((Number(code2) + 7) % 1000000).padStart(6, '0');
+  for (let i = 0; i < 5; i++) assert.equal((await post('/api/account/email/verify', { email: other, code: bad2 })).status, 401);
+  assert.equal((await post('/api/account/email/verify', { email: other, code: code2 })).status, 401, 'even the right code is refused after five misses');
+  assert.equal((await post('/api/account/email/verify', { email: 'ingen@example.com', code: '123456' })).status, 401);
+
+  // English customers get the English mail
+  await post('/api/account/email/start', { email: 'eng@example.com', lang: 'en' });
+  assert.ok(await findMail((r, html, subj) => /is your Ichiban Sushi code/.test(subj)));
+});
+
 test('discount code: percent off, min order, max uses, released when the order is cancelled', async () => {
   assert.equal((await post('/api/admin/coupons', { code: 'x', type: 'percent', value: 10 })).status, 401);
   const c = await admin('/api/admin/coupons', { code: 'lunch-10', type: 'percent', value: 10, maxUses: 1 });

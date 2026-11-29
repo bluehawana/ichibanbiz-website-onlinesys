@@ -2,3 +2,8 @@
 .DS_Store
 node_modules/
 .env
+
+# customer lists and other exports with personal data never go into git
+*contacts*.csv
+*kunder*.csv
+/private/
