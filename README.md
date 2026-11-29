@@ -13,6 +13,72 @@ deploy/    Caddyfile + systemd-tjänst för VPS-drift
 scripts/   Hjälpskript (bildnedladdning, engelska menyfält)
 ```
 
+## Grenar (branches) — vad som finns och hur du använder dem
+
+Koden ligger i ett enda git-arkiv med flera grenar. Du behöver bara `git` och Node.js 18+.
+
+| Gren | Vad den är | När du använder den |
+|---|---|---|
+| `main` | Ichiban Sushis egen sajt, komplett och i drift. Varje push hit testas och läggs ut automatiskt. | Du driver eller vidareutvecklar just den här restaurangen. |
+| `template` | Samma system utan Ichibans namn, meny och bilder (white label). | Du startar en sajt för en ny restaurang. Följ `TEMPLATE.md` i den grenen. |
+| `restaurant-self-service` | Funktionsgren: självbetjäning på skärm (`/kiosk`) — gästen väljer Ta med eller Äta här, beställer och betalar själv med QR-kod. | Restaurangen vill ta emot beställningar och betalningar utan kassapersonal. Se avsnittet ”Självbetjäning på skärm” i den grenens README. |
+
+En **funktionsgren** innehåller en enda tillvalsfunktion ovanpå `main`. Den ligger inte i `main` förrän
+restaurangen vill ha den, så att grundsystemet hålls litet. Varje funktionsgren har egna tester i `test/`
+och ett eget avsnitt i sin README.
+
+### Kom igång från en klon
+
+```bash
+git clone https://github.com/bluehawana/ichibanbiz-website-onlinesys.git
+cd ichibanbiz-website-onlinesys
+git branch -a                 # visar alla grenar
+node server/server.js         # startar den gren du står i: http://localhost:3000, köksskärmen på /admin
+node --test test/*.test.js    # kör alla tester
+```
+
+### Prova en funktionsgren
+
+```bash
+git checkout restaurant-self-service
+node --test test/*.test.js    # ska vara grönt innan du går vidare
+ADMIN_PIN=1234 node server/server.js
+# öppna http://localhost:3000/admin, logga in och välj fliken för funktionen
+```
+
+Ingenting i `data/` (beställningar, kunder, menyändringar, bilder) påverkas av att du byter gren:
+datat ligger utanför git.
+
+### Ta in en funktionsgren i din sajt
+
+```bash
+git checkout main                          # eller din egen restaurangs gren
+git merge origin/restaurant-self-service   # hämtar in funktionen
+node --test test/*.test.js                 # alla tester ska gå igenom
+git push                                   # på main: läggs ut automatiskt när testerna är gröna
+```
+
+Vill du inte ha funktionen längre: `git revert -m 1 <merge-commit>` tar bort den igen utan att röra ditt data.
+
+### Hålla en funktionsgren aktuell
+
+När `main` har fått rättningar ska funktionsgrenarna följa med:
+
+```bash
+git checkout restaurant-self-service
+git merge main
+node --test test/*.test.js
+git push
+```
+
+### Göra en ny funktionsgren
+
+1. `git checkout main && git checkout -b <kort-namn-på-funktionen>`
+2. Lägg serverdelen som en egen fil i `server/modules/` (laddas automatiskt) och skärmen som en egen fil i
+   `admin/` eller `public/`. Rör kärnan (`server/server.js`) så lite som möjligt.
+3. Skriv tester i `test/<funktion>.test.js` och ett avsnitt i README som förklarar hur ägaren slår på och använder den.
+4. Lägg till grenen i tabellen ovan — i README på `main`, så att den syns för den som klonar.
+
 ## Kör lokalt
 
 ```bash
@@ -101,17 +167,28 @@ sudo systemctl reload caddy
 
 ### Backup
 
-Allt tillstånd ligger i `data/` (två JSON-filer). En cron-rad räcker:
+Allt som ägaren har skapat ligger i `data/`: beställningar, bokningar, kunder, inställningar, menyändringar
+och uppladdade bilder (`data/uploads`). Koden finns i git och behöver ingen backup.
+
+- **På servern:** en cron-rad som packar `data/` varje natt.
+- **Utanför servern:** `scripts/backup-offsite.sh` skickar samma arkiv till en privat Cloudflare R2-bucket via
+  den lilla tjänsten i `deploy/cloudflare-backup/` (35 dagliga arkiv + ett per månad i 13 månader).
+  `scripts/restore-offsite.sh` listar och hämtar tillbaka. Adress och nyckel läses från `~/.ichiban-backup.env`
+  (`BACKUP_URL`, `BACKUP_TOKEN`). Betalnycklarna i `.env` följer medvetet inte med i backupen.
 
 ```
-0 3 * * * tar czf /root/backup/ichiban-$(date +\%F).tgz /opt/ichiban/data
+41 3 * * * tar czf ~/ichiban-backups/ichiban-data-$(date +\%F).tar.gz -C /opt/ichiban data
+52 3 * * * bash /opt/ichiban/scripts/backup-offsite.sh >> ~/ichiban-backups/offsite.log 2>&1
 ```
 
 ## Ändra menyn
 
-Redigera `public/data/menu.json` (svenska + `*_en`-fält för engelska).
-Servern läser om filen automatiskt inom 5 sekunder — ingen omstart behövs.
-Bilder ligger i `public/assets/img/menu/`.
+**Ägaren ändrar menyn själv i köksappen** (`/admin` → Meny), även från mobilen: lägga till, ändra och ta bort
+rätter, nya kategorier, foto direkt från kameran, pris och kampanjpris (ordinarie pris visas överstruket).
+Ändringarna sparas i `data/menu-edits.json` och bilderna i `data/uploads/`, så de överlever nya versioner av koden.
+
+`public/data/menu.json` är startmenyn som följer med koden (svenska + `*_en`-fält för engelska); servern läser
+om den inom 5 sekunder. Startmenyns bilder ligger i `public/assets/img/menu/`.
 
 ## Språk
 
