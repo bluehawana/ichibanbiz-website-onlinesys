@@ -245,9 +245,64 @@ function parseCookies(req) {
   });
   return out;
 }
-function isAdmin(req) {
-  const c = parseCookies(req);
-  return c.adm && timingEqual(c.adm, adminToken());
+// ---------------------------------------------------------------- staff roles
+// One entrance (/personal) for everyone who works here. Each person logs in with their own code and gets a role:
+//   kassa — orders, bookings, the till, sold-out dishes   admin — the daily running of the restaurant
+//   owner — everything, including staff, pay, invoices and company details
+// The owner's master PIN (ADMIN_PIN) always logs in as owner. The server enforces the role on every request.
+const ROLES = ['kassa', 'admin', 'owner'];
+const ROLE_LABEL = { kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' };
+const ALL_TABS = ['orders', 'bookings', 'hours', 'history', 'menu', 'till', 'calendar', 'reports', 'staff', 'invoices', 'customers', 'inbox', 'campaigns', 'offers', 'settings', 'kiosk'];
+const ROLE_TABS = {
+  kassa: ['orders', 'bookings', 'history', 'menu', 'till', 'calendar'],
+  admin: ALL_TABS.filter((t) => !['staff', 'invoices', 'settings'].includes(t)),
+  owner: ALL_TABS,
+};
+// what only the owner may do: people, pay, invoices, and taking the customer list out of the system
+const OWNER_ONLY = [/^\/api\/admin\/(staff|payroll|timecards|invoices)(\/|$)/, /^\/api\/admin\/export\/payroll/, /^\/api\/admin\/customers\/(import|export\.csv|contact\/)/,
+  /^\/api\/admin\/customers\/[^/]+\/reset-password$/, /^\/api\/admin\/subscribers\/export/];
+// the till: everything needed to take, make and hand out orders, nothing more
+const KASSA_ALLOWED = [
+  ['GET', /^\/api\/admin\/(me|orders|orders\/all|reservations|stream|settings|closures|menu|calendar|calendar\/day|whatsapp-link|config|giftcards|loyalty)$/],
+  ['POST', /^\/api\/admin\/orders\/manual$/], ['POST', /^\/api\/admin\/orders\/[a-f0-9-]+\/(status|pay)$/],
+  ['POST', /^\/api\/admin\/reservations\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/(menu\/item|timeclock|pause)$/],
+];
+function roleAllows(role, method, p) {
+  if (role === 'owner') return true;
+  if (OWNER_ONLY.some((re) => re.test(p))) return false;
+  if (role === 'admin') return true;
+  return KASSA_ALLOWED.some(([m, re]) => m === method && re.test(p));
+}
+const pinVersion = () => hmac('pin:' + ADMIN_PIN).slice(0, 12); // changing ADMIN_PIN ends the owner's PIN sessions
+const ADMIN_DAYS = 180;
+function adminCookie(role, sid, ver) {
+  const exp = Date.now() + ADMIN_DAYS * 86400000;
+  return `adm=v2.${role}.${sid}.${exp}.${hmac(`adm2.${role}.${sid}.${exp}.${ver}`)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ADMIN_DAYS * 86400}${BASE_URL.startsWith('https://') ? '; Secure' : ''}`;
+}
+// who is logged in to the dashboard: { role, sid, name } or null
+function adminSession(req) {
+  const c = parseCookies(req).adm;
+  if (!c) return null;
+  if (timingEqual(c, adminToken())) return { role: 'owner', sid: 'pin', name: ROLE_LABEL.owner }; // logged in before there were roles
+  const [v, role, sid, expStr, mac] = c.split('.');
+  const exp = Number(expStr);
+  if (v !== 'v2' || !ROLES.includes(role) || !sid || !mac || !Number.isFinite(exp) || exp < Date.now()) return null;
+  let ver, name;
+  if (sid === 'pin') { if (role !== 'owner' && !ROLES.includes(role)) return null; ver = pinVersion(); name = ROLE_LABEL.owner; }
+  else {
+    const s = services.staffAuth && services.staffAuth.byId(sid);
+    if (!s || s.access === 'none' || ROLES.indexOf(role) > ROLES.indexOf(s.access)) return null; // rights taken away: the session ends
+    ver = s.sv; name = s.name;
+  }
+  return timingEqual(mac, hmac(`adm2.${role}.${sid}.${exp}.${ver}`)) ? { role, sid, name } : null;
+}
+function isAdmin(req) { return Boolean(adminSession(req)); }
+// failed PIN attempts: five wrong in a quarter of an hour locks that address for the rest of it
+const loginFails = new Map();
+function loginLocked(req) { const f = loginFails.get(clientIp(req)); return Boolean(f && f.n >= 5 && Date.now() - f.t < 15 * 60000); }
+function loginFailed(req) {
+  const ip = clientIp(req); const f = loginFails.get(ip);
+  if (!f || Date.now() - f.t > 15 * 60000) loginFails.set(ip, { n: 1, t: Date.now() }); else f.n++;
 }
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -1021,7 +1076,7 @@ function serveStatic(res, baseDir, urlPath, fallback) {
 // Modules own their data files and routes; the core above stays the ordering/booking engine.
 const ctx = {
   fs, path, crypto, http, https, env: process.env, ROOT, DATA_DIR, PUBLIC_DIR, ADMIN_DIR, BASE_URL,
-  loadJson, saveJson, sendJson, readBody, readJsonBody, sanitizeStr, parseCookies, isAdmin, rateLimited, RATE_MAX, clientIp, hmac, timingEqual,
+  loadJson, saveJson, sendJson, readBody, readJsonBody, sanitizeStr, parseCookies, isAdmin, adminSession, rateLimited, RATE_MAX, clientIp, hmac, timingEqual,
   pad3, fmt2, isoDate, esc: esc2, logEvent, broadcast, on, emit, services, htmlFilters, serveStatic, MIME,
   sendMail, mailer, notifyEmail, sendSms, smsConfigured: Boolean(ELKS_USER && ELKS_PASS), stripeRequest, returnOrigin,
   ONLINE_PAYMENT, SWISH_ENABLED, vatRateFor, vatIn, MIN_LEAD_MIN, SLOT_STEP_MIN,
@@ -1046,6 +1101,13 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
 
   try {
+    // every dashboard request is checked against the logged-in person's role before anything else answers it
+    if (p.startsWith('/api/admin/') && p !== '/api/admin/login' && p !== '/api/admin/logout') {
+      const who = adminSession(req);
+      if (!who) return sendJson(res, 401, { error: 'unauthorized' });
+      if (!roleAllows(who.role, req.method, p)) return sendJson(res, 403, { error: `Din roll (${ROLE_LABEL[who.role]}) har inte behörighet för det här.` });
+      if (p === '/api/admin/me' && req.method === 'GET') return sendJson(res, 200, { role: who.role, roleLabel: ROLE_LABEL[who.role], name: who.name, tabs: ROLE_TABS[who.role] });
+    }
     for (const m of modules) if (m.route && await m.route(req, res, url, p)) return;
 
     // ---------- public API
@@ -1222,13 +1284,25 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- admin auth
     if (p === '/api/admin/login' && req.method === 'POST') {
-      if (rateLimited(req, RATE_MAX)) return sendJson(res, 429, { error: 'För många försök.' });
+      if (rateLimited(req, RATE_MAX) || loginLocked(req)) return sendJson(res, 429, { error: 'För många försök — vänta en kvart.' });
       const body = await readJsonBody(req);
-      if (timingEqual(String(body.pin || ''), ADMIN_PIN)) {
-        res.setHeader('Set-Cookie', `adm=${adminToken()}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${180 * 24 * 3600}`);
-        return sendJson(res, 200, { ok: true });
+      const pin = String(body.pin || '');
+      let who = null;
+      if (pin && timingEqual(pin, ADMIN_PIN)) who = { role: 'owner', sid: 'pin', ver: pinVersion(), name: ROLE_LABEL.owner };
+      else if (services.staffAuth) {
+        const s = services.staffAuth.byCode(pin);
+        if (s && ROLES.includes(s.access)) who = { role: s.access, sid: s.id, ver: s.sv, name: s.name };
       }
-      return sendJson(res, 401, { error: 'Fel PIN-kod.' });
+      if (!who) { loginFailed(req); return sendJson(res, 401, { error: 'Fel PIN-kod.' }); }
+      // the tile chosen on /personal: anyone may open a view below their own role (the owner can run the till), never above
+      let role = who.role;
+      if (ROLES.includes(body.role)) {
+        if (ROLES.indexOf(body.role) > ROLES.indexOf(who.role)) return sendJson(res, 403, { error: `Den koden ger inte behörighet som ${ROLE_LABEL[body.role]}.` });
+        role = body.role;
+      }
+      res.setHeader('Set-Cookie', adminCookie(role, who.sid, who.ver));
+      console.log(`LOGIN ${role} ${who.sid === 'pin' ? '(owner PIN)' : who.name}`);
+      return sendJson(res, 200, { ok: true, role, name: who.name, tabs: ROLE_TABS[role] });
     }
     if (p === '/api/admin/logout' && req.method === 'POST') {
       res.setHeader('Set-Cookie', 'adm=; Path=/; Max-Age=0');
@@ -1453,6 +1527,9 @@ const server = http.createServer(async (req, res) => {
       }
       return sendJson(res, 404, { error: 'not found' });
     }
+
+    // ---------- the staff entrance has a few easy names
+    if (['/login', '/staff', '/personal/', '/kassa'].includes(p)) { res.writeHead(302, { Location: '/personal', 'Cache-Control': 'no-store' }); return res.end(); }
 
     // ---------- admin static (login page is public; the data behind it is not)
     if (p === '/admin' || p.startsWith('/admin/')) {

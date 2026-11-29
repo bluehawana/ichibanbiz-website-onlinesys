@@ -71,7 +71,7 @@ module.exports = function init(ctx) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return false;
       if (p === '/robots.txt') {
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
-        res.end(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /order\nDisallow: /kvitto\nDisallow: /konto\nDisallow: /display\nDisallow: /kiosk\nDisallow: /p/\n\nSitemap: ${BASE}/sitemap.xml\n`);
+        res.end(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /order\nDisallow: /kvitto\nDisallow: /konto\nDisallow: /display\nDisallow: /kiosk\nDisallow: /personal\nDisallow: /p/\n\nSitemap: ${BASE}/sitemap.xml\n`);
         return true;
       }
       if (p === '/sitemap.xml') {

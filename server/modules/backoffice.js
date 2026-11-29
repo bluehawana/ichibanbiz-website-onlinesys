@@ -155,7 +155,14 @@ module.exports = function init(ctx) {
 
   // ================================================================ 4. staff, timecards, pay summary
   const codeHash = (code) => ctx.hmac('staffcode:' + code);
-  const publicStaff = (s) => ({ id: s.id, name: s.name, role: s.role || '', hourlyRate: s.hourlyRate || 0, active: s.active !== false, hasCode: Boolean(s.code) });
+  const publicStaff = (s) => ({ id: s.id, name: s.name, role: s.role || '', hourlyRate: s.hourlyRate || 0, active: s.active !== false, hasCode: Boolean(s.code), access: s.access || 'none' });
+  // Staff log in to the dashboard with their own code. access = none (time clock only) | kassa | admin | owner.
+  const ACCESS = ['none', 'kassa', 'admin', 'owner'];
+  const findByCode = (code) => (/^\d{4,8}$/.test(String(code)) ? staff.find((x) => x.active !== false && x.code && ctx.timingEqual(x.code, codeHash(String(code)))) : null) || null;
+  ctx.services.staffAuth = {
+    byCode: (code) => { const s = findByCode(code); return s ? { id: s.id, name: s.name, access: s.access || 'none', sv: s.sv || 0 } : null; },
+    byId: (id) => { const s = staff.find((x) => x.id === id && x.active !== false); return s ? { id: s.id, name: s.name, access: s.access || 'none', sv: s.sv || 0 } : null; },
+  };
   const openCard = (staffId) => timecards.find((c) => c.staffId === staffId && !c.out);
   function cardMinutes(c) { return c.out ? Math.max(0, Math.round((new Date(c.out) - new Date(c.in)) / 60000) - (c.breakMin || 0)) : 0; }
   function publicCard(c) { const s = staff.find((x) => x.id === c.staffId); return { ...c, name: s ? s.name : '?', minutes: cardMinutes(c) }; }
@@ -163,14 +170,23 @@ module.exports = function init(ctx) {
     if ('name' in body) { const name = sanitizeStr(body.name, 60); if (name.length < 2) throw new Error('Ange namn.'); s.name = name; }
     if ('role' in body) s.role = sanitizeStr(body.role, 40);
     if ('hourlyRate' in body) s.hourlyRate = Math.max(0, Math.min(5000, round2(parseFloat(String(body.hourlyRate).replace(',', '.')) || 0)));
+    const before = `${s.access || 'none'}|${s.code || ''}|${s.active !== false}`;
     if ('active' in body) s.active = !!body.active;
+    if ('access' in body) { if (!ACCESS.includes(body.access)) throw new Error('Okänd behörighet.'); s.access = body.access; }
     if ('code' in body && body.code !== '') {
       const code = String(body.code);
       if (!/^\d{4,6}$/.test(code)) throw new Error('Koden ska vara 4–6 siffror.');
       const h = codeHash(code);
       if (staff.some((x) => x.id !== s.id && x.code === h)) throw new Error('Koden används redan av någon annan.');
-      s.code = h;
+      s.code = h; s.codeLen = code.length;
     }
+    // a code that opens the dashboard must be six digits: four can be guessed
+    if ((s.access || 'none') !== 'none') {
+      if (!s.code) throw new Error('Den här behörigheten kräver en egen kod på 6 siffror.');
+      if ((s.codeLen || 0) < 6) throw new Error('Den här behörigheten kräver en kod på 6 siffror — ange en ny kod.');
+    }
+    // new rights, a new code or a stop: every open dashboard session of this person ends
+    if (`${s.access || 'none'}|${s.code || ''}|${s.active !== false}` !== before) s.sv = (s.sv || 0) + 1;
   }
   function isoOrNull(v) { if (!v) return null; const d = new Date(v); return isNaN(d) ? undefined : d.toISOString(); }
   function cardFields(body, c) {
@@ -284,7 +300,23 @@ ${inv.note ? `<p>${nl(inv.note)}</p>` : ''}
   }
 
   // ================================================================ routes
+  function clock(s) {
+    const now = new Date().toISOString();
+    let card = openCard(s.id); let action;
+    if (card) { card.out = now; action = 'out'; }
+    else { card = { id: crypto.randomUUID(), staffId: s.id, in: now, out: null, breakMin: 0, note: '' }; timecards.push(card); action = 'in'; }
+    saveJson('timecards.json', timecards);
+    return { action, staff: { id: s.id, name: s.name }, card: { in: card.in, out: card.out, minutes: cardMinutes(card) } };
+  }
   async function route(req, res, url, p) {
+    // the time clock on the staff page (/personal) needs no dashboard login, only the person's own code
+    if (p === '/api/staff/timeclock' && req.method === 'POST') {
+      if (ctx.rateLimited(req, 8, 'clock')) { sendJson(res, 429, { error: 'För många försök — vänta en minut.' }); return true; }
+      let body; try { body = await readJsonBody(req); } catch { sendJson(res, 400, { error: 'Ogiltig förfrågan.' }); return true; }
+      const s = findByCode(body.code);
+      if (!s) { sendJson(res, 404, { error: 'Okänd kod.' }); return true; }
+      sendJson(res, 200, clock(s)); return true;
+    }
     if (!p.startsWith('/api/admin/')) return false;
     const GET = req.method === 'GET', POST = req.method === 'POST', DELETE = req.method === 'DELETE';
     const mine = p === '/api/admin/orders/manual' || /^\/api\/admin\/orders\/[a-f0-9-]+\/pay$/.test(p)
@@ -376,22 +408,17 @@ ${inv.note ? `<p>${nl(inv.note)}</p>` : ''}
         return ok({ staff: publicStaff(s) });
       }
       if (DELETE) { // people with recorded hours are kept (inactive) so old pay summaries still add up
-        if (timecards.some((c) => c.staffId === s.id)) { s.active = false; s.code = ''; } else staff = staff.filter((x) => x.id !== s.id);
+        if (timecards.some((c) => c.staffId === s.id)) { s.active = false; s.code = ''; s.access = 'none'; s.sv = (s.sv || 0) + 1; } else staff = staff.filter((x) => x.id !== s.id);
         saveJson('staff.json', staff);
         return ok({ ok: true, deactivated: staff.includes(s) });
       }
     }
     if (p === '/api/admin/timeclock' && POST) {
       const body = await readJsonBody(req);
-      const code = String(body.code || '');
-      const s = /^\d{4,6}$/.test(code) && staff.find((x) => x.active !== false && x.code && ctx.timingEqual(x.code, codeHash(code)));
+      const s = findByCode(body.code);
       if (!s) return bad('Okänd kod.', 404);
-      const now = new Date().toISOString();
-      let card = openCard(s.id); let action;
-      if (card) { card.out = now; action = 'out'; }
-      else { card = { id: crypto.randomUUID(), staffId: s.id, in: now, out: null, breakMin: 0, note: '' }; timecards.push(card); action = 'in'; }
-      saveJson('timecards.json', timecards);
-      return ok({ action, staff: { id: s.id, name: s.name }, card: publicCard(card) });
+      const r = clock(s);
+      return ok({ ...r, card: publicCard(openCard(s.id) || timecards.filter((c) => c.staffId === s.id).pop()) });
     }
     if (p === '/api/admin/timecards' && GET) {
       const { from, to } = range(url);

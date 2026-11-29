@@ -338,6 +338,9 @@ module.exports = function init(ctx) {
     }
     if (p === '/api/admin/config' && req.method === 'POST') {
       const b = await readJsonBody(req); const s = S();
+      // company details, VAT, invoice numbering, the staff mailbox and pay-in-restaurant are the owner's call
+      const who = ctx.adminSession ? ctx.adminSession(req) : null;
+      if (who && who.role !== 'owner' && ['company', 'vat', 'invoiceStart', 'notifyEmail', 'payAtRestaurant'].some((k) => k in b)) return sendJson(res, 403, { error: 'Bara ägaren kan ändra företagsuppgifter, moms och betalsätt.' }), true;
       if (b.tips) s.tips = { enabled: !!b.tips.enabled, presets: (Array.isArray(b.tips.presets) ? b.tips.presets : [5, 10, 15]).map((x) => int(x, 1, 50)).filter(Boolean).slice(0, 4) };
       if (b.serviceFee) s.serviceFee = { enabled: !!b.serviceFee.enabled, type: b.serviceFee.type === 'percent' ? 'percent' : 'fixed', value: int(b.serviceFee.value, 0, b.serviceFee.type === 'percent' ? 30 : 500), label: sanitizeStr(b.serviceFee.label, 40) || 'Serviceavgift', label_en: sanitizeStr(b.serviceFee.label_en, 40) || 'Service fee' };
       if (b.loyalty) s.loyalty = { enabled: !!b.loyalty.enabled, percent: int(b.loyalty.percent, 1, 30, 5), minRedeem: int(b.loyalty.minRedeem, 1, 1000, 10) };

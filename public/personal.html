@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="sv" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Personal — Ichiban Sushi</title>
+<link rel="icon" type="image/png" href="/assets/img/site/favicon.png">
+<link rel="apple-touch-icon" href="/assets/img/site/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  body { min-height: 100vh; }
+  .staff { max-width: 64rem; margin: 0 auto; padding: max(1.4rem, env(safe-area-inset-top)) 1.1rem 3rem; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.6rem; }
+  .top .brand { display: flex; align-items: center; gap: .8rem; text-decoration: none; color: inherit; }
+  .top .brand img.badge { width: 52px; height: 52px; }
+  .top .brand .who { display: grid; }
+  .top .brand b { font-size: 1.15rem; }
+  .top .brand span { color: var(--ink-faint); font-size: .85rem; }
+  .pill { background: none; border: 1px solid var(--line); border-radius: 999px; padding: .5rem 1rem; color: var(--ink-dim); font: inherit; font-weight: 700; cursor: pointer; }
+  h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); margin-bottom: .4rem; }
+  .lead { color: var(--ink-dim); margin-bottom: 1.6rem; }
+  .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .role { text-align: left; background: var(--bg-card); border: 1px solid var(--line); border-radius: 20px; padding: 1.3rem 1.2rem; color: inherit; font: inherit; cursor: pointer; display: grid; gap: .45rem; min-height: 10.5rem; align-content: start; }
+  .role:hover, .role:focus-visible { border-color: var(--ink-dim); }
+  .role .ico { font-size: 2rem; line-height: 1; }
+  .role b { font-family: var(--font-display); font-size: 1.6rem; font-weight: 400; }
+  .role span { color: var(--ink-dim); font-size: .92rem; line-height: 1.4; }
+  .role.owner { background: var(--aka); border-color: var(--aka); } .role.owner span { color: #f7dcd6; }
+  h2 { font-size: 1rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-faint); margin: 2.2rem 0 .8rem; }
+  .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .tool { display: flex; gap: .7rem; align-items: center; background: var(--bg-raise); border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1rem; color: inherit; text-decoration: none; font: inherit; cursor: pointer; text-align: left; }
+  .tool .ico { font-size: 1.4rem; } .tool b { display: block; } .tool small { color: var(--ink-faint); }
+  .signed { background: var(--bg-card); border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1.1rem; display: flex; gap: .8rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.4rem; }
+  .signed .btns { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .btn-go { background: var(--aka); color: #fff; border: none; border-radius: 999px; padding: .65rem 1.2rem; font: inherit; font-weight: 800; cursor: pointer; text-decoration: none; }
+
+  /* PIN pad */
+  .ov { position: fixed; inset: 0; background: #000c; display: none; place-items: center; z-index: 30; padding: 1rem; }
+  .ov.on { display: grid; }
+  .pad { background: var(--bg-card); border: 1px solid var(--line); border-radius: 22px; padding: 1.3rem; width: min(92vw, 360px); text-align: center; }
+  .pad h3 { font-size: 1.25rem; margin-bottom: .2rem; } .pad p { color: var(--ink-faint); font-size: .9rem; min-height: 1.3em; }
+  .dots { display: flex; justify-content: center; gap: .7rem; margin: 1rem 0 1.1rem; min-height: 1.1rem; }
+  .dots i { width: .95rem; height: .95rem; border-radius: 50%; border: 2px solid var(--ink-faint); }
+  .dots i.f { background: var(--ink); border-color: var(--ink); }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+  .keys button { font: inherit; font-size: 1.6rem; font-weight: 700; padding: .85rem 0; border-radius: 16px; border: 1px solid var(--line); background: var(--bg-raise); color: var(--ink); cursor: pointer; }
+  .keys button:active { background: var(--line); }
+  .keys .sm { font-size: 1rem; }
+  .err { color: #ff9a8f !important; }
+  .ok { color: var(--wasabi) !important; }
+</style>
+</head>
+<body>
+<div class="staff">
+  <div class="top">
+    <a class="brand" href="/"><img class="badge" src="/assets/img/site/logo-192.png" alt=""><span class="who"><b>Ichiban Sushi</b><span data-t="sub">Personal · Hong Yan AB</span></span></a>
+    <button class="pill" id="lang">English</button>
+  </div>
+
+  <h1 data-t="h1">Välkommen till jobbet</h1>
+  <p class="lead" data-t="lead">Välj vad du ska göra och logga in med din egen kod.</p>
+
+  <div class="signed" id="signed" hidden>
+    <span id="signed-text"></span>
+    <span class="btns"><a class="btn-go" href="/admin" data-t="continue">Fortsätt</a><button class="pill" id="logout" data-t="logout">Logga ut</button></span>
+  </div>
+
+  <div class="roles">
+    <button class="role" data-role="kassa"><span class="ico" aria-hidden="true">🧾</span><b data-t="kassa">Kassa</b><span data-t="kassa.d">Beställningar och bokningar, kassan, slut på en rätt.</span></button>
+    <button class="role" data-role="admin"><span class="ico" aria-hidden="true">🗂️</span><b data-t="admin">Admin</b><span data-t="admin.d">Den dagliga driften: meny och priser, öppettider, erbjudanden, kunder, rapporter.</span></button>
+    <button class="role owner" data-role="owner"><span class="ico" aria-hidden="true">🔑</span><b data-t="owner">Ägare</b><span data-t="owner.d">Allt, även personal och löner, fakturor och företagsuppgifter.</span></button>
+  </div>
+
+  <h2 data-t="tools">Verktyg</h2>
+  <div class="tools">
+    <button class="tool" id="clock-btn"><span class="ico" aria-hidden="true">⏱️</span><span><b data-t="clock">Stämpla in / ut</b><small data-t="clock.d">Med din personalkod</small></span></button>
+    <a class="tool" href="/display" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">📺</span><span><b data-t="display">Orderskärmen</b><small data-t="display.d">För tv:n i restaurangen</small></span></a>
+    <a class="tool" href="/kiosk"><span class="ico" aria-hidden="true">📱</span><span><b data-t="kiosk">Självbetjäning</b><small data-t="kiosk.d">Startas från Admin</small></span></a>
+    <a class="tool" href="/"><span class="ico" aria-hidden="true">🍣</span><span><b data-t="site">Hemsidan</b><small>ichiban.biz</small></span></a>
+  </div>
+</div>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="pad-h">
+  <div class="pad">
+    <h3 id="pad-h"></h3>
+    <p id="pad-msg"></p>
+    <div class="dots" id="dots"></div>
+    <div class="keys" id="keys"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const T = {
+    sv: { sub: 'Personal · Hong Yan AB', h1: 'Välkommen till jobbet', lead: 'Välj vad du ska göra och logga in med din egen kod.',
+      kassa: 'Kassa', 'kassa.d': 'Beställningar och bokningar, kassan, slut på en rätt.', admin: 'Admin', 'admin.d': 'Den dagliga driften: meny och priser, öppettider, erbjudanden, kunder, rapporter.',
+      owner: 'Ägare', 'owner.d': 'Allt, även personal och löner, fakturor och företagsuppgifter.', tools: 'Verktyg', clock: 'Stämpla in / ut', 'clock.d': 'Med din personalkod',
+      display: 'Orderskärmen', 'display.d': 'För tv:n i restaurangen', kiosk: 'Självbetjäning', 'kiosk.d': 'Startas från Admin', site: 'Hemsidan',
+      continue: 'Fortsätt', logout: 'Logga ut', signedIn: 'Inloggad som {name} · {role}', pin: 'Skriv din kod', clockH: 'Stämpla in / ut', in: 'Välkommen, {name}! Instämplad {t}.', out: 'Hej då, {name}! Utstämplad {t}.',
+      clear: 'Rensa', cancel: 'Avbryt', wrong: 'Fel kod — försök igen.' },
+    en: { sub: 'Staff · Hong Yan AB', h1: 'Welcome to work', lead: 'Choose what you are going to do and log in with your own code.',
+      kassa: 'Till', 'kassa.d': 'Orders and bookings, the till, marking a dish as sold out.', admin: 'Admin', 'admin.d': 'The daily running: menu and prices, opening hours, offers, customers, reports.',
+      owner: 'Owner', 'owner.d': 'Everything, including staff and pay, invoices and company details.', tools: 'Tools', clock: 'Clock in / out', 'clock.d': 'With your staff code',
+      display: 'Order board', 'display.d': 'For the TV in the restaurant', kiosk: 'Self-service', 'kiosk.d': 'Started from Admin', site: 'Website',
+      continue: 'Continue', logout: 'Log out', signedIn: 'Logged in as {name} · {role}', pin: 'Enter your code', clockH: 'Clock in / out', in: 'Welcome, {name}! Clocked in at {t}.', out: 'Goodbye, {name}! Clocked out at {t}.',
+      clear: 'Clear', cancel: 'Cancel', wrong: 'Wrong code — try again.' },
+    zh: { sub: '员工 · Hong Yan AB', h1: '欢迎上班', lead: '选择要做的事，用你自己的密码登录。',
+      kassa: '收银', 'kassa.d': '订单和预订、收银、菜品售罄。', admin: '管理', 'admin.d': '日常运营：菜单和价格、营业时间、优惠、顾客、报表。',
+      owner: '老板', 'owner.d': '全部权限，包括员工和工资、发票和公司资料。', tools: '工具', clock: '上班 / 下班打卡', 'clock.d': '用你的员工密码',
+      display: '取餐叫号屏', 'display.d': '餐厅里的电视', kiosk: '自助点餐', 'kiosk.d': '在管理里启动', site: '网站',
+      continue: '继续', logout: '退出登录', signedIn: '已登录：{name} · {role}', pin: '输入你的密码', clockH: '上班 / 下班打卡', in: '欢迎，{name}！{t} 已上班打卡。', out: '再见，{name}！{t} 已下班打卡。',
+      clear: '清除', cancel: '取消', wrong: '密码错误，请重试。' },
+  };
+  const NEXT = { sv: 'en', en: 'zh', zh: 'sv' }, LANG_BTN = { sv: 'English', en: '中文', zh: 'Svenska' };
+  let lang = 'sv';
+  try { const nav = (navigator.language || 'sv').toLowerCase(); lang = localStorage.getItem('ichiban-staff-lang') || (nav.startsWith('sv') ? 'sv' : nav.startsWith('zh') ? 'zh' : 'en'); } catch (e) {}
+  if (!T[lang]) lang = 'sv';
+  const t = (k, v) => String(T[lang][k] || T.sv[k] || k).replace(/\{(\w+)\}/g, (_, x) => (v && v[x] != null ? v[x] : ''));
+  const ROLE_NAME = { kassa: () => t('kassa'), admin: () => t('admin'), owner: () => t('owner') };
+  function apply() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+    document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+    $('lang').textContent = LANG_BTN[lang];
+    if (me) $('signed-text').textContent = t('signedIn', { name: me.name, role: ROLE_NAME[me.role]() });
+  }
+  $('lang').addEventListener('click', () => { lang = NEXT[lang]; try { localStorage.setItem('ichiban-staff-lang', lang); } catch (e) {} apply(); });
+
+  // already logged in on this device?
+  let me = null;
+  async function whoami() {
+    try { const r = await fetch('/api/admin/me', { credentials: 'same-origin' }); me = r.ok ? await r.json() : null; } catch (e) { me = null; }
+    $('signed').hidden = !me; apply();
+  }
+  $('logout').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {}); me = null; $('signed').hidden = true; });
+
+  // ---------- PIN pad: one for logging in, one for the time clock
+  let code = '', purpose = null; // { kind: 'login', role } | { kind: 'clock' }
+  const MAX = 6;
+  function paintDots() { $('dots').innerHTML = Array.from({ length: MAX }, (_, i) => `<i class="${i < code.length ? 'f' : ''}"></i>`).join(''); }
+  function msg(text, cls) { $('pad-msg').textContent = text || ''; $('pad-msg').className = cls || ''; }
+  $('keys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'ok'].map((k) =>
+    `<button type="button" data-k="${k}" class="${k.length > 1 ? 'sm' : ''}">${k === 'clear' ? '⌫' : k === 'ok' ? 'OK' : k}</button>`).join('');
+  function open(p) {
+    purpose = p; code = ''; paintDots();
+    $('pad-h').textContent = p.kind === 'clock' ? t('clockH') : ROLE_NAME[p.role]();
+    msg(t('pin')); $('ov').classList.add('on');
+  }
+  function close() { $('ov').classList.remove('on'); code = ''; purpose = null; }
+  $('ov').addEventListener('click', (e) => { if (e.target === $('ov')) close(); });
+  document.addEventListener('keydown', (e) => {
+    if (!$('ov').classList.contains('on')) return;
+    if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('clear'); else if (e.key === 'Enter') press('ok'); else if (e.key === 'Escape') close();
+  });
+  $('keys').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
+  // codes are 4–6 digits (6 for anyone who can open the dashboard): the sixth digit sends, OK sends a shorter one
+  async function press(k) {
+    if (k === 'clear') { code = code.slice(0, -1); paintDots(); return; }
+    if (k !== 'ok') { if (code.length < MAX) { code += k; paintDots(); } if (code.length < MAX) return; }
+    if (code.length < 4) return;
+    const sent = code; code = ''; paintDots();
+    try {
+      if (purpose.kind === 'clock') {
+        const r = await fetch('/api/staff/timeclock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: sent }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { msg(r.status === 404 ? t('wrong') : d.error, 'err'); return; }
+        const tm = new Date(d.action === 'in' ? d.card.in : d.card.out).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : lang === 'en' ? 'en-GB' : 'sv-SE', { hour: '2-digit', minute: '2-digit' });
+        msg(t(d.action === 'in' ? 'in' : 'out', { name: d.staff.name, t: tm }), 'ok');
+        setTimeout(close, 2500);
+        return;
+      }
+      const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: sent, role: purpose.role }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { location.href = '/admin'; return; }
+      msg(r.status === 401 ? t('wrong') : d.error, 'err');
+    } catch (e) { msg(e.message, 'err'); }
+  }
+  document.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', () => open({ kind: 'login', role: b.dataset.role })));
+  $('clock-btn').addEventListener('click', () => open({ kind: 'clock' }));
+
+  apply(); whoami();
+})();
+</script>
+</body>
+</html>

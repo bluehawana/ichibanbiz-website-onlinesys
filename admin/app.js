@@ -582,6 +582,7 @@
   async function onMenuClick(e) {
     const btn = e.target.closest('[data-act]'); if (!btn) return;
     const row = btn.closest('.mrow'); if (!row) return; const id = row.dataset.id;
+    if (me && me.role === 'kassa' && (btn.dataset.act === 'edit' || btn.dataset.act === 'restore')) return; // the till marks dishes sold out; changing them is for Admin
     if (btn.dataset.act === 'restore') { await postJson('/api/admin/menu/restore', { id }); return reloadMenu(); }
     const it = menuItems().find((x) => x.id === id); if (!it) return;
     if (btn.dataset.act === 'edit') return openDish(it);
@@ -730,7 +731,7 @@
   function setBadge(id, n) { const el = $('badge-' + id); if (el) { el.textContent = n; el.hidden = !n; } }
   window.IchibanAdmin = {
     registerTab, selectTab, api, esc, pad3, printHtml, printOrder, setBadge, openOrder: (o) => openDetail(o), reload: () => loadAll(),
-    get lang() { return lang; }, get locale() { return LOCALE[lang]; }, get currentTab() { return tab; },
+    get lang() { return lang; }, get locale() { return LOCALE[lang]; }, get currentTab() { return tab; }, get role() { return me ? me.role : null; },
     onLang: (fn) => langSubs.push(fn),
     tr: (o) => (o && (o[lang] || o.sv)) || '', // pick a string from { sv, en, zh }
     // JSON helpers that surface the server's error text: post('/api/admin/x', body) -> data, throws Error(message)
@@ -750,8 +751,24 @@
 
   // ---------------- login ----------------
   function showLogin() { $('login').hidden = false; $('app').hidden = true; }
+  // who is logged in decides which tabs exist on this screen; the server refuses the rest anyway
+  let me = null;
+  async function loadMe() {
+    try { const r = await fetch('/api/admin/me'); me = r.ok ? await r.json() : null; } catch (e) { me = null; }
+    if (!me) return;
+    document.body.classList.remove('role-kassa', 'role-admin', 'role-owner'); document.body.classList.add('role-' + me.role);
+    const allowed = new Set(me.tabs || []);
+    TABS.forEach((id) => { const b = $('tab-' + id); if (b) b.hidden = !allowed.has(id); });
+    $('whoami').hidden = false;
+    $('whoami-text').innerHTML = `<b>${esc(me.name)}</b> · ${esc(roleLabel(me.role))}`;
+    if (!allowed.has(tab)) selectTab(TABS.find((id) => allowed.has(id)) || 'orders');
+  }
+  const roleLabel = (r) => ({ sv: { kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' }, en: { kassa: 'Till', admin: 'Admin', owner: 'Owner' }, zh: { kassa: '收银', admin: '管理', owner: '老板' } }[lang] || {})[r] || r;
+  $('logout-btn').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {}); location.href = '/personal'; });
+  langSubs.push(() => { if (me) $('whoami-text').innerHTML = `<b>${esc(me.name)}</b> · ${esc(roleLabel(me.role))}`; });
   async function showApp() {
     $('login').hidden = true; $('app').hidden = false;
+    await loadMe();
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     $('soundgate').classList.add('show'); // one tap to unlock audio on mobile
     await loadAll();

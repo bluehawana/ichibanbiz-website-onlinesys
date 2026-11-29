@@ -123,6 +123,25 @@ köket får beställningen, lagar maten och lämnar ut den på numret.
 **Filer:** `server/modules/kiosk.js` (server), `public/kiosk.html` + `public/js/kiosk.js` (skärmen),
 `public/js/qr.js` (QR-koder utan beroenden), `admin/kiosk.js` (fliken i köksappen), `test/kiosk.test.js`.
 
+## Personalens ingång (`/personal`) — Kassa, Admin, Ägare
+
+Alla som jobbar i restaurangen går in på samma sida: **/personal** (även `/login`, `/staff`, `/kassa`). Där väljer man
+roll och skriver sin egen kod. Servern kontrollerar rollen vid varje anrop — knappar som inte syns är också spärrade.
+
+| Roll | Får göra | Får inte |
+|---|---|---|
+| **Kassa** | Beställningar och bokningar, kassan (ta betalt, telefonorder), markera rätter som slut, historik, kalender | Återbetalning, ändra menyn, rapporter, inställningar, kunder, personal |
+| **Admin** | Den dagliga driften: meny och priser, öppettider, erbjudanden, kunder, nyhetsbrev, rapporter, självbetjäning | Personal och löner, fakturor, företagsuppgifter och moms, exportera eller importera kundlistan |
+| **Ägare** | Allt | — |
+
+- **Ägarens huvudkod** är `ADMIN_PIN` i `.env` och loggar alltid in som Ägare.
+- **Övrig personal** läggs in under Personal i översikten (bara Ägare). Där väljs *Inloggning i översikten*: Ingen
+  (bara stämpelklocka), Kassa, Admin eller Ägare. Den som får en roll måste ha en egen kod på **6 siffror**.
+- **Ändras en roll eller kod**, eller stängs personen av, loggas hen ut direkt från alla enheter.
+- **Man kan välja en lägre roll än sin egen** (ägaren kan stå i kassan), aldrig en högre.
+- **Fem fel koder** från samma adress spärrar inloggningen i en kvart.
+- **Stämpla in/ut** görs på /personal med koden, utan att logga in i översikten.
+
 ## Kör lokalt
 
 ```bash

@@ -98,6 +98,12 @@
   .unpaid { color:var(--gold); font-weight:600; font-size:0.9rem; }
   .actions { display:flex; gap:0.6rem; margin-top:0.9rem; flex-wrap:wrap; }
   .langs { display:flex; gap:0.3rem; justify-content:center; }
+  .whoami { display:flex; align-items:center; gap:0.5rem; font-size:0.85rem; color:var(--dim); white-space:nowrap; }
+  .whoami b { color:var(--ink); }
+  .whoami button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:999px; padding:0.3rem 0.7rem; font:inherit; font-size:0.8rem; font-weight:700; cursor:pointer; }
+  /* things a role may not do are hidden as well as refused by the server */
+  body.role-kassa .b-refund, body.role-kassa #m-add, body.role-kassa .m-hint { display:none !important; }
+  body.role-admin #mk-import, body.role-admin a[href*="customers/export"], body.role-admin [data-del], body.role-admin [data-reset] { display:none !important; }
   /* phones: the header wraps instead of pushing the page sideways */
   @media (max-width:560px) { header { flex-wrap:wrap; row-gap:0.5rem; padding:0.7rem 0.8rem; } header .langs { flex-wrap:wrap; justify-content:flex-start; order:5; flex:1 1 100%; } header img { width:44px !important; height:44px !important; } }
   .langs button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:999px; padding:0.3rem 0.7rem; font:inherit; font-size:0.8rem; font-weight:700; letter-spacing:0.05em; }
@@ -163,6 +169,7 @@
   <button id="login-btn" data-i18n="login.btn">Logga in</button>
   <div class="langs" style="margin-top:1.2rem"></div>
   <p class="err" id="login-err"></p>
+  <p style="margin-top:1rem"><a href="/personal" style="color:var(--dim)">Personalsidan — Kassa, Admin, Ägare</a></p>
 </div>
 
 <div id="app" hidden>
@@ -172,6 +179,7 @@
     <div class="langs"></div>
     <span id="clock" style="color:var(--dim);font-variant-numeric:tabular-nums"></span>
     <div class="dot" id="conn" title="Anslutning"></div>
+    <span class="whoami" id="whoami" hidden><span id="whoami-text"></span><button type="button" id="logout-btn">Logga ut</button></span>
   </header>
   <div class="tabs">
     <button id="tab-orders" class="active"><span data-i18n="tab.orders">Beställningar</span><span class="badge" id="badge-orders" hidden></span></button>
