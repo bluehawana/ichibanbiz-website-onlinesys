@@ -21,7 +21,7 @@ Koden ligger i ett enda git-arkiv med flera grenar. Du behöver bara `git` och N
 |---|---|---|
 | `main` | Ichiban Sushis egen sajt, komplett och i drift. Varje push hit testas och läggs ut automatiskt. | Du driver eller vidareutvecklar just den här restaurangen. |
 | `template` | Samma system utan Ichibans namn, meny och bilder (white label). | Du startar en sajt för en ny restaurang. Följ `TEMPLATE.md` i den grenen. |
-| `restaurant-self-service` | Funktionsgren: självbetjäning på skärm (`/kiosk`) — gästen väljer Ta med eller Äta här, beställer och betalar själv med QR-kod. | Restaurangen vill ta emot beställningar och betalningar utan kassapersonal. Se avsnittet ”Självbetjäning på skärm” i den grenens README. |
+| `restaurant-self-service` | Funktionsgren: självbetjäning på skärm (`/kiosk`) — gästen väljer Ta med eller Äta här, beställer och betalar själv med QR-kod. **Ingår i `main` sedan 2026-11-29.** | Ta in den i en annan restaurangs gren (t.ex. från `template`). Se avsnittet ”Självbetjäning på skärm” nedan. |
 
 En **funktionsgren** innehåller en enda tillvalsfunktion ovanpå `main`. Den ligger inte i `main` förrän
 restaurangen vill ha den, så att grundsystemet hålls litet. Varje funktionsgren har egna tester i `test/`
