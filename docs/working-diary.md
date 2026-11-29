@@ -581,3 +581,20 @@ who works there, each person with their own login.
 - **Store graphics ready:** 512×512 icon and a 1024×500 feature graphic (logo, "Beställ, betala och hämta",
   the 12-piece sushi photo); Swedish phone screenshots in progress. Next: store listing texts (sv + en), data
   safety, content rating, then upload the `.aab` for review. The apps stay on the demo server for now.
+
+## 2026-11-29 (cont.) — Google Play: App content done, release 1.0.0 (2) ready; privacy link in the app
+
+- **App content (Play Console), all declarations saved:** privacy policy `/integritet`; no ads; no advertising ID
+  (not in the build); sign-in details = the review login with steps for the reviewer; target audience 18+;
+  data safety = name, email, user IDs, phone, purchase history and the push token, for app functionality and
+  account management, not shared, encrypted in transit, deletion via the policy page; not a government,
+  financial or health app. Content rating PEGI 3 / ESRB Everyone. A first rating went in by mistake with
+  pre-filled answers ("web browser"); a correct questionnaire replaced it the same minute.
+- **Store settings:** category Food & Drink; contact info@hongyanab.com, +46 31 83 17 86, www.ichiban.biz.
+  Production countries: Sweden only.
+- **Privacy policy link inside the customer app** (Account tab, under the language choice), which Google and
+  Apple both expect. New builds: Android versionCode 2 (the owner uploaded it; release "1.0.0 (2)" with sv/en
+  release notes, quick checks running, not yet sent for review) and iOS build 3 on TestFlight.
+- **Also on TestFlight:** iOS build 2 with Sign in with Apple, Google and Facebook (server side: 589d533).
+- **Still open:** App Store listing for Ichibangbg (texts, screenshots taken: iPhone 6.9" and iPad 13", sv + en;
+  review info), the staff app's Unlisted request, and sending the Play release for review (owner's click).
