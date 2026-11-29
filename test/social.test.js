@@ -10,7 +10,7 @@ const path = require('node:path');
 const http = require('node:http');
 
 const PORT = 4700 + Math.floor(Math.random() * 50);
-const IDP_PORT = PORT + 100;
+const IDP_PORT = PORT + 400; // 5100–5149: clear of every other test file's ports (they run in parallel)
 const B = `http://localhost:${PORT}`;
 const IDP = `http://localhost:${IDP_PORT}`;
 const TEST_PIN = String(1000 + crypto.randomInt(9000));
