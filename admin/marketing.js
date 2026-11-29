@@ -20,6 +20,15 @@
     'c.reset2': { sv: 'Tryck igen för att byta', en: 'Tap again to reset', zh: '再按一次确认' },
     'c.temp': { sv: 'Tillfälligt lösenord för {e}: {p} — visas bara nu. Be kunden byta det under Mitt konto.', en: 'Temporary password for {e}: {p} — shown only now. Ask the customer to change it under My account.', zh: '{e} 的临时密码：{p} — 仅显示这一次。请顾客登录后修改。' },
     'c.count': { sv: '{n} kunder', en: '{n} customers', zh: '{n} 位顾客' },
+    'c.imported': { sv: 'Importerad', en: 'Imported', zh: '导入' },
+    'c.import': { sv: 'Importera kunder (CSV)', en: 'Import customers (CSV)', zh: '导入顾客 (CSV)' },
+    'c.export': { sv: 'Ladda ner alla (CSV)', en: 'Download all (CSV)', zh: '下载全部 (CSV)' },
+    'c.importHelp': { sv: 'Exportera kontakterna från det gamla systemet (t.ex. Wix: Kontakter → Exportera) och välj filen här. Samma person läggs aldrig in två gånger. Bara de som var prenumeranter där läggs på nyhetsbrevet.',
+      en: 'Export the contacts from the old system (e.g. Wix: Contacts → Export) and pick the file here. The same person is never added twice. Only those who were subscribers there are put on the newsletter.',
+      zh: '从旧系统导出联系人（例如 Wix：联系人 → 导出），然后在此选择文件。同一个人不会重复添加。只有在旧系统中已订阅的人才会加入邮件列表。' },
+    'c.importDone': { sv: 'Klart: {a} nya, {u} kompletterade, {s} hoppades över (fanns redan eller saknade både e-post och telefon).', en: 'Done: {a} new, {u} completed, {s} skipped (already there, or neither email nor phone).', zh: '完成：新增 {a}，补全 {u}，跳过 {s}（已存在，或既无邮箱也无电话）。' },
+    'c.importBad': { sv: 'Hittade inga kolumner för e-post eller telefon i filen.', en: 'Found no email or phone columns in the file.', zh: '文件中没有找到邮箱或电话列。' },
+    'c.del': { sv: 'Ta bort', en: 'Remove', zh: '删除' }, 'c.del2': { sv: 'Tryck igen för att ta bort', en: 'Tap again to remove', zh: '再按一次确认' },
     'i.title': { sv: 'Meddelanden från hemsidan', en: 'Messages from the website', zh: '网站留言' },
     'i.none': { sv: 'Inga meddelanden.', en: 'No messages.', zh: '没有留言。' },
     'i.new': { sv: 'Nytt', en: 'New', zh: '新' }, 'i.read': { sv: 'Läst', en: 'Read', zh: '已读' }, 'i.archived': { sv: 'Arkiverat', en: 'Archived', zh: '已归档' },
@@ -82,6 +91,9 @@
     host.innerHTML = `<div class="k-wrap">
       <div class="card"><div class="k-h">${t('c.title')}</div><p class="k-sub">${t('c.sub')}</p>
         <div class="k-form"><input id="mk-cq" placeholder="${esc(t('search'))}" value="${esc(custQ)}"></div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.7rem"><button type="button" class="k-btn ghost sm" id="mk-import">${t('c.import')}</button>
+          <a class="k-btn ghost sm" href="/api/admin/customers/export.csv" style="text-decoration:none">${t('c.export')}</a><input type="file" id="mk-import-file" accept=".csv,text/csv" hidden></div>
+        <p class="k-sub" style="margin-top:0.6rem;margin-bottom:0">${t('c.importHelp')}</p>
         <p class="k-msg" id="mk-cmsg"></p></div>
       <div class="card"><div class="k-sub" id="mk-ccount"></div><div class="k-scroll" id="mk-clist"><p class="k-muted">…</p></div></div></div>`;
     const input = host.querySelector('#mk-cq');
@@ -93,12 +105,61 @@
       if (!data.customers.length) { box.innerHTML = `<p class="k-muted">${t('c.none')}</p>`; return; }
       box.innerHTML = `<table class="k-table"><thead><tr><th>${t('c.name')}</th><th class="num">${t('c.orders')}</th><th class="num">${t('c.spent')}</th><th>${t('c.last')}</th><th></th></tr></thead><tbody>` +
         data.customers.map((c) => `<tr>
-          <td><b>${esc(c.name || '—')}</b> <span class="k-pill ${c.hasAccount ? 'ok' : ''}">${c.hasAccount ? t('c.account') : t('c.guest')}</span>${c.marketing ? ` <span class="k-pill warn">${t('c.news')}</span>` : ''}<br>
+          <td><b>${esc(c.name || '—')}</b> <span class="k-pill ${c.hasAccount ? 'ok' : ''}">${c.hasAccount ? t('c.account') : c.imported ? t('c.imported') : t('c.guest')}</span>${c.marketing ? ` <span class="k-pill warn">${t('c.news')}</span>` : ''}<br>
             <span class="k-muted">${c.phone ? `<a href="tel:${esc(c.phone)}" style="color:inherit">${esc(c.phone)}</a>` : ''}${c.phone && c.email ? ' · ' : ''}${c.email ? `<a href="mailto:${esc(c.email)}" style="color:inherit">${esc(c.email)}</a>` : ''}</span></td>
           <td class="num">${c.orders}</td><td class="num">${K.kr(c.spent)}</td><td>${c.lastOrder ? esc(K.date(c.lastOrder)) : '—'}</td>
-          <td class="k-right">${c.hasAccount ? `<button class="k-btn ghost sm" data-reset="${esc(c.id)}">${t('c.reset')}</button>` : ''}</td></tr>`).join('') + '</tbody></table>';
+          <td class="k-right">${c.hasAccount && c.hasPassword !== false ? `<button class="k-btn ghost sm" data-reset="${esc(c.id)}">${t('c.reset')}</button>` : ''}${c.imported ? `<button class="k-btn ghost sm" data-del="${esc(c.id.slice(2))}">${t('c.del')}</button>` : ''}</td></tr>`).join('') + '</tbody></table>';
     }
+    // ---- import a contact export (CSV) from the old system
+    function parseCsv(text) {
+      text = text.replace(/^\ufeff/, '');
+      const first = text.split(/\r?\n/)[0] || '';
+      const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+      const rows = []; let row = [], cell = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+        else if (ch === '"') q = true;
+        else if (ch === sep) { row.push(cell); cell = ''; }
+        else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+        else cell += ch;
+      }
+      row.push(cell); if (row.some((x) => x.trim())) rows.push(row);
+      return rows;
+    }
+    function contactsFromCsv(text) {
+      const rows = parseCsv(text); if (rows.length < 2) return null;
+      const head = rows[0].map((h) => h.trim().toLowerCase());
+      const col = (...res) => { for (const re of res) { const i = head.findIndex((h) => re.test(h)); if (i >= 0) return i; } return -1; };
+      const iEmail = col(/^e-?mail( 1)?$/, /^e-?post/, /e-?mail|e-?post/);
+      const iPhone = col(/^(phone|telefon|mobil)( 1)?$/, /phone|telefon|mobil/);
+      const iFirst = col(/^(first ?name|förnamn)$/), iLast = col(/^(last ?name|efternamn)$/), iName = col(/^(name|namn|full ?name|kund)$/);
+      const iSub = col(/email subscriber status/, /subscri|prenumer/);
+      if (iEmail < 0 && iPhone < 0) return null;
+      const get = (r, i) => (i >= 0 && r[i] != null ? String(r[i]).trim() : '');
+      return rows.slice(1).map((r) => ({ name: (get(r, iName) || [get(r, iFirst), get(r, iLast)].filter(Boolean).join(' ')).trim(), email: get(r, iEmail), phone: get(r, iPhone).replace(/^'+/, ''),
+        subscribed: /^(subscribed|yes|ja|true|1)$/i.test(get(r, iSub)) }));
+    }
+    const file = host.querySelector('#mk-import-file');
+    host.querySelector('#mk-import').addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; if (!f) return;
+      const msgEl = host.querySelector('#mk-cmsg');
+      try {
+        const rows = contactsFromCsv(await f.text());
+        if (!rows) { K.msg(msgEl, t('c.importBad')); return; }
+        const sum = { a: 0, u: 0, s: 0 };
+        for (let i = 0; i < rows.length; i += 150) { // small batches: each request stays small
+          const r = await A.post('/api/admin/customers/import', { rows: rows.slice(i, i + 150), source: /wix/i.test(f.name) ? 'wix' : 'import' });
+          sum.a += r.added; sum.u += r.updated; sum.s += r.skipped;
+        }
+        K.msg(msgEl, t('c.importDone', sum), true);
+      } catch (err) { K.msg(msgEl, err.message); }
+      file.value = ''; load();
+    });
     host.querySelector('#mk-clist').addEventListener('click', (e) => {
+      const d = e.target.closest('[data-del]');
+      if (d) return twoTap(d, t('c.del2'), async () => { try { await A.send('DELETE', '/api/admin/customers/contact/' + d.dataset.del); } catch (err) { K.msg(host.querySelector('#mk-cmsg'), err.message); } load(); });
       const b = e.target.closest('[data-reset]'); if (!b) return;
       twoTap(b, t('c.reset2'), async () => {
         try { const r = await A.post(`/api/admin/customers/${b.dataset.reset}/reset-password`); K.msg(host.querySelector('#mk-cmsg'), t('c.temp', { e: r.email, p: r.tempPassword }), true); host.querySelector('#mk-cmsg').scrollIntoView({ block: 'center' }); }

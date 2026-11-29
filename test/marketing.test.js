@@ -278,6 +278,49 @@ test('customers list: accounts and guests, guest orders grouped by phone number'
   assert.equal((await post(`/api/admin/customers/${gustav[0].id}/reset-password`, {}, adminCookie)).status, 404);
 });
 
+test('import customers from another system: no duplicates, newsletter only for those who subscribed there', async () => {
+  const imp = (rows) => post('/api/admin/customers/import', { rows, source: 'wix' }, adminCookie);
+  assert.equal((await post('/api/admin/customers/import', { rows: [] })).status, 401);
+  const r1 = await (await imp([
+    { name: 'Wilma Wix', email: 'Wilma@Example.com', phone: '070-111 22 33', subscribed: true },
+    { name: 'Olle Utan', email: '', phone: '0702223344', subscribed: false },
+    { name: 'Bara Mejl', email: 'bara@example.com', phone: '' },
+    { name: 'Ingenting', email: 'inte-en-adress', phone: '12' },
+    { name: 'Wilma igen', email: 'wilma@example.com', phone: '' },
+  ])).json();
+  assert.deepEqual({ a: r1.added, u: r1.updated, s: r1.skipped }, { a: 3, u: 0, s: 2 });
+  // the same file again adds nobody; a known person with a new detail is completed
+  const r2 = await (await imp([{ name: 'Wilma Wix', email: 'wilma@example.com', phone: '0701112233' }, { name: 'Bara Mejl', email: 'bara@example.com', phone: '0703334455' }])).json();
+  assert.deepEqual({ a: r2.added, u: r2.updated, s: r2.skipped }, { a: 0, u: 1, s: 1 });
+
+  let all = (await (await get('/api/admin/customers', adminCookie)).json()).customers;
+  const wilma = all.find((c) => c.email === 'wilma@example.com');
+  assert.equal(wilma.imported, true); assert.equal(wilma.hasAccount, false); assert.equal(wilma.marketing, true); assert.equal(wilma.orders, 0);
+  assert.equal(all.find((c) => c.email === 'bara@example.com').marketing, false, 'not a subscriber there, not one here');
+  assert.equal(all.find((c) => c.email === 'bara@example.com').phone, '0703334455');
+  const subs = await (await get('/api/admin/subscribers', adminCookie)).json();
+  assert.ok(subs.subscribers.some((x) => x.email === 'wilma@example.com')); assert.ok(!subs.subscribers.some((x) => x.email === 'bara@example.com'));
+
+  // an order from an imported customer lands on the same row, with the imported name kept
+  const o = await post('/api/orders', { name: 'Wilma W', phone: '+46 70 111 22 33', email: 'annan@example.com', pickupDate: PICK.date, pickupTime: PICK.time, items: [{ id: 'kimchi', qty: 1 }] });
+  assert.equal(o.status, 201);
+  all = (await (await get('/api/admin/customers', adminCookie)).json()).customers;
+  const rows = all.filter((c) => c.phone.replace(/\D/g, '').endsWith('701112233'));
+  assert.equal(rows.length, 1); assert.equal(rows[0].orders, 1); assert.equal(rows[0].name, 'Wilma Wix');
+
+  const csv = await get('/api/admin/customers/export.csv', adminCookie);
+  assert.match(csv.headers.get('content-type'), /text\/csv/);
+  const text = await csv.text();
+  assert.match(text, /Wilma Wix;070-111 22 33;wilma@example.com;Importerad;Ja;1;/);
+  assert.equal((await get('/api/admin/customers/export.csv')).status, 401);
+
+  // erasing an imported contact takes the newsletter record with it
+  const del = await fetch(B + '/api/admin/customers/contact/' + wilma.id.slice(2), { method: 'DELETE', headers: { Cookie: adminCookie } });
+  assert.equal(del.status, 200);
+  const subs2 = await (await get('/api/admin/subscribers', adminCookie)).json();
+  assert.ok(!subs2.subscribers.some((x) => x.email === 'wilma@example.com'));
+});
+
 test('whatsapp link: Swedish mobile becomes 46…, message carries the order number', async () => {
   const r = await post('/api/orders', { name: 'Wanda W', phone: '070-123 45 67', pickupDate: PICK.date, pickupTime: PICK.time, items: [{ id: 'edamame', qty: 1 }], lang: 'en' });
   const { id, number } = await r.json();

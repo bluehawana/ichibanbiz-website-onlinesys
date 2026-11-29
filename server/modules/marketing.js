@@ -15,10 +15,12 @@ module.exports = function init(ctx) {
   let messages = loadJson('messages.json', []);
   let subscribers = loadJson('subscribers.json', []);
   let campaigns = loadJson('campaigns.json', []);
+  let contacts = loadJson('contacts.json', []); // customers brought in from another system (a CSV export), before they have ordered here
   const saveAccounts = () => saveJson('accounts.json', accounts);
   const saveMessages = () => saveJson('messages.json', messages);
   const saveSubscribers = () => saveJson('subscribers.json', subscribers);
   const saveCampaigns = () => saveJson('campaigns.json', campaigns);
+  const saveContacts = () => saveJson('contacts.json', contacts);
 
   // ---------------------------------------------------------------- small helpers
   const SESSION_DAYS = 60;
@@ -294,10 +296,20 @@ module.exports = function init(ctx) {
   function customerList(q) {
     const map = new Map(); // key -> row
     for (const a of accounts) {
-      map.set('a:' + a.id, { id: a.id, hasAccount: true, name: a.name, phone: a.phone, email: a.email, marketing: !!a.marketing, createdAt: a.createdAt, orders: 0, spent: 0, lastOrder: null });
+      map.set('a:' + a.id, { id: a.id, hasAccount: true, hasPassword: Boolean(a.passHash), name: a.name, phone: a.phone, email: a.email, marketing: !!a.marketing, createdAt: a.createdAt, orders: 0, spent: 0, lastOrder: null });
     }
     const byPhone = new Map(); const byEmail = new Map();
-    for (const a of accounts) { if (phoneKey(a.phone)) byPhone.set(phoneKey(a.phone), 'a:' + a.id); byEmail.set(a.email, 'a:' + a.id); }
+    for (const a of accounts) { if (phoneKey(a.phone)) byPhone.set(phoneKey(a.phone), 'a:' + a.id); if (a.email) byEmail.set(a.email, 'a:' + a.id); }
+    // imported contacts: one row each unless the person already has an account; their later orders land on the same row
+    const subscribed = new Set(subscribers.filter((x) => !x.unsubscribedAt).map((x) => x.email));
+    for (const c of contacts) {
+      const pk = phoneKey(c.phone);
+      if ((pk && byPhone.has(pk)) || (c.email && byEmail.has(c.email))) continue;
+      const key = 'c:' + c.id;
+      map.set(key, { id: key, hasAccount: false, imported: true, source: c.source || '', name: c.name, phone: c.phone, email: c.email, marketing: Boolean(c.email && subscribed.has(c.email)), createdAt: c.createdAt, orders: 0, spent: 0, lastOrder: null });
+      if (pk) byPhone.set(pk, key);
+      if (c.email) byEmail.set(c.email, key);
+    }
     for (const o of ctx.orders) {
       if (o.status === 'pending_payment' || !o.customer) continue;
       const pk = phoneKey(o.customer.phone);
@@ -312,12 +324,42 @@ module.exports = function init(ctx) {
       const row = map.get(key);
       row.orders++;
       if (o.status !== 'cancelled' && !o.refunded) row.spent += Number(o.total) || 0;
-      if (!row.lastOrder || o.createdAt >= row.lastOrder) { row.lastOrder = o.createdAt; if (!row.hasAccount) row.name = o.customer.name; }
+      if (!row.lastOrder || o.createdAt >= row.lastOrder) { row.lastOrder = o.createdAt; if (!row.hasAccount && !row.imported) row.name = o.customer.name; }
       if (!row.hasAccount && !row.email && o.customer.email) row.email = o.customer.email;
     }
     let list = [...map.values()];
     if (q) list = list.filter((c) => (c.name || '').toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q) || digits(c.phone).includes(digits(q) || '\u0000'));
     return list.sort((a, b) => String(b.lastOrder || b.createdAt).localeCompare(String(a.lastOrder || a.createdAt)));
+  }
+
+  // Bring in customers from another system. Rows are { name, email, phone, subscribed }; a row needs an email or a
+  // phone number. Someone already in the list (same email, or same mobile number) is completed, not duplicated.
+  // Only rows marked as newsletter subscribers in the old system are put on our newsletter list.
+  function importContacts(rows, source) {
+    const out = { added: 0, updated: 0, skipped: 0 };
+    const src = sanitizeStr(source, 20) || 'import';
+    for (const r of (Array.isArray(rows) ? rows : []).slice(0, 500)) {
+      if (!r || typeof r !== 'object') { out.skipped++; continue; }
+      const name = sanitizeStr(r.name, 80);
+      const email = emailOk(normEmail(r.email)) ? normEmail(r.email) : '';
+      const phone = digits(r.phone).length >= 7 ? cleanPhone(r.phone) : '';
+      if (!email && !phone) { out.skipped++; continue; }
+      const pk = phoneKey(phone);
+      const old = contacts.find((c) => (email && c.email === email) || (pk && phoneKey(c.phone) === pk));
+      if (old) {
+        let changed = false;
+        if (!old.name && name) { old.name = name; changed = true; }
+        if (!old.email && email) { old.email = email; changed = true; }
+        if (!old.phone && phone) { old.phone = phone; changed = true; }
+        if (changed) out.updated++; else out.skipped++;
+      } else {
+        contacts.push({ id: crypto.randomUUID(), name, email, phone, source: src, createdAt: nowIso() });
+        out.added++;
+      }
+      if (r.subscribed === true && email) subscribe(email, name, 'sv', 'admin');
+    }
+    saveContacts();
+    return { ...out, total: contacts.length };
   }
 
   const csvCell = (v) => { let s = String(v == null ? '' : v); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -572,6 +614,25 @@ module.exports = function init(ctx) {
       const q = sanitizeStr(url.searchParams.get('q'), 60).toLowerCase();
       const list = customerList(q);
       return ok(res, { total: list.length, customers: list.slice(0, 300) });
+    }
+    if (p === '/api/admin/customers/import' && M === 'POST') {
+      const b = await body(req, res); if (!b) return true;
+      return ok(res, importContacts(b.rows, b.source));
+    }
+    if (p === '/api/admin/customers/export.csv' && M === 'GET') {
+      const rows = [['Namn', 'Telefon', 'E-post', 'Typ', 'Nyhetsbrev', 'Ordrar', 'Köpt för (kr)', 'Senaste order', 'Kund sedan']]
+        .concat(customerList('').map((c) => [c.name, c.phone, c.email, c.hasAccount ? 'Konto' : c.imported ? 'Importerad' : 'Gäst', c.marketing ? 'Ja' : 'Nej', c.orders, c.spent, (c.lastOrder || '').slice(0, 10), (c.createdAt || '').slice(0, 10)]));
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="kunder.csv"', 'Cache-Control': 'no-store' });
+      res.end('\ufeff' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n');
+      return true;
+    }
+    const mContact = p.match(/^\/api\/admin\/customers\/contact\/([a-f0-9-]+)$/);
+    if (mContact && M === 'DELETE') { // erase an imported contact (their newsletter record goes with it)
+      const c = contacts.find((x) => x.id === mContact[1]);
+      if (!c) return bad(res, 'not found', 404);
+      contacts = contacts.filter((x) => x !== c); saveContacts();
+      if (c.email && !accounts.some((a) => a.email === c.email)) { const n = subscribers.length; subscribers = subscribers.filter((x) => x.email !== c.email); if (subscribers.length !== n) saveSubscribers(); }
+      return ok(res);
     }
     const mReset = p.match(/^\/api\/admin\/customers\/([a-f0-9-]+)\/reset-password$/);
     if (mReset && M === 'POST') {

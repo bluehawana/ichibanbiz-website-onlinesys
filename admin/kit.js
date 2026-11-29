@@ -4,7 +4,7 @@
   const A = window.IchibanAdmin; if (!A) return;
   const css = document.createElement('style');
   css.textContent = `
-  .k-wrap { display:grid; gap:0.9rem; }
+  .k-wrap { display:grid; grid-template-columns:minmax(0,1fr); gap:0.9rem; } .k-wrap > * { min-width:0; } /* wide tables scroll inside their card, never the page */
   .k-h { font-size:1.15rem; font-weight:700; margin-bottom:0.5rem; }
   .k-sub { color:var(--dim); font-size:0.92rem; margin-bottom:0.7rem; }
   .k-form { display:grid; gap:0.7rem; }
