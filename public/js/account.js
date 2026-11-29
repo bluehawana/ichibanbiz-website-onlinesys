@@ -31,6 +31,7 @@
       'del.confirm': 'Radera kontot för gott? Det går inte att ångra.', err: 'Något gick fel — försök igen.', 'err.pw': 'Lösenordet måste vara minst 8 tecken.',
       'social.google': 'Fortsätt med Google', 'social.facebook': 'Fortsätt med Facebook',
       'social.note': 'Inget lösenord att komma ihåg. Telefonnummer fyller du i när du beställer.',
+      'complete.h': 'Nästan klart!', 'complete.p': 'Lägg till ditt mobilnummer så att vi kan nå dig om din beställning eller bokning. Det fylls i automatiskt nästa gång du beställer.', 'complete.btn': 'Spara och fortsätt', 'err.phone': 'Ange ditt mobilnummer.',
       'mail.or': 'eller med e-post', 'mail.send': 'Skicka inloggningskod', 'mail.code': 'Kod (6 siffror)', 'mail.login': 'Logga in', 'mail.again': 'Skicka en ny kod', 'mail.other': 'Annan adress',
       'mail.sent': 'Vi har skickat en kod till {e}. Den gäller i 10 minuter — titta även i skräpposten.', 'mail.resent': 'En ny kod är på väg.',
       'login.failed': 'Inloggningen gick inte igenom — försök igen.', 'login.cancelled': 'Inloggningen avbröts.',
@@ -58,6 +59,7 @@
       'del.confirm': 'Delete the account for good? This cannot be undone.', err: 'Something went wrong — please try again.', 'err.pw': 'The password must be at least 8 characters.',
       'social.google': 'Continue with Google', 'social.facebook': 'Continue with Facebook',
       'social.note': 'No password to remember. You enter your phone number when you order.',
+      'complete.h': 'Almost done!', 'complete.p': 'Add your mobile number so we can reach you about your order or booking. It is filled in for you next time you order.', 'complete.btn': 'Save and continue', 'err.phone': 'Please enter your mobile number.',
       'mail.or': 'or with email', 'mail.send': 'Send sign-in code', 'mail.code': 'Code (6 digits)', 'mail.login': 'Sign in', 'mail.again': 'Send a new code', 'mail.other': 'Another address',
       'mail.sent': 'We have sent a code to {e}. It is valid for 10 minutes — check your spam folder too.', 'mail.resent': 'A new code is on its way.',
       'login.failed': 'The sign-in did not go through — please try again.', 'login.cancelled': 'The sign-in was cancelled.',
@@ -139,7 +141,8 @@
 
   // ---------- sign in with a one-time code by email
   let codeEmail = '';
-  const afterLogin = () => { if (params.get('next') === 'bestall') { location.href = '/bestall'; return; } render(); };
+  // back to the order page after signing in from there, once the mobile number is in place
+  const afterLogin = () => { if (params.get('next') === 'bestall' && me && me.account.phone) { location.href = '/bestall'; return; } render(); };
   async function sendCode() { await call('/api/account/email/start', { email: codeEmail, lang: isEn() ? 'en' : 'sv' }); }
   guard($('f-mail'), $('social-err'), async () => {
     codeEmail = $('m-email').value.trim();
@@ -185,6 +188,13 @@
     location.href = '/bestall';
   });
 
+  guard($('f-complete'), $('c-err'), async () => {
+    if ($('c-phone').value.replace(/\D/g, '').length < 7) throw new Error(t('err.phone'));
+    me = await call('/api/account/update', { name: $('c-name').value, phone: $('c-phone').value, marketing: $('c-marketing').checked });
+    if (!me.account.phone) throw new Error(t('err.phone'));
+    $('c-phone').value = '';
+    afterLogin();
+  });
   guard($('f-profile'), $('p-err'), async () => {
     me = await call('/api/account/update', { name: $('p-name').value, phone: $('p-phone').value, marketing: $('p-marketing').checked });
     render(); show($('p-ok'), t('saved'));
@@ -210,6 +220,10 @@
     $('pw-panel').hidden = !me.account.hasPassword; $('d-pass-field').hidden = !me.account.hasPassword; $('d-pass').required = !!me.account.hasPassword;
     const a = me.account;
     $('lead').textContent = t('hello', { name: a.name });
+    // no mobile number yet (first sign-in with email, Google or Facebook): ask for it before showing the account
+    const incomplete = !a.phone;
+    $('complete-panel').hidden = !incomplete; $('account-main').hidden = incomplete; $('delete-panel').hidden = incomplete;
+    if (incomplete) { $('c-name').value = a.name || ''; $('c-marketing').checked = !!a.marketing; if (!$('c-phone').value) setTimeout(() => $('c-phone').focus(), 50); }
     $('p-name').value = a.name || ''; $('p-email').value = a.email || ''; $('p-phone').value = a.phone || ''; $('p-marketing').checked = !!a.marketing;
     $('points-panel').hidden = me.points == null;
     if (me.points != null) $('points-n').textContent = typeof me.points === 'object' ? (me.points.points != null ? me.points.points : 0) : me.points;
