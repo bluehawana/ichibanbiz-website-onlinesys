@@ -489,3 +489,22 @@ Everything is still on the demo only; ichiban.biz stays on Wix until the restaur
 
 87 tests. Not yet tried by a real customer: Google, Facebook and email sign-in on a phone; the kiosk on the iPad;
 a real kiosk card payment. Waiting on: Meta business verification, then publish the Facebook app.
+
+## 2026-11-29 (cont.) — Staff entrance with roles
+
+The owner wants the site to work like the company's own system, not a set of URLs: one entrance for everyone
+who works there, each person with their own login.
+
+- **/personal** (also /login, /staff, /kassa): tiles for Kassa, Admin and Ägare, a number pad for the person's
+  own code, plus clock in/out, the order board, self-service and the website. SV/EN/中文, hidden from search.
+- **Roles enforced by the server** on every /api/admin request, before any route answers. Kassa: orders,
+  bookings, till, sold-out, history, calendar. Admin: daily running, not staff/pay/invoices/company details or
+  the customer list export/import. Ägare: everything; ADMIN_PIN always logs in as Ägare.
+- **Per-person sessions:** changing a role or code, or stopping someone, ends their sessions at once. A person
+  may pick a role below their own, never above. Five wrong codes from one address lock logins for 15 minutes.
+  A code that opens the dashboard must have 6 digits. Old owner sessions from before roles still work.
+- **Dashboard:** only the role's tabs, name and role in the header, "Logga ut" back to /personal. The staff
+  form has the login role. Company details, VAT and pay-in-restaurant can only be changed by the owner.
+
+95 tests (8 new for roles). Checked in the browser: a Kassa login shows only its six tabs; log-out returns to
+/personal. Next: the owner sets up staff with roles and codes, and re-logs the kitchen tablet as Kassa.
