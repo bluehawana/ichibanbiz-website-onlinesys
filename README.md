@@ -13,6 +13,73 @@ deploy/    Caddyfile + systemd-tjänst för VPS-drift
 scripts/   Hjälpskript (bildnedladdning, engelska menyfält)
 ```
 
+## Grenar (branches) — vad som finns och hur du använder dem
+
+Koden ligger i ett enda git-arkiv med flera grenar. Du behöver bara `git` och Node.js 18+.
+
+| Gren | Vad den är | När du använder den |
+|---|---|---|
+| `main` | Referenssajten (Ichiban Sushi, Göteborg), komplett och i drift. Nya funktioner byggs och testas där först. | Du vill se hur en färdig restaurang ser ut, eller hämta rättningar. |
+| `template` | **Den här grenen:** samma system utan någon restaurangs namn, meny och bilder (white label). | Du startar en sajt för en ny restaurang. Följ `TEMPLATE.md`. |
+| `restaurant-self-service` | Funktionsgren: självbetjäning på skärm (`/kiosk`) — gästen väljer Ta med eller Äta här, beställer och betalar själv med QR-kod. | Restaurangen vill ta emot beställningar och betalningar utan kassapersonal. Se avsnittet ”Självbetjäning på skärm” i den grenens README. |
+
+En **funktionsgren** innehåller en enda tillvalsfunktion ovanpå `main`. Den ligger inte i `main` förrän
+restaurangen vill ha den, så att grundsystemet hålls litet. Varje funktionsgren har egna tester i `test/`
+och ett eget avsnitt i sin README.
+
+### Kom igång från en klon
+
+```bash
+git clone https://github.com/bluehawana/ichibanbiz-website-onlinesys.git
+cd ichibanbiz-website-onlinesys
+git branch -a                 # visar alla grenar
+node server/server.js         # startar den gren du står i: http://localhost:3000, köksskärmen på /admin
+node --test test/*.test.js    # kör alla tester
+```
+
+### Prova en funktionsgren
+
+```bash
+git checkout restaurant-self-service
+node --test test/*.test.js    # ska vara grönt innan du går vidare
+ADMIN_PIN=1234 node server/server.js
+# öppna http://localhost:3000/admin, logga in och välj fliken för funktionen
+```
+
+Ingenting i `data/` (beställningar, kunder, menyändringar, bilder) påverkas av att du byter gren:
+datat ligger utanför git.
+
+### Ta in en funktionsgren i din sajt
+
+```bash
+git checkout <din-restaurangs-gren>        # skapad från template enligt TEMPLATE.md
+git merge --no-ff origin/restaurant-self-service   # hämtar in funktionen som en egen merge-commit
+node --test test/*.test.js                 # alla tester ska gå igenom
+git push                                   # på main: läggs ut automatiskt när testerna är gröna
+```
+
+Vill du inte ha funktionen längre: `git revert -m 1 <merge-commit>` tar bort den igen utan att röra ditt data
+(`git log --merges -1` visar merge-commiten; `--no-ff` ovan ser till att den alltid finns).
+
+### Hålla en funktionsgren aktuell
+
+När `main` har fått rättningar ska funktionsgrenarna följa med:
+
+```bash
+git checkout restaurant-self-service
+git merge main
+node --test test/*.test.js
+git push
+```
+
+### Göra en ny funktionsgren
+
+1. `git checkout main && git checkout -b <kort-namn-på-funktionen>`
+2. Lägg serverdelen som en egen fil i `server/modules/` (laddas automatiskt) och skärmen som en egen fil i
+   `admin/` eller `public/`. Rör kärnan (`server/server.js`) så lite som möjligt.
+3. Skriv tester i `test/<funktion>.test.js` och ett avsnitt i README som förklarar hur ägaren slår på och använder den.
+4. Lägg till grenen i tabellen ovan — i README på `main`, så att den syns för den som klonar.
+
 ## Kör lokalt
 
 ```bash
