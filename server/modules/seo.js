@@ -36,7 +36,7 @@ module.exports = function init(ctx) {
     return {
       '@context': 'https://schema.org', '@type': 'Menu', name: 'Meny — Ichiban Sushi', url: BASE + '/meny', inLanguage: 'sv',
       hasMenuSection: menu.categories.map((c) => ({ '@type': 'MenuSection', name: c.name,
-        hasMenuItem: c.items.map((it) => ({ '@type': 'MenuItem', name: it.name, ...(it.desc ? { description: it.desc } : {}), ...(it.img ? { image: `${BASE}/assets/img/menu/${it.img}` } : {}),
+        hasMenuItem: c.items.map((it) => ({ '@type': 'MenuItem', name: it.name, ...(it.desc ? { description: it.desc } : {}), ...(it.img ? { image: BASE + (String(it.img).startsWith('/') ? it.img : '/assets/img/menu/' + it.img) } : {}),
           offers: { '@type': 'Offer', price: String(it.price), priceCurrency: 'SEK', availability: it.soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' } })) })),
     };
   }

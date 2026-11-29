@@ -80,6 +80,73 @@ module.exports = function init(ctx) {
   const publicProfile = (a) => ({ id: a.id, email: a.email, name: a.name, phone: a.phone });
   ctx.services.account = { fromRequest, publicProfile };
 
+  // ---------------------------------------------------------------- sign in with Google / Facebook
+  // Customers do not create a password with us: they sign in with an account they already have. Each provider is
+  // on once its two values are in the environment (GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET, FACEBOOK_APP_ID +
+  // FACEBOOK_APP_SECRET); the provider must list  <BASE_URL>/api/account/oauth/<provider>/callback  as a redirect
+  // address. The *_URL values exist only so the tests can point at a stand-in.
+  const E = ctx.env || {};
+  const OAUTH = {
+    google: { id: E.GOOGLE_CLIENT_ID || '', secret: E.GOOGLE_CLIENT_SECRET || '', scope: 'openid email profile',
+      auth: E.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth', token: E.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token',
+      profile: E.GOOGLE_USERINFO_URL || 'https://openidconnect.googleapis.com/v1/userinfo',
+      read: (j) => ({ sub: j.sub, email: j.email, verified: j.email_verified === true || j.email_verified === 'true', name: j.name }) },
+    facebook: { id: E.FACEBOOK_APP_ID || '', secret: E.FACEBOOK_APP_SECRET || '', scope: 'email,public_profile',
+      auth: E.FACEBOOK_AUTH_URL || 'https://www.facebook.com/dialog/oauth', token: E.FACEBOOK_TOKEN_URL || 'https://graph.facebook.com/oauth/access_token',
+      profile: E.FACEBOOK_PROFILE_URL || 'https://graph.facebook.com/me?fields=id,name,email',
+      read: (j) => ({ sub: j.id, email: j.email, verified: Boolean(j.email), name: j.name }) }, // Facebook only hands out confirmed addresses
+  };
+  const oauthOn = (name) => Boolean(OAUTH[name] && OAUTH[name].id && OAUTH[name].secret);
+  const socialLogin = () => oauthOn('google') || oauthOn('facebook');
+  const OAUTH_NEXT = { konto: '/konto', bestall: '/bestall' }; // where to land afterwards: never a caller-supplied address
+  const oauthCookie = (value, maxAge) => `oauth=${value}; Path=/api/account/oauth; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${SECURE}`;
+  const redirectUri = (name) => `${BASE_URL}/api/account/oauth/${name}/callback`;
+  function redirect(res, to, cookies) {
+    res.writeHead(302, { Location: to, 'Cache-Control': 'no-store', ...(cookies ? { 'Set-Cookie': cookies } : {}) });
+    res.end();
+    return true;
+  }
+  function oauthFetch(method, urlStr, opts = {}) {
+    return new Promise((resolve, reject) => {
+      const u = new URL(urlStr);
+      const data = opts.form ? new URLSearchParams(opts.form).toString() : '';
+      const mod = u.protocol === 'http:' ? ctx.http : https;
+      const req = mod.request({ hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method,
+        headers: { Accept: 'application/json', ...(opts.form ? { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(data) } : {}),
+          ...(opts.bearer ? { Authorization: 'Bearer ' + opts.bearer } : {}) } }, (r) => {
+        let d = ''; r.on('data', (c) => { d += c; if (d.length > 100000) req.destroy(new Error('oauth: answer too large')); });
+        r.on('end', () => { let j = null; try { j = JSON.parse(d); } catch { /* not JSON */ } if (r.statusCode >= 400 || !j) return reject(new Error('oauth ' + r.statusCode)); resolve(j); });
+      });
+      req.on('error', reject);
+      req.setTimeout(10000, () => req.destroy(new Error('oauth timeout')));
+      req.end(data);
+    });
+  }
+  // The account that belongs to a provider profile: the one already linked to it, else the one with the same
+  // (provider-confirmed) email, else a new one. Phone number and email for an order are asked for at checkout.
+  function oauthAccount(name, prof) {
+    const subject = String(prof.sub || '');
+    if (!subject) throw new Error('oauth: no subject');
+    const email = prof.verified && emailOk(normEmail(prof.email)) ? normEmail(prof.email) : '';
+    let a = accounts.find((x) => x.oauth && x.oauth[name] === subject);
+    if (!a && email) {
+      a = accounts.find((x) => x.email === email);
+      // an older password account whose address was never confirmed could have been set up by someone else:
+      // the provider has now proven who owns the mailbox, so that password and its sessions end here
+      if (a && !a.emailVerified) { a.passHash = ''; a.sv = (a.sv || 0) + 1; }
+    }
+    if (a) {
+      a.oauth = { ...(a.oauth || {}), [name]: subject };
+      if (email && a.email === email) a.emailVerified = true;
+    } else {
+      a = { id: crypto.randomUUID(), email, name: sanitizeStr(prof.name, 80) || 'Gäst', phone: '', passHash: '', createdAt: nowIso(), marketing: false, sv: 0,
+        emailVerified: Boolean(email), lang: 'sv', oauth: { [name]: subject } };
+      accounts.push(a);
+    }
+    saveAccounts();
+    return a;
+  }
+
   // Which orders belong to an account: the ones placed while logged in, plus — only once the mailbox is
   // proven (a link we emailed was used) — earlier guest orders with the same email. Never by phone or by
   // an unverified email: anyone can type someone else's number or address into a sign-up form.
@@ -93,7 +160,7 @@ module.exports = function init(ctx) {
     const pricing = ctx.services.pricing;
     let points = null;
     try { points = pricing && pricing.loyaltyBalance ? pricing.loyaltyBalance(a.phone) : null; } catch { points = null; }
-    return { account: { ...publicProfile(a), marketing: !!a.marketing, emailVerified: !!a.emailVerified, createdAt: a.createdAt }, orders: ordersFor(a), points: points === undefined ? null : points };
+    return { account: { ...publicProfile(a), marketing: !!a.marketing, emailVerified: !!a.emailVerified, createdAt: a.createdAt, hasPassword: Boolean(a.passHash), providers: Object.keys(a.oauth || {}) }, orders: ordersFor(a), points: points === undefined ? null : points };
   }
 
   // ---------------------------------------------------------------- newsletter
@@ -272,9 +339,43 @@ module.exports = function init(ctx) {
   async function route(req, res, url, p) {
     const M = req.method;
 
+    // ---------- sign in with Google / Facebook
+    if (p === '/api/account/providers' && M === 'GET') {
+      return ok(res, { google: oauthOn('google'), facebook: oauthOn('facebook'), password: !socialLogin() });
+    }
+    const mOauth = p.match(/^\/api\/account\/oauth\/(google|facebook)(\/callback)?$/);
+    if (mOauth && M === 'GET') {
+      const name = mOauth[1]; const P = OAUTH[name];
+      if (!oauthOn(name)) return bad(res, 'not found', 404);
+      if (!mOauth[2]) { // step 1: send the customer to the provider
+        const next = OAUTH_NEXT[url.searchParams.get('next')] ? url.searchParams.get('next') : 'konto';
+        const state = crypto.randomBytes(18).toString('hex');
+        const q = new URLSearchParams({ client_id: P.id, redirect_uri: redirectUri(name), response_type: 'code', scope: P.scope, state });
+        return redirect(res, P.auth + (P.auth.includes('?') ? '&' : '?') + q.toString(), oauthCookie(`${name}.${state}.${next}.${ctx.hmac(`oauth.${name}.${state}.${next}`)}`, 600));
+      }
+      // step 2: the provider sends the customer back with a one-time code
+      const [cName, cState, cNext, cMac] = String(ctx.parseCookies(req).oauth || '').split('.');
+      const fail = (why) => redirect(res, '/konto?login=' + why, oauthCookie('', 0));
+      const stateOk = cName === name && cState && cMac && OAUTH_NEXT[cNext] && timingEqual(cMac, ctx.hmac(`oauth.${name}.${cState}.${cNext}`))
+        && timingEqual(String(url.searchParams.get('state') || ''), cState);
+      if (!stateOk) return fail('failed');
+      const code = url.searchParams.get('code');
+      if (!code) return fail('cancelled'); // the customer pressed cancel at the provider
+      try {
+        const tok = await oauthFetch('POST', P.token, { form: { code, client_id: P.id, client_secret: P.secret, redirect_uri: redirectUri(name), grant_type: 'authorization_code' } });
+        if (!tok.access_token) throw new Error('oauth: no access token');
+        const a = oauthAccount(name, P.read(await oauthFetch('GET', P.profile, { bearer: tok.access_token })));
+        return redirect(res, OAUTH_NEXT[cNext], [oauthCookie('', 0), sessionCookie(a)]);
+      } catch (e) {
+        console.error(`${name} sign-in failed:`, e.message);
+        return fail('failed');
+      }
+    }
+
     // ---------- accounts
     if (p === '/api/account/register' && M === 'POST') {
       if (limited(req, res)) return true;
+      if (socialLogin()) return bad(res, 'Logga in med Google eller Facebook.', 403); // no passwords of our own once a provider is on
       const b = await body(req, res); if (!b) return true;
       const email = normEmail(b.email);
       const name = sanitizeStr(b.name, 80);
@@ -327,6 +428,7 @@ module.exports = function init(ctx) {
       if ('name' in b) { const name = sanitizeStr(b.name, 80); if (name.length < 2) return bad(res, 'Ange ditt namn.'); a.name = name; }
       if ('phone' in b) { const phone = cleanPhone(b.phone); if (phone && digits(phone).length < 7) return bad(res, 'Ange ett giltigt telefonnummer.'); a.phone = phone; }
       if (b.newPassword) {
+        if (!a.passHash) return bad(res, 'Kontot har inget lösenord — du loggar in med Google eller Facebook.');
         if (!checkPassword(typeof b.currentPassword === 'string' ? b.currentPassword.slice(0, 200) : '', a.passHash)) return bad(res, 'Nuvarande lösenord stämmer inte.', 403);
         if (!passwordOk(b.newPassword)) return bad(res, 'Lösenordet måste vara minst 8 tecken.');
         a.passHash = hashPassword(b.newPassword);
@@ -345,7 +447,8 @@ module.exports = function init(ctx) {
       if (!a) return bad(res, 'Inte inloggad.', 401);
       if (limited(req, res)) return true;
       const b = await body(req, res); if (!b) return true;
-      if (!checkPassword(typeof b.password === 'string' ? b.password.slice(0, 200) : '', a.passHash)) return bad(res, 'Lösenordet stämmer inte.', 403);
+      // with a password: confirm with it; signed in through Google/Facebook: the page asks "are you sure" and says so
+      if (a.passHash ? !checkPassword(typeof b.password === 'string' ? b.password.slice(0, 200) : '', a.passHash) : b.confirm !== true) return bad(res, a.passHash ? 'Lösenordet stämmer inte.' : 'Bekräfta att kontot ska raderas.', 403);
       accounts = accounts.filter((x) => x.id !== a.id);
       saveAccounts();
       // the subscriber record goes entirely; orders stay (bookkeeping) but lose the link to the account

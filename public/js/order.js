@@ -4,6 +4,7 @@
 
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const kr = (n) => `${n} kr`;
+  const imgSrc = (img) => (String(img).startsWith('/') ? img : '/assets/img/menu/' + img); // uploaded photos carry their own address
   const lf = (obj, name) => (window.I18N ? window.I18N.field(obj, name) : obj[name] || '');
   const tt = (sv) => (window.I18N ? window.I18N.t(sv) : sv);
 
@@ -62,7 +63,7 @@
   // ---------- menu render ----------
   function itemRow(it) {
     const img = it.img
-      ? `<img src="/assets/img/menu/${esc(it.img)}" alt="" loading="lazy">`
+      ? `<img src="${esc(imgSrc(it.img))}" alt="" loading="lazy">`
       : '<div class="noimg">一番</div>';
     const opts = it.options
       ? `<select class="opt-select" data-id="${esc(it.id)}" aria-label="${esc(lf(it.options, 'label'))}">${it.options.choices.map((c) => `<option>${esc(c)}</option>`).join('')}</select>`
@@ -72,7 +73,7 @@
       <div>
         <h4>${it.star ? '★ ' : ''}${esc(lf(it, 'name'))}</h4>
         ${it.desc ? `<p class="desc">${esc(lf(it, 'desc'))}</p>` : ''}
-        <p class="pr">${kr(it.price)}</p>
+        <p class="pr">${it.was ? `<s class="was">${kr(it.was)}</s> ` : ''}${kr(it.price)}</p>
         ${it.soldOut ? '' : opts}
       </div>
       ${it.soldOut
@@ -406,7 +407,17 @@
   // logged-in customers: fill in their details and offer their bonus (the endpoint is absent or 401 for guests)
   fetch('/api/account/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
     const a = me && (me.account || me.profile || me);
-    if (!a || !a.email) return;
+    if (!a || !a.id) {
+      // not signed in: offer Google / Facebook sign-in (optional; guests order just the same)
+      fetch('/api/account/providers').then((r) => (r.ok ? r.json() : null)).then((pr) => {
+        if (!pr || !(pr.google || pr.facebook)) return;
+        const el = (id) => document.getElementById(id);
+        if (window.I18N && window.I18N.lang === 'en') el('signin-text').textContent = 'Ordered before? Sign in and your details are filled in:';
+        el('signin-google').hidden = !pr.google; el('signin-facebook').hidden = !pr.facebook; el('signin-sep').hidden = !(pr.google && pr.facebook);
+        el('signin-hint').hidden = false;
+      }).catch(() => {});
+      return;
+    }
     ACCOUNT = a;
     const set = (id, v) => { const el = document.getElementById(id); if (el && !el.value && v) el.value = v; };
     set('f-name', a.name); set('f-phone', a.phone); set('f-email', a.email);

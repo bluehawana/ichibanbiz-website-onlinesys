@@ -89,7 +89,7 @@ async function setup() {
 const lastSlot = () => { const d = slots.days[slots.days.length - 1]; return { date: d.date, time: d.slots[d.slots.length - 1] }; };
 const orderBody = (i, extra = {}) => {
   const it = menuItems[i % menuItems.length]; const s = lastSlot();
-  return { name: `${TAG} kund ${i}`, phone: '0700000000', email: '', note: `${TAG} – testorder, laga inte`, pickupDate: s.date, pickupTime: s.time, items: [{ id: it.id, qty: 1 + (i % 3) }], serviceType: 'pickup', paymentMethod: 'pickup', lang: 'sv', ...extra };
+  return { name: `${TAG} kund ${i}`, phone: '0700000000', email: 'loadtest@example.com', note: `${TAG} – testorder, laga inte`, pickupDate: s.date, pickupTime: s.time, items: [{ id: it.id, qty: 1 + (i % 3) }], serviceType: 'pickup', paymentMethod: 'pickup', lang: 'sv', ...extra };
 };
 const created = { orders: [], reservations: [] };
 

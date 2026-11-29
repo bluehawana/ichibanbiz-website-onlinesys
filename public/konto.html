@@ -38,6 +38,11 @@
   .ord .act { display: flex; gap: .6rem; flex-wrap: wrap; }
   .ord .act .btn { padding: .5rem 1rem; font-size: .9rem; }
   .danger { border-color: rgba(195,48,46,.5); }
+.btn-social{display:flex;align-items:center;justify-content:center;gap:.7rem;width:100%;min-height:48px;padding:.75rem 1rem;border-radius:999px;font-weight:700;text-decoration:none;margin-bottom:.7rem;border:1px solid transparent}
+.btn-social.google{background:#fff;color:#1f1f1f;border-color:#dadce0}
+.btn-social.facebook{background:#1877f2;color:#fff}
+.btn-social:hover{filter:brightness(.96)}
+.btn-social[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -69,6 +74,14 @@
 
       <!-- signed out -->
       <div class="panel" id="auth" hidden>
+        <!-- sign in with an account the customer already has; shown when the provider is switched on -->
+        <div id="social" hidden>
+          <a class="btn-social google" id="s-google" href="/api/account/oauth/google" hidden><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.6 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.6A14.5 14.5 0 0 1 9.7 24c0-1.600.3-3.200.8-4.6l-7.9-6.2A24 24 0 0 0 0 24c0 3.900.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.200C6.5 42.6 14.6 48 24 48z"/></svg><span data-t="social.google">Fortsätt med Google</span></a>
+          <a class="btn-social facebook" id="s-facebook" href="/api/account/oauth/facebook" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#fff" d="M24 12a12 12 0 1 0-13.9 11.9v-8.400H7.100V12h3V9.400c0-3 1.800-4.700 4.500-4.700 1.300 0 2.700.2 2.700.2v3h-1.500c-1.500 0-2 .9-2 1.9V12h3.300l-.5 3.500h-2.800v8.400A12 12 0 0 0 24 12z"/></svg><span data-t="social.facebook">Fortsätt med Facebook</span></a>
+          <p class="form-note" style="margin-top:1rem" data-t="social.note">Inget nytt lösenord att komma ihåg. Telefonnummer och e-post fyller du i när du beställer.</p>
+        </div>
+        <div class="form-error" id="social-err" role="alert"></div>
+        <div id="pw-auth">
         <div class="tabs2" id="auth-tabs">
           <button type="button" data-mode="login" class="active" data-t="tab.login">Logga in</button>
           <button type="button" data-mode="register" data-t="tab.register">Skapa konto</button>
@@ -105,6 +118,7 @@
           <div class="field"><label for="n-pass" data-t="password.new">Lösenord (minst 8 tecken)</label><input id="n-pass" type="password" autocomplete="new-password" required minlength="8" maxlength="200"></div>
           <button class="btn btn-primary" type="submit" style="width:100%" data-t="btn.reset">Spara nytt lösenord</button>
         </form>
+        </div>
       </div>
 
       <!-- signed in -->
@@ -135,7 +149,7 @@
           </form>
         </div>
 
-        <div class="panel">
+        <div class="panel" id="pw-panel">
           <h2 data-t="pw.h">Byt lösenord</h2>
           <div class="form-error" id="w-err" role="alert"></div>
           <div class="form-ok" id="w-ok" role="status"></div>
@@ -155,7 +169,7 @@
           <p class="form-note" style="margin-bottom:1rem" data-t="del.note">Kontot och dina sparade uppgifter tas bort direkt. Kvitton för genomförda köp sparas så länge bokföringslagen kräver.</p>
           <div class="form-error" id="d-err" role="alert"></div>
           <form id="f-delete" novalidate>
-            <div class="field"><label for="d-pass" data-t="del.pass">Bekräfta med ditt lösenord</label><input id="d-pass" type="password" autocomplete="current-password" required maxlength="200"></div>
+            <div class="field" id="d-pass-field"><label for="d-pass" data-t="del.pass">Bekräfta med ditt lösenord</label><input id="d-pass" type="password" autocomplete="current-password" required maxlength="200"></div>
             <button class="btn btn-ghost" type="submit" data-t="btn.delete">Radera mitt konto</button>
           </form>
         </div>

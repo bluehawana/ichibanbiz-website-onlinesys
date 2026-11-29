@@ -465,3 +465,6 @@ section.block.tight { padding: 3rem 0; }
 .muted { color: var(--ink-faint); }
 .skip { position: absolute; left: -9999px; }
 .skip:focus { left: 12px; top: 12px; background: var(--aka); color: #fff; padding: 0.6rem 1rem; border-radius: 8px; z-index: 100; }
+
+/* regular price next to a campaign price */
+.was { color: var(--ink-faint); font-size: 0.85em; font-weight: 400; text-decoration-thickness: 1px; }

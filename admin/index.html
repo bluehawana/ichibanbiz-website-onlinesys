@@ -98,6 +98,8 @@
   .unpaid { color:var(--gold); font-weight:600; font-size:0.9rem; }
   .actions { display:flex; gap:0.6rem; margin-top:0.9rem; flex-wrap:wrap; }
   .langs { display:flex; gap:0.3rem; justify-content:center; }
+  /* phones: the header wraps instead of pushing the page sideways */
+  @media (max-width:560px) { header { flex-wrap:wrap; row-gap:0.5rem; padding:0.7rem 0.8rem; } header .langs { flex-wrap:wrap; justify-content:flex-start; order:5; flex:1 1 100%; } header img { width:44px !important; height:44px !important; } }
   .langs button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:999px; padding:0.3rem 0.7rem; font:inherit; font-size:0.8rem; font-weight:700; letter-spacing:0.05em; }
   .langs button.active { background:var(--ink); color:var(--bg); border-color:var(--ink); }
   .hours-form { display:grid; gap:0.7rem; }

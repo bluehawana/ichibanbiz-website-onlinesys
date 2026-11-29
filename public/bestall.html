@@ -94,6 +94,8 @@
                 <option>5</option><option>6</option><option>7</option><option>8</option>
               </select>
             </div>
+            <p class="form-note" id="signin-hint" hidden style="margin-bottom:.9rem"><span id="signin-text">Har du beställt förut? Logga in så fylls dina uppgifter i:</span>
+              <a id="signin-google" href="/api/account/oauth/google?next=bestall" hidden>Google</a><span id="signin-sep" hidden> · </span><a id="signin-facebook" href="/api/account/oauth/facebook?next=bestall" hidden>Facebook</a></p>
             <div class="field">
               <label for="f-name">Namn</label>
               <input id="f-name" name="name" autocomplete="name" required maxlength="80" placeholder="Ditt namn">

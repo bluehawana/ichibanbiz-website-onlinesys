@@ -110,7 +110,9 @@ after(() => {
   fs.rmSync(tmpData, { recursive: true, force: true });
 });
 
-const post = (p, body) => fetch(B + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+// a web order needs an email address (the confirmation goes there): orders in this suite get one unless the test sets its own
+const withEmail = (p, body) => (p === '/api/orders' && body && !('email' in body) ? { email: 'kund@example.com', ...body } : body);
+const post = (p, body) => fetch(B + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(withEmail(p, body)) });
 
 // ---------------------------------------------------------------- static + config
 test('homepage and key pages respond', async () => {
@@ -138,6 +140,9 @@ test('menu is valid and non-empty', async () => {
 // ---------------------------------------------------------------- orders
 test('order validation rejects bad input', async () => {
   assert.equal((await post('/api/orders', { name: 'X', phone: '1', items: [] })).status, 400);
+  const noMail = await post('/api/orders', { name: 'Test', phone: '0701234567', email: '', items: [{ id: 'edamame', qty: 1 }], pickupDate: PICK.date, pickupTime: PICK.time });
+  assert.equal(noMail.status, 400);
+  assert.match((await noMail.json()).error, /e-postadress/);
   assert.equal((await post('/api/orders', { name: 'Test', phone: '0701234567', items: [{ id: 'nope', qty: 1 }], pickupDate: PICK.date, pickupTime: PICK.time })).status, 400);
   assert.equal((await post('/api/orders', { name: 'Test', phone: '0701234567', items: [{ id: 'edamame', qty: 1 }], pickupDate: DATE, pickupTime: '03:00' })).status, 400);
 });

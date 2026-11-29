@@ -125,24 +125,106 @@ function nextOrderNumber() {
 }
 
 // ---------------------------------------------------------------- menu (source of truth)
-let MENU = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data', 'menu.json'), 'utf8'));
+// The menu the site shows = menu.json (the starting menu that ships with the code) + what the owner has changed
+// in the dashboard (DATA_DIR/menu-edits.json: edited texts/prices/photos, deleted dishes, added dishes and
+// categories). The owner's changes live in DATA_DIR, so they survive code deploys.
+let BASE_MENU = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data', 'menu.json'), 'utf8'));
+let menuEdits = { items: {}, added: [], cats: [], ...loadJson('menu-edits.json', {}) };
+const EDITABLE = ['name', 'name_en', 'desc', 'desc_en', 'price', 'img', 'tags', 'hot'];
+let MENU = BASE_MENU;
 const ITEM_INDEX = {};
-for (const cat of MENU.categories) for (const it of cat.items) ITEM_INDEX[it.id] = it;
+function rebuildMenu() {
+  const edits = menuEdits.items || {};
+  const cats = BASE_MENU.categories.map((c) => ({ ...c, items: c.items.filter((it) => !(edits[it.id] && edits[it.id].deleted))
+    .map((it) => { const e = edits[it.id]; if (!e) return it; const out = { ...it }; for (const k of EDITABLE) if (e[k] !== undefined) out[k] = e[k]; return out; }) }));
+  for (const nc of menuEdits.cats || []) if (!cats.some((c) => c.id === nc.id)) cats.push({ id: nc.id, name: nc.name, name_en: nc.name_en || '', items: [] });
+  for (const a of menuEdits.added || []) {
+    const c = cats.find((x) => x.id === a.cat);
+    if (c && !c.items.some((it) => it.id === a.id)) { const { cat, ...item } = a; c.items.push({ ...item, added: true }); }
+  }
+  MENU = { ...BASE_MENU, categories: cats };
+  for (const k of Object.keys(ITEM_INDEX)) delete ITEM_INDEX[k];
+  for (const cat of MENU.categories) for (const it of cat.items) ITEM_INDEX[it.id] = it;
+}
+rebuildMenu();
 // operational menu overrides (out-of-stock, price, hidden) — kept in DATA_DIR so staff
 // edits survive code deploys (menu.json is the dev-owned canonical menu).
 let menuOverrides = loadJson('menu-overrides.json', {}); // { [itemId]: { soldOut?, hidden?, price? } }
 const ov = (id) => menuOverrides[id] || {};
 function publicMenu() {
-  return { ...MENU, categories: MENU.categories.map((c) => ({ ...c, items: c.items.filter((it) => !ov(it.id).hidden).map((it) => ({ ...it, price: ov(it.id).price != null ? ov(it.id).price : it.price, soldOut: !!ov(it.id).soldOut })) })) };
+  // a campaign price below the regular price is shown with the regular price crossed out ("was")
+  return { ...MENU, categories: MENU.categories.filter((c) => c.items.length).map((c) => ({ ...c, items: c.items.filter((it) => !ov(it.id).hidden).map((it) => { const { added, ...pub } = it; const sale = ov(it.id).price; return { ...pub, price: sale != null ? sale : it.price, ...(sale != null && sale < it.price ? { was: it.price } : {}), soldOut: !!ov(it.id).soldOut }; }) })) };
 }
 function adminMenu() {
-  return { categories: MENU.categories.map((c) => ({ id: c.id, name: c.name, items: c.items.map((it) => ({ id: it.id, name: it.name, name_en: it.name_en || '', price: it.price, priceOverride: ov(it.id).price != null ? ov(it.id).price : null, soldOut: !!ov(it.id).soldOut, hidden: !!ov(it.id).hidden, hot: !!it.hot, img: it.img || '' })) })) };
+  const baseIds = new Set(BASE_MENU.categories.flatMap((c) => c.items.map((it) => it.id)));
+  const deleted = BASE_MENU.categories.flatMap((c) => c.items.filter((it) => (menuEdits.items[it.id] || {}).deleted).map((it) => ({ id: it.id, name: it.name, cat: c.name })));
+  return { deleted, categories: MENU.categories.map((c) => ({ id: c.id, name: c.name, name_en: c.name_en || '', items: c.items.map((it) => ({ id: it.id, name: it.name, name_en: it.name_en || '', desc: it.desc || '', desc_en: it.desc_en || '', tags: it.tags || [], price: it.price, priceOverride: ov(it.id).price != null ? ov(it.id).price : null, soldOut: !!ov(it.id).soldOut, hidden: !!ov(it.id).hidden, hot: !!it.hot, img: it.img || '', added: !baseIds.has(it.id), edited: Boolean(menuEdits.items[it.id]) })) })) };
+}
+const saveMenuEdits = () => { saveJson('menu-edits.json', menuEdits); rebuildMenu(); };
+const slug = (str) => String(str || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+function uniqueId(base, taken) { let id = base || 'ratt'; for (let n = 2; taken(id); n++) id = `${base || 'ratt'}-${n}`; return id; }
+const inBaseMenu = (id) => BASE_MENU.categories.some((c) => c.items.some((it) => it.id === id));
+// one dish from the dashboard form: new (no id), an added dish, or a dish from the starting menu
+function saveDish(b) {
+  const clean = (v, max) => String(v || '').replace(/[\x00-\x1f]/g, ' ').trim().slice(0, max);
+  const f = { name: clean(b.name, 80), name_en: clean(b.name_en, 80), desc: clean(b.desc, 300), desc_en: clean(b.desc_en, 300),
+    price: parseInt(b.price, 10), hot: !!b.hot, tags: (Array.isArray(b.tags) ? b.tags : []).map((x) => clean(x, 24).toLowerCase()).filter(Boolean).slice(0, 8) };
+  if (f.name.length < 2) throw new Error('Ange rättens namn.');
+  if (!Number.isFinite(f.price) || f.price < 0 || f.price > 99999) throw new Error('Ange ett pris i hela kronor.');
+  if (typeof b.img === 'string' && (b.img === '' || /^\/uploads\/[a-z0-9]+\.(jpg|png|webp)$/.test(b.img) || /^[\w.-]+\.(jpg|jpeg|png|webp)$/i.test(b.img))) f.img = b.img;
+  const id = String(b.id || '');
+  const added = (menuEdits.added || []).find((a) => a.id === id);
+  if (id && !added && !inBaseMenu(id)) throw new Error('Rätten finns inte.');
+  if (id && !added) { // a dish from the starting menu
+    menuEdits.items[id] = { ...(menuEdits.items[id] || {}), ...f };
+    delete menuEdits.items[id].deleted;
+    saveMenuEdits();
+    return id;
+  }
+  // which category: an existing one, or a new one typed in the form
+  let cat = String(b.cat || '');
+  const newName = clean(b.newCat && b.newCat.name, 40);
+  if (newName) {
+    cat = uniqueId(slug(newName) || 'kategori', (x) => MENU.categories.some((c) => c.id === x));
+    menuEdits.cats.push({ id: cat, name: newName, name_en: clean(b.newCat.name_en, 40) });
+  } else if (!MENU.categories.some((c) => c.id === cat)) throw new Error('Välj en kategori.');
+  if (added) { Object.assign(added, f, { cat }); saveMenuEdits(); return id; }
+  const newId = uniqueId(slug(f.name), (x) => Boolean(ITEM_INDEX[x]) || inBaseMenu(x) || menuEdits.added.some((a) => a.id === x));
+  menuEdits.added.push({ id: newId, cat, ...f });
+  saveMenuEdits();
+  return newId;
+}
+function deleteDish(id) {
+  const i = menuEdits.added.findIndex((a) => a.id === id);
+  if (i >= 0) menuEdits.added.splice(i, 1);
+  else if (inBaseMenu(id)) menuEdits.items[id] = { ...(menuEdits.items[id] || {}), deleted: true };
+  else throw new Error('Rätten finns inte.');
+  if (menuOverrides[id]) { delete menuOverrides[id]; saveJson('menu-overrides.json', menuOverrides); }
+  // a category the owner created disappears with its last dish
+  menuEdits.cats = menuEdits.cats.filter((c) => menuEdits.added.some((a) => a.cat === c.id));
+  saveMenuEdits();
+}
+// Photos taken on the phone: the dashboard shrinks them before sending, the server only accepts real images.
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    // past the limit the rest is read and thrown away, so the sender gets a proper answer instead of a cut connection
+    let size = 0; let chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) chunks = null; else if (chunks) chunks.push(c); if (size > limit * 20) req.destroy(); });
+    req.on('end', () => (chunks ? resolve(Buffer.concat(chunks)) : reject(new Error('too large'))));
+    req.on('error', reject);
+  });
+}
+function imageExt(buf) {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.length > 8 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (buf.length > 12 && buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') return 'webp';
+  return null;
 }
 fs.watchFile(path.join(PUBLIC_DIR, 'data', 'menu.json'), { interval: 5000 }, () => {
   try {
-    MENU = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data', 'menu.json'), 'utf8'));
-    for (const k of Object.keys(ITEM_INDEX)) delete ITEM_INDEX[k];
-    for (const cat of MENU.categories) for (const it of cat.items) ITEM_INDEX[it.id] = it;
+    BASE_MENU = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data', 'menu.json'), 'utf8'));
+    rebuildMenu();
     console.log('menu.json reloaded');
   } catch (e) { console.error('menu.json reload failed:', e.message); }
 });
@@ -530,6 +612,8 @@ function createOrder(body, req) {
 
   if (name.length < 2) throw new Error('Ange ditt namn.');
   if (phone.replace(/\D/g, '').length < 7) throw new Error('Ange ett giltigt telefonnummer.');
+  // the confirmation and the receipt go to this address, so a web order is not taken without one
+  if (!/^[^@\s<>"',;]+@[^@\s<>"',;]+\.[^@\s<>"',;]{2,}$/.test(email)) throw new Error('Ange en giltig e-postadress — orderbekräftelsen skickas dit.');
   if (!items.length) throw new Error('Varukorgen är tom.');
   if (!validPickup(pickupDate, pickupTime)) throw new Error(dineIn ? 'Ogiltig ankomsttid — välj en ny tid.' : 'Ogiltig avhämtningstid — välj en ny tid.');
   if (dineIn) {
@@ -1166,6 +1250,42 @@ const server = http.createServer(async (req, res) => {
         saveJson('menu-overrides.json', menuOverrides);
         return sendJson(res, 200, { ok: true });
       }
+      // ---- full menu editing from the dashboard: add, change, delete, restore, photo
+      if (p === '/api/admin/menu/dish' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        try {
+          const id = saveDish(body);
+          if ('salePrice' in body) { // campaign price: empty = none
+            const o = { ...(menuOverrides[id] || {}) };
+            const sp = parseInt(body.salePrice, 10);
+            if (body.salePrice === null || body.salePrice === '' || !Number.isFinite(sp)) delete o.price; else if (sp >= 0 && sp < 100000) o.price = sp;
+            if (Object.keys(o).length) menuOverrides[id] = o; else delete menuOverrides[id];
+            saveJson('menu-overrides.json', menuOverrides);
+          }
+          return sendJson(res, 200, { ok: true, id });
+        } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      }
+      if (p === '/api/admin/menu/delete' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        try { deleteDish(String(body.id || '')); return sendJson(res, 200, { ok: true }); } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      }
+      if (p === '/api/admin/menu/restore' && req.method === 'POST') {
+        const body = await readJsonBody(req); const id = String(body.id || '');
+        if (!menuEdits.items[id]) return sendJson(res, 400, { error: 'Rätten finns inte.' });
+        if (body.all) delete menuEdits.items[id]; else delete menuEdits.items[id].deleted; // all = back to the starting menu's text, price and photo
+        saveMenuEdits();
+        return sendJson(res, 200, { ok: true });
+      }
+      if (p === '/api/admin/menu/photo' && req.method === 'POST') {
+        let buf;
+        try { buf = await readRaw(req, 950 * 1024); } catch { return sendJson(res, 413, { error: 'Bilden är för stor.' }); }
+        const ext = imageExt(buf);
+        if (!ext) return sendJson(res, 400, { error: 'Filen är ingen bild (JPEG, PNG eller WebP).' });
+        fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+        const name = crypto.randomBytes(9).toString('hex') + '.' + ext; // a new name every time: browsers keep images for a week
+        fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
+        return sendJson(res, 201, { img: '/uploads/' + name });
+      }
       // ---- pause switch: temporarily stop taking online orders
       if (p === '/api/admin/settings' && req.method === 'GET') return sendJson(res, 200, settings);
       if (p === '/api/admin/pause' && req.method === 'POST') {
@@ -1329,6 +1449,17 @@ const server = http.createServer(async (req, res) => {
     // ---------- admin static (login page is public; the data behind it is not)
     if (p === '/admin' || p.startsWith('/admin/')) {
       return serveStatic(res, ADMIN_DIR, p.replace(/^\/admin\/?/, '/') || '/', '/index.html');
+    }
+
+    // ---------- photos the owner uploaded (DATA_DIR/uploads); the name is random and never reused
+    if (p.startsWith('/uploads/')) {
+      const name = p.slice('/uploads/'.length);
+      if (!/^[a-z0-9]+\.(jpg|png|webp)$/.test(name)) { res.writeHead(404); return res.end('not found'); }
+      return fs.readFile(path.join(UPLOAD_DIR, name), (err, data) => {
+        if (err) { res.writeHead(404); return res.end('not found'); }
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(name)], 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+        res.end(data);
+      });
     }
 
     // ---------- public static

@@ -125,6 +125,7 @@
   let imgById = {}, allOrders = [], detailOrder = null, histQ = '', histSt = '';
   let pauseState = { orderingPaused: false, pauseMessage: '', pauseMessage_en: '' };
   let menuData = null, menuQ = '';
+  const imgSrc = (img) => (String(img).startsWith('/') ? img : '/assets/img/menu/' + img); // uploaded photos carry their own address
   let autoPrint = false; try { autoPrint = localStorage.getItem('ichiban-autoprint') === '1'; } catch (e) {}
 
   // ---------------- kitchen ticket printing (Bluetooth Star printer via the tablet) ----------------
@@ -445,7 +446,7 @@
     const dinein = o.serviceType === 'dinein';
     const st = o.refunded ? t('st.refunded') : (L.sv['st.' + o.status] ? t('st.' + o.status) : o.status);
     const vat = o.vat != null ? o.vat : Math.round(o.total - o.total / 1.12);
-    const items = o.lines.map((l) => `<div class="d-item ${l.hot ? 'hot' : ''}">${imgById[l.id] ? `<img src="/assets/img/menu/${imgById[l.id]}" alt="" loading="lazy">` : ''}<span class="di-q">${l.qty} ×</span><span class="di-name">${l.hot ? '🔥 ' : ''}${esc(dish(l))}${l.option ? ' · ' + esc(l.option) : ''}</span><span class="di-tot">${l.lineTotal} kr</span></div>`).join('');
+    const items = o.lines.map((l) => `<div class="d-item ${l.hot ? 'hot' : ''}">${imgById[l.id] ? `<img src="${imgSrc(imgById[l.id])}" alt="" loading="lazy">` : ''}<span class="di-q">${l.qty} ×</span><span class="di-name">${l.hot ? '🔥 ' : ''}${esc(dish(l))}${l.option ? ' · ' + esc(l.option) : ''}</span><span class="di-tot">${l.lineTotal} kr</span></div>`).join('');
     const timeline = (o.events || []).map((e) => `<li><span class="tl-ev">${t('ev.' + e.ev) !== 'ev.' + e.ev ? t('ev.' + e.ev) : e.ev}</span><span class="tl-t">${dt(e.t)}</span></li>`).join('');
     const payLine = o.refunded ? `<div class="pay-row total"><span class="pay-unpaid">${t('st.refunded')}</span><span>${o.total} kr</span></div>`
       : o.paid ? `<div class="pay-row total"><span class="pay-paid">✓ ${t('d.paidAmt')}</span><span>${o.total} kr</span></div>`
@@ -493,14 +494,65 @@
     if (fresh) openDetail(fresh); else closeDetail();
   }
 
-  // ---------------- menu editing (out of stock, price, hide) ----------------
+  // ---------------- menu: everything the owner changes from the phone ----------------
+  // list: sold out / hide with one tap; tap a dish to edit it (texts, prices, photo); add and delete dishes
+  Object.assign(L.sv, { 'm.add': '+ Ny rätt', 'm.edit': 'Ändra rätt', 'm.new': 'Ny rätt', 'm.name': 'Namn (svenska)', 'm.nameEn': 'Namn (engelska)', 'm.desc': 'Beskrivning (svenska)', 'm.descEn': 'Beskrivning (engelska)',
+    'm.cat': 'Kategori', 'm.newCat': '+ Ny kategori…', 'm.catName': 'Kategorins namn', 'm.price': 'Pris (kr)', 'm.sale': 'Kampanjpris (kr) — lämna tomt om ingen kampanj', 'm.tags': 'Märkning', 'm.hot': 'Varmkök (stekt/grillat)',
+    'm.photo': 'Byt foto', 'm.photoAdd': 'Lägg till foto', 'm.photoDel': 'Ta bort foto', 'm.save': 'Spara', 'm.cancel': 'Avbryt', 'm.delete': 'Ta bort rätten', 'm.delete2': 'Tryck igen för att ta bort', 'm.reset': 'Återställ originalet',
+    'm.deleted': 'Borttagna rätter', 'm.restore': 'Lägg tillbaka', 'm.saved': 'Sparat', 'm.uploading': 'Laddar upp fotot…', 'm.saleTag': 'Kampanj', 'm.tap': 'Tryck på en rätt för att ändra namn, pris, foto eller kampanjpris.',
+    'tag.vegetarisk': 'Vegetarisk', 'tag.vegansk': 'Vegansk', 'tag.stark': 'Stark', 'tag.glutenfri': 'Glutenfri' });
+  Object.assign(L.en, { 'm.add': '+ New dish', 'm.edit': 'Edit dish', 'm.new': 'New dish', 'm.name': 'Name (Swedish)', 'm.nameEn': 'Name (English)', 'm.desc': 'Description (Swedish)', 'm.descEn': 'Description (English)',
+    'm.cat': 'Category', 'm.newCat': '+ New category…', 'm.catName': 'Category name', 'm.price': 'Price (kr)', 'm.sale': 'Campaign price (kr) — leave empty for none', 'm.tags': 'Labels', 'm.hot': 'Hot kitchen (fried/grilled)',
+    'm.photo': 'Change photo', 'm.photoAdd': 'Add photo', 'm.photoDel': 'Remove photo', 'm.save': 'Save', 'm.cancel': 'Cancel', 'm.delete': 'Delete dish', 'm.delete2': 'Tap again to delete', 'm.reset': 'Restore the original',
+    'm.deleted': 'Deleted dishes', 'm.restore': 'Put back', 'm.saved': 'Saved', 'm.uploading': 'Uploading photo…', 'm.saleTag': 'Campaign', 'm.tap': 'Tap a dish to change its name, price, photo or campaign price.',
+    'tag.vegetarisk': 'Vegetarian', 'tag.vegansk': 'Vegan', 'tag.stark': 'Spicy', 'tag.glutenfri': 'Gluten-free' });
+  Object.assign(L.zh, { 'm.add': '+ 新菜品', 'm.edit': '修改菜品', 'm.new': '新菜品', 'm.name': '名称（瑞典语）', 'm.nameEn': '名称（英语）', 'm.desc': '描述（瑞典语）', 'm.descEn': '描述（英语）',
+    'm.cat': '分类', 'm.newCat': '+ 新分类…', 'm.catName': '分类名称', 'm.price': '价格 (kr)', 'm.sale': '促销价 (kr) — 不做促销请留空', 'm.tags': '标签', 'm.hot': '热厨（煎炸/烧烤）',
+    'm.photo': '更换照片', 'm.photoAdd': '添加照片', 'm.photoDel': '删除照片', 'm.save': '保存', 'm.cancel': '取消', 'm.delete': '删除菜品', 'm.delete2': '再按一次确认删除', 'm.reset': '恢复原始内容',
+    'm.deleted': '已删除的菜品', 'm.restore': '恢复', 'm.saved': '已保存', 'm.uploading': '正在上传照片…', 'm.saleTag': '促销', 'm.tap': '点击菜品可修改名称、价格、照片或促销价。',
+    'tag.vegetarisk': '素食', 'tag.vegansk': '纯素', 'tag.stark': '辣', 'tag.glutenfri': '无麸质' });
+  const MENU_TAGS = ['vegetarisk', 'vegansk', 'stark', 'glutenfri'];
+  const menuCss = document.createElement('style');
+  menuCss.textContent = `
+  .mrow .mmain { flex:1; min-width:0; display:flex; align-items:center; gap:0.7rem; background:none; border:none; color:inherit; font:inherit; text-align:left; padding:0; cursor:pointer; }
+  .mrow .mmain .mname { overflow:hidden; text-overflow:ellipsis; }
+  .mrow .mp { white-space:nowrap; font-variant-numeric:tabular-nums; } .mrow .mp s { color:var(--faint); font-size:0.85em; margin-right:0.3rem; }
+  .mrow .mp .sale { color:var(--gold); font-weight:700; }
+  .mrow .noimg { width:40px; height:40px; border-radius:7px; background:var(--bg); border:1px dashed var(--line); flex:none; }
+  .m-top { display:flex; gap:0.6rem; align-items:center; padding:1rem 1rem 0; max-width:760px; margin:0 auto; box-sizing:border-box; width:100%; } .m-top input { flex:1; min-width:0; width:0; }
+  .m-hint, .m-deleted, .mlist { box-sizing:border-box; width:100%; }
+  @media (max-width:560px) { .mrow { flex-wrap:wrap; } .mrow .mmain { flex:1 1 100%; } .mrow .mtog { flex:1; } }
+  .m-top .k-btn, .m-add { padding:0.7rem 1rem; border-radius:11px; border:none; background:var(--aka); color:#fff; font:inherit; font-weight:700; white-space:nowrap; }
+  .m-hint { max-width:760px; margin:0.6rem auto 0; padding:0 1rem; color:var(--faint); font-size:0.88rem; }
+  .m-sheet { position:fixed; inset:0; z-index:60; background:rgba(0,0,0,0.6); display:flex; align-items:flex-end; justify-content:center; }
+  .m-sheet .box { background:var(--card); width:100%; max-width:560px; max-height:94vh; overflow:auto; border-radius:16px 16px 0 0; padding:1rem 1rem 1.4rem; -webkit-overflow-scrolling:touch; }
+  @media (min-width:640px) { .m-sheet { align-items:center; } .m-sheet .box { border-radius:16px; } }
+  .m-sheet h2 { font-size:1.15rem; margin-bottom:0.8rem; }
+  .m-sheet label { display:grid; gap:0.25rem; font-size:0.88rem; color:var(--dim); margin-bottom:0.7rem; }
+  .m-sheet input[type=text], .m-sheet input[type=number], .m-sheet select, .m-sheet textarea { font:inherit; font-size:16px; padding:0.65rem 0.75rem; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); width:100%; }
+  .m-sheet textarea { min-height:4.2rem; resize:vertical; }
+  .m-two { display:grid; grid-template-columns:1fr 1fr; gap:0.7rem; }
+  .m-photo { display:flex; gap:0.8rem; align-items:center; margin-bottom:0.9rem; }
+  .m-photo img, .m-photo .ph { width:96px; height:96px; border-radius:12px; object-fit:cover; background:var(--bg); border:1px solid var(--line); flex:none; }
+  .m-photo .btns { display:grid; gap:0.45rem; }
+  .m-btn { padding:0.6rem 0.9rem; border-radius:10px; border:1px solid var(--line); background:none; color:var(--ink); font:inherit; font-weight:600; }
+  .m-btn.primary { background:var(--aka); border-color:var(--aka); color:#fff; } .m-btn.danger { color:#ff8f8f; border-color:#ff8f8f; } .m-btn.danger.armed { background:#b3261e; color:#fff; border-color:#b3261e; }
+  .m-chips { display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.8rem; }
+  .m-chips label { display:flex; align-items:center; gap:0.4rem; margin:0; padding:0.45rem 0.7rem; border:1px solid var(--line); border-radius:99px; color:var(--ink); font-size:0.92rem; }
+  .m-actions { display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:0.6rem; } .m-actions .grow { flex:1; }
+  .m-msg { min-height:1.3em; font-size:0.9rem; color:#ff8f8f; margin-top:0.5rem; } .m-msg.ok { color:var(--ok); }
+  .m-deleted { max-width:760px; margin:1.4rem auto 2rem; padding:0 1rem; } .m-deleted .mrow { opacity:0.75; }`;
+  document.head.appendChild(menuCss);
+
   async function saveItem(id, patch) { await api('/api/admin/menu/item', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...patch }) }); }
+  const postJson = async (path, body) => { const r = await api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (r && r.error) throw new Error(r.error); return r; };
+  const menuItems = () => (menuData ? menuData.categories.flatMap((c) => c.items.map((it) => ({ ...it, cat: c.id }))) : []);
   function mrow(it) {
-    const p = it.priceOverride != null ? it.priceOverride : it.price;
+    const sale = it.priceOverride != null && it.priceOverride !== it.price;
+    const price = sale ? `${it.priceOverride < it.price ? `<s>${it.price}</s>` : ''}<span class="${it.priceOverride < it.price ? 'sale' : ''}">${it.priceOverride} kr</span>` : `${it.price} kr`;
     return `<div class="mrow ${it.soldOut ? 'is-sold' : ''} ${it.hidden ? 'is-hidden' : ''}" data-id="${esc(it.id)}">
-      ${it.img ? `<img src="/assets/img/menu/${esc(it.img)}" alt="" loading="lazy">` : ''}
-      <span class="mname">${it.hot ? '🔥 ' : ''}${esc(it.name)}</span>
-      <input class="mprice" type="number" min="0" value="${p}"><span class="mkr">kr</span>
+      <button type="button" class="mmain" data-act="edit">${it.img ? `<img src="${esc(imgSrc(it.img))}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
+        <span class="mname">${it.hot ? '🔥 ' : ''}${esc(it.name)}</span><span class="mp">${price}</span></button>
       <button class="mtog sold ${it.soldOut ? 'on' : ''}" data-act="sold">${it.soldOut ? t('menu.soldOut') : t('menu.inStock')}</button>
       <button class="mtog hide ${it.hidden ? 'on' : ''}" data-act="hide">${it.hidden ? t('menu.show') : t('menu.hide')}</button>
     </div>`;
@@ -510,32 +562,114 @@
     const q = menuQ.toLowerCase();
     res.className = 'mlist';
     res.innerHTML = menuData.categories.map((c) => {
-      const items = c.items.filter((it) => !q || it.name.toLowerCase().includes(q));
+      const items = c.items.filter((it) => !q || it.name.toLowerCase().includes(q) || (it.name_en || '').toLowerCase().includes(q));
       return items.length ? `<h3>${esc(c.name)}</h3>` + items.map(mrow).join('') : '';
     }).join('');
+    const del = $('m-deleted');
+    if (del) del.innerHTML = (menuData.deleted || []).length ? `<h3 class="k-muted" style="font-size:0.95rem;margin-bottom:0.5rem">${t('m.deleted')}</h3>` + menuData.deleted.map((d) =>
+      `<div class="mrow" data-id="${esc(d.id)}"><span class="mname" style="flex:1">${esc(d.name)} <span class="mkr">· ${esc(d.cat)}</span></span><button class="mtog" data-act="restore">${t('m.restore')}</button></div>`).join('') : '';
   }
+  async function reloadMenu() { menuData = await api('/api/admin/menu'); paintMenu(); }
   function renderMenuTab() {
-    list.innerHTML = `<div class="search-bar"><input id="m-q" placeholder="${t('menu.search')}" value="${esc(menuQ)}"></div><div id="m-results" class="mlist muted-center">…</div>`;
+    list.innerHTML = `<div class="m-top"><input id="m-q" class="search-input" placeholder="${t('menu.search')}" value="${esc(menuQ)}" style="font:inherit;font-size:16px;padding:0.7rem 0.8rem;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><button type="button" class="m-add" id="m-add">${t('m.add')}</button></div>
+      <p class="m-hint">${t('m.tap')}</p><div id="m-results" class="mlist muted-center">…</div><div id="m-deleted" class="m-deleted"></div>`;
     $('m-q').addEventListener('input', (e) => { menuQ = e.target.value; paintMenu(); });
-    (async () => { menuData = await api('/api/admin/menu'); paintMenu(); })();
-    if (!menuHandlersBound) { menuHandlersBound = true; $('list').addEventListener('click', onMenuClick); $('list').addEventListener('change', onMenuChange); }
+    $('m-add').addEventListener('click', () => openDish(null));
+    reloadMenu();
+    if (!menuHandlersBound) { menuHandlersBound = true; $('list').addEventListener('click', onMenuClick); }
   }
   let menuHandlersBound = false;
   async function onMenuClick(e) {
-    const btn = e.target.closest('.mtog'); if (!btn) return;
-    const row = btn.closest('.mrow'); const id = row.dataset.id;
-    const it = menuData.categories.flatMap((c) => c.items).find((x) => x.id === id); if (!it) return;
-    if (btn.dataset.act === 'sold') { it.soldOut = !it.soldOut; await saveItem(id, { soldOut: it.soldOut }); }
-    else { it.hidden = !it.hidden; await saveItem(id, { hidden: it.hidden }); }
-    paintMenu();
+    const btn = e.target.closest('[data-act]'); if (!btn) return;
+    const row = btn.closest('.mrow'); if (!row) return; const id = row.dataset.id;
+    if (btn.dataset.act === 'restore') { await postJson('/api/admin/menu/restore', { id }); return reloadMenu(); }
+    const it = menuItems().find((x) => x.id === id); if (!it) return;
+    if (btn.dataset.act === 'edit') return openDish(it);
+    if (btn.dataset.act === 'sold') await saveItem(id, { soldOut: !it.soldOut });
+    else if (btn.dataset.act === 'hide') await saveItem(id, { hidden: !it.hidden });
+    reloadMenu();
   }
-  async function onMenuChange(e) {
-    const inp = e.target.closest('input.mprice'); if (!inp) return;
-    const row = inp.closest('.mrow'); const id = row.dataset.id;
-    const it = menuData.categories.flatMap((c) => c.items).find((x) => x.id === id); if (!it) return;
-    const val = inp.value === '' ? null : Math.max(0, parseInt(inp.value, 10) || 0);
-    it.priceOverride = val;
-    await saveItem(id, { price: val });
+
+  // a phone photo is several megabytes: shrink it in the browser to at most 1200 px before sending
+  async function shrinkPhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => reject(new Error(t('err'))); im.src = url; });
+      const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * scale); cv.height = Math.round(img.naturalHeight * scale);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      for (const q of [0.85, 0.72, 0.6, 0.45]) {
+        const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
+        if (blob && blob.size < 900 * 1024) return blob;
+      }
+      throw new Error(t('err'));
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  function openDish(it) {
+    const isNew = !it;
+    const d = it || { name: '', name_en: '', desc: '', desc_en: '', price: '', priceOverride: null, tags: [], hot: false, img: '', cat: (menuData.categories[0] || {}).id };
+    let img = d.img || '';
+    const sheet = document.createElement('div'); sheet.className = 'm-sheet';
+    const sale = d.priceOverride != null && d.priceOverride !== d.price ? d.priceOverride : '';
+    sheet.innerHTML = `<form class="box" novalidate>
+      <h2>${isNew ? t('m.new') : t('m.edit')}</h2>
+      <div class="m-photo"><span id="md-ph"></span><div class="btns"><button type="button" class="m-btn" id="md-pick"></button><button type="button" class="m-btn" id="md-nophoto">${t('m.photoDel')}</button>
+        <input type="file" id="md-file" accept="image/*" hidden></div></div>
+      <label>${t('m.name')}<input type="text" id="md-name" maxlength="80" value="${esc(d.name)}" required></label>
+      <label>${t('m.nameEn')}<input type="text" id="md-name-en" maxlength="80" value="${esc(d.name_en)}"></label>
+      <label>${t('m.desc')}<textarea id="md-desc" maxlength="300">${esc(d.desc)}</textarea></label>
+      <label>${t('m.descEn')}<textarea id="md-desc-en" maxlength="300">${esc(d.desc_en)}</textarea></label>
+      ${isNew || d.added ? `<label>${t('m.cat')}<select id="md-cat">${menuData.categories.map((c) => `<option value="${esc(c.id)}" ${c.id === d.cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new">${t('m.newCat')}</option></select></label>
+      <label id="md-newcat-wrap" hidden>${t('m.catName')}<input type="text" id="md-newcat" maxlength="40"></label>` : ''}
+      <div class="m-two"><label>${t('m.price')}<input type="number" id="md-price" min="0" max="99999" inputmode="numeric" value="${esc(d.price)}" required></label>
+        <label>${t('m.sale')}<input type="number" id="md-sale" min="0" max="99999" inputmode="numeric" value="${esc(sale)}"></label></div>
+      <div class="m-chips">${MENU_TAGS.map((x) => `<label><input type="checkbox" data-tag="${x}" ${(d.tags || []).includes(x) ? 'checked' : ''}> ${t('tag.' + x)}</label>`).join('')}
+        <label><input type="checkbox" id="md-hot" ${d.hot ? 'checked' : ''}> 🔥 ${t('m.hot')}</label></div>
+      <div class="m-msg" id="md-msg" role="alert"></div>
+      <div class="m-actions"><button type="submit" class="m-btn primary grow">${t('m.save')}</button><button type="button" class="m-btn" id="md-cancel">${t('m.cancel')}</button></div>
+      ${isNew ? '' : `<div class="m-actions"><button type="button" class="m-btn danger" id="md-del">${t('m.delete')}</button>${d.edited && !d.added ? `<button type="button" class="m-btn" id="md-reset">${t('m.reset')}</button>` : ''}</div>`}
+    </form>`;
+    document.body.appendChild(sheet);
+    const q = (id) => sheet.querySelector('#' + id);
+    const msg = (text, ok) => { q('md-msg').textContent = text || ''; q('md-msg').classList.toggle('ok', !!ok); };
+    const paintPhoto = () => { q('md-ph').innerHTML = img ? `<img src="${esc(imgSrc(img))}" alt="">` : '<span class="ph" style="display:block"></span>'; q('md-pick').textContent = img ? t('m.photo') : t('m.photoAdd'); q('md-nophoto').hidden = !img; };
+    paintPhoto();
+    const close = () => sheet.remove();
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
+    q('md-cancel').addEventListener('click', close);
+    q('md-pick').addEventListener('click', () => q('md-file').click());
+    q('md-nophoto').addEventListener('click', () => { img = ''; paintPhoto(); });
+    q('md-file').addEventListener('change', async () => {
+      const file = q('md-file').files[0]; if (!file) return;
+      msg(t('m.uploading'), true);
+      try {
+        const blob = await shrinkPhoto(file);
+        const r = await fetch('/api/admin/menu/photo', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob, credentials: 'same-origin' });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || t('err'));
+        img = data.img; paintPhoto(); msg('');
+      } catch (er) { msg(er.message || t('err')); }
+      q('md-file').value = '';
+    });
+    const catSel = q('md-cat');
+    if (catSel) catSel.addEventListener('change', () => { q('md-newcat-wrap').hidden = catSel.value !== '__new'; if (catSel.value === '__new') q('md-newcat').focus(); });
+    sheet.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault(); msg('');
+      const body = { name: q('md-name').value, name_en: q('md-name-en').value, desc: q('md-desc').value, desc_en: q('md-desc-en').value, price: q('md-price').value, salePrice: q('md-sale').value,
+        hot: q('md-hot').checked, img, tags: [...sheet.querySelectorAll('[data-tag]')].filter((c) => c.checked).map((c) => c.dataset.tag) };
+      if (!isNew) body.id = d.id;
+      if (catSel) { if (catSel.value === '__new') body.newCat = { name: q('md-newcat').value }; else body.cat = catSel.value; }
+      const btn = sheet.querySelector('button[type=submit]'); btn.disabled = true;
+      try { await postJson('/api/admin/menu/dish', body); close(); reloadMenu(); } catch (er) { msg(er.message || t('err')); btn.disabled = false; }
+    });
+    const del = q('md-del');
+    if (del) del.addEventListener('click', async () => {
+      if (!del.classList.contains('armed')) { del.classList.add('armed'); del.textContent = t('m.delete2'); setTimeout(() => { del.classList.remove('armed'); del.textContent = t('m.delete'); }, 4000); return; }
+      try { await postJson('/api/admin/menu/delete', { id: d.id }); close(); reloadMenu(); } catch (er) { msg(er.message || t('err')); }
+    });
+    const reset = q('md-reset');
+    if (reset) reset.addEventListener('click', async () => { try { await postJson('/api/admin/menu/restore', { id: d.id, all: true }); close(); reloadMenu(); } catch (er) { msg(er.message || t('err')); } });
   }
 
   // ---------------- order history (search + filter) ----------------

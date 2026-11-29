@@ -22,7 +22,8 @@ const B = `http://localhost:${PORT}`;
 let server, tmpData, adminCookie, PICK;
 
 const readData = (f) => JSON.parse(fs.readFileSync(path.join(tmpData, f), 'utf8'));
-const post = (p, body, cookie) => fetch(B + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
+const withEmail = (p, body) => (p === '/api/orders' && body && !('email' in body) ? { email: 'gast@example.com', ...body } : body); // web orders need an email
+const post = (p, body, cookie) => fetch(B + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(withEmail(p, body)) });
 const get = (p, cookie) => fetch(B + p, { headers: cookie ? { Cookie: cookie } : {} });
 const cookieOf = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
 
@@ -31,7 +32,7 @@ before(async () => {
   server = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], {
     env: { ...process.env, PORT: String(PORT), DATA_DIR: tmpData, ADMIN_PIN: TEST_PIN, SECRET: TEST_SECRET, RATE_LIMIT_MAX: '1000', BASE_URL: B,
       STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', RESEND_API_KEY: '', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', NOTIFY_EMAIL: '',
-      ELKS_API_USER: '', ELKS_API_PASSWORD: '', SWISH_PAYEE_ALIAS: '', WHATSAPP_TOKEN: '', WHATSAPP_PHONE_ID: '', WHATSAPP_TEMPLATE_READY: '' },
+      ELKS_API_USER: '', ELKS_API_PASSWORD: '', SWISH_PAYEE_ALIAS: '', WHATSAPP_TOKEN: '', WHATSAPP_PHONE_ID: '', WHATSAPP_TEMPLATE_READY: '', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', FACEBOOK_APP_ID: '', FACEBOOK_APP_SECRET: '' },
     stdio: 'ignore',
   });
   for (let i = 0; ; i++) {
@@ -249,7 +250,7 @@ test('campaigns: preview escapes staff input; sending is refused while email is 
 
 test('customers list: accounts and guests, guest orders grouped by phone number', async () => {
   const order = (body) => post('/api/orders', { pickupDate: PICK.date, pickupTime: PICK.time, items: [{ id: 'kimchi', qty: 1 }], ...body });
-  assert.equal((await order({ name: 'Gäst Gustav', phone: '073-555 66 77' })).status, 201);
+  assert.equal((await order({ name: 'Gäst Gustav', phone: '073-555 66 77', email: 'gustav@example.com' })).status, 201);
   assert.equal((await order({ name: 'Gustav G', phone: '+46735556677', email: 'gustav@example.com' })).status, 201);
   assert.equal((await get('/api/admin/customers')).status, 401);
   const all = await (await get('/api/admin/customers', adminCookie)).json();

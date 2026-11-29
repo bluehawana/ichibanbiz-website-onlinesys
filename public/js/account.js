@@ -29,6 +29,9 @@
       'forgot.nomail': 'Vi kan inte skicka mejl just nu. Ring oss på 031-83 17 86 så hjälper vi dig att återställa lösenordet.',
       'verify.ok': 'Tack — din e-postadress är bekräftad.', 'verify.bad': 'Bekräftelselänken gäller inte längre.',
       'del.confirm': 'Radera kontot för gott? Det går inte att ångra.', err: 'Något gick fel — försök igen.', 'err.pw': 'Lösenordet måste vara minst 8 tecken.',
+      'social.google': 'Fortsätt med Google', 'social.facebook': 'Fortsätt med Facebook',
+      'social.note': 'Inget nytt lösenord att komma ihåg. Telefonnummer och e-post fyller du i när du beställer.',
+      'login.failed': 'Inloggningen gick inte igenom — försök igen.', 'login.cancelled': 'Inloggningen avbröts.',
     },
     en: {
       kicker: 'My account', h1: 'Your Ichiban account', lead: 'Save your details, see earlier orders and reorder your favourites in one tap.',
@@ -51,6 +54,9 @@
       'forgot.nomail': 'We cannot send email right now. Call us on 031-83 17 86 and we will help you reset the password.',
       'verify.ok': 'Thank you — your email address is confirmed.', 'verify.bad': 'The confirmation link is no longer valid.',
       'del.confirm': 'Delete the account for good? This cannot be undone.', err: 'Something went wrong — please try again.', 'err.pw': 'The password must be at least 8 characters.',
+      'social.google': 'Continue with Google', 'social.facebook': 'Continue with Facebook',
+      'social.note': 'No new password to remember. You enter your phone number and email when you order.',
+      'login.failed': 'The sign-in did not go through — please try again.', 'login.cancelled': 'The sign-in was cancelled.',
     },
   };
   // the server answers in Swedish; show the English wording when the page is in English
@@ -166,7 +172,7 @@
   });
   guard($('f-delete'), $('d-err'), async () => {
     if (!window.confirm(t('del.confirm'))) return;
-    await call('/api/account/delete', { password: $('d-pass').value });
+    await call('/api/account/delete', me.account.hasPassword ? { password: $('d-pass').value } : { confirm: true });
     me = null; $('d-pass').value = ''; render();
   });
   $('logout').addEventListener('click', async () => { try { await call('/api/account/logout', {}); } catch (er) {} me = null; render(); });
@@ -175,6 +181,8 @@
     $('auth').hidden = Boolean(me);
     $('account').hidden = !me;
     if (!me) { $('lead').textContent = t('lead'); setMode(mode === 'reset' && !resetToken ? 'login' : mode); return; }
+    // signed in through Google/Facebook: there is no password to change or to confirm with
+    $('pw-panel').hidden = !me.account.hasPassword; $('d-pass-field').hidden = !me.account.hasPassword; $('d-pass').required = !!me.account.hasPassword;
     const a = me.account;
     $('lead').textContent = t('hello', { name: a.name });
     $('p-name').value = a.name || ''; $('p-email').value = a.email || ''; $('p-phone').value = a.phone || ''; $('p-marketing').checked = !!a.marketing;
@@ -194,6 +202,15 @@
       history.replaceState(null, '', location.pathname);
       note.textContent = t(good ? 'verify.ok' : 'verify.bad'); note.hidden = false;
     }
+    // Google / Facebook buttons replace our own log-in form as soon as one of them is switched on
+    try {
+      const pr = await call('/api/account/providers');
+      $('s-google').hidden = !pr.google; $('s-facebook').hidden = !pr.facebook;
+      $('social').hidden = !(pr.google || pr.facebook);
+      $('pw-auth').hidden = !pr.password && !resetToken;
+    } catch (er) { /* keep the form */ }
+    const loginResult = params.get('login');
+    if (loginResult === 'failed' || loginResult === 'cancelled') { history.replaceState(null, '', location.pathname); show($('social-err'), t('login.' + loginResult)); }
     try { me = resetToken ? null : await call('/api/account/me'); } catch (er) { me = null; }
     render();
   })();
