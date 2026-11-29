@@ -462,3 +462,30 @@ The switch from Wix is on hold until the owner has tested in the restaurant. Eve
 
 86 tests on the branch, 80 on main. Not tested with real services: Google/Facebook sign-in (no credentials yet),
 a real Swish payment, the kiosk's Stripe payment (tested against a stand-in), printing from an iPad.
+
+## 2026-11-29 (cont.) — Real sign-in providers, customers from Wix, kiosk on main
+
+Everything is still on the demo only; ichiban.biz stays on Wix until the restaurant test is done.
+
+- **Customers from Wix:** the contact export (1,614 rows) is imported: 1,511 people (100 repeats merged, 3
+  without email or phone), 234 newsletter subscribers. A second "subscribers only" export added nobody new.
+  The files live in `data/import/` and `*contacts*.csv` / `*kunder*.csv` are git-ignored everywhere.
+- **Google sign-in live:** Google Cloud project "Ichiban Sushi" (`ichiban-sushi-516202`), published to
+  production; redirect addresses for the demo and www.ichiban.biz.
+- **Facebook sign-in connected:** Meta app "Ichiban Sushi" (`4573547109592395`) with Facebook Login (name and
+  email only), icon from the Wix logo, privacy and data-deletion links. The secret was checked against Facebook
+  before it went into `.env`. The app stays unpublished — only admins can use it — until Meta's business
+  verification of the portfolio is approved (submitted today, "in review").
+- **Email sign-in:** a one-time six-digit code by mail (10 minutes, works once, five guesses, one mail per half
+  minute); the address is the account. The old password form is gone while any of the three is on.
+- **Mobile number:** after the first sign-in (any of the three ways) the account page asks for name and mobile
+  number before anything else; the profile number can no longer be blanked.
+- **Privacy page:** accounts, sign-in, newsletter, and how to delete an account (`/integritet#radera`, which
+  Meta requires).
+- **Kiosk merged:** `restaurant-self-service` went into main as a `--no-ff` merge; /kiosk is live on the demo.
+  The branch stays as the clean copy for other restaurants. README documents the branches and how to use them.
+- **Grabbil backup on the Mac:** it had failed every night since 29 October (SSH connection reset); a manual run
+  works against the new server. Whether the 04:30 launchd run works again is not yet confirmed.
+
+87 tests. Not yet tried by a real customer: Google, Facebook and email sign-in on a phone; the kiosk on the iPad;
+a real kiosk card payment. Waiting on: Meta business verification, then publish the Facebook app.
