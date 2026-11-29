@@ -137,6 +137,7 @@ roll och skriver sin egen kod. Servern kontrollerar rollen vid varje anrop — k
 - **Ägarens huvudkod** är `ADMIN_PIN` i `.env` och loggar alltid in som Ägare.
 - **Övrig personal** läggs in under Personal i översikten (bara Ägare). Där väljs *Inloggning i översikten*: Ingen
   (bara stämpelklocka), Kassa, Admin eller Ägare. Den som får en roll måste ha en egen kod på **6 siffror**.
+- **Koden från ägaren är en startkod:** vid första inloggningen väljer personen en egen kod på 6 siffror (två gånger) innan något annat öppnas; startkoden slutar då att gälla. Den egna koden kan bytas när som helst via ”Byt kod” i översikten.
 - **Ändras en roll eller kod**, eller stängs personen av, loggas hen ut direkt från alla enheter.
 - **Man kan välja en lägre roll än sin egen** (ägaren kan stå i kassan), aldrig en högre.
 - **Fem fel koder** från samma adress spärrar inloggningen i en kvart.

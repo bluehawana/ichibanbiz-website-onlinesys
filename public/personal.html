@@ -65,7 +65,7 @@
 
   <div class="signed" id="signed" hidden>
     <span id="signed-text"></span>
-    <span class="btns"><a class="btn-go" href="/admin" data-t="continue">Fortsätt</a><button class="pill" id="logout" data-t="logout">Logga ut</button></span>
+    <span class="btns"><a class="btn-go" href="/admin" data-t="continue">Fortsätt</a><button class="pill" id="change-btn" data-t="changeCode" hidden>Byt kod</button><button class="pill" id="logout" data-t="logout">Logga ut</button></span>
   </div>
 
   <div class="roles">
@@ -102,19 +102,22 @@
       owner: 'Ägare', 'owner.d': 'Allt, även personal och löner, fakturor och företagsuppgifter.', tools: 'Verktyg', clock: 'Stämpla in / ut', 'clock.d': 'Med din personalkod',
       display: 'Orderskärmen', 'display.d': 'För tv:n i restaurangen', kiosk: 'Självbetjäning', 'kiosk.d': 'Startas från Admin', site: 'Hemsidan',
       continue: 'Fortsätt', logout: 'Logga ut', signedIn: 'Inloggad som {name} · {role}', pin: 'Skriv din kod', clockH: 'Stämpla in / ut', in: 'Välkommen, {name}! Instämplad {t}.', out: 'Hej då, {name}! Utstämplad {t}.',
-      clear: 'Rensa', cancel: 'Avbryt', wrong: 'Fel kod — försök igen.' },
+      clear: 'Rensa', cancel: 'Avbryt', wrong: 'Fel kod — försök igen.',
+      newH: 'Välj din egen kod', newP: 'Första gången: välj en egen kod på 6 siffror. Koden du fick slutar då att gälla.', newP2: 'Skriv samma kod en gång till', mismatch: 'Koderna var inte lika — börja om.', changed: 'Klart! Din nya kod gäller nu.', changeCode: 'Byt kod' },
     en: { sub: 'Staff · Hong Yan AB', h1: 'Welcome to work', lead: 'Choose what you are going to do and log in with your own code.',
       kassa: 'Till', 'kassa.d': 'Orders and bookings, the till, marking a dish as sold out.', admin: 'Admin', 'admin.d': 'The daily running: menu and prices, opening hours, offers, customers, reports.',
       owner: 'Owner', 'owner.d': 'Everything, including staff and pay, invoices and company details.', tools: 'Tools', clock: 'Clock in / out', 'clock.d': 'With your staff code',
       display: 'Order board', 'display.d': 'For the TV in the restaurant', kiosk: 'Self-service', 'kiosk.d': 'Started from Admin', site: 'Website',
       continue: 'Continue', logout: 'Log out', signedIn: 'Logged in as {name} · {role}', pin: 'Enter your code', clockH: 'Clock in / out', in: 'Welcome, {name}! Clocked in at {t}.', out: 'Goodbye, {name}! Clocked out at {t}.',
-      clear: 'Clear', cancel: 'Cancel', wrong: 'Wrong code — try again.' },
+      clear: 'Clear', cancel: 'Cancel', wrong: 'Wrong code — try again.',
+      newH: 'Choose your own code', newP: 'First time: choose your own 6-digit code. The code you were given stops working.', newP2: 'Enter the same code again', mismatch: 'The codes did not match — start again.', changed: 'Done! Your new code works now.', changeCode: 'Change code' },
     zh: { sub: '员工 · Hong Yan AB', h1: '欢迎上班', lead: '选择要做的事，用你自己的密码登录。',
       kassa: '收银', 'kassa.d': '订单和预订、收银、菜品售罄。', admin: '管理', 'admin.d': '日常运营：菜单和价格、营业时间、优惠、顾客、报表。',
       owner: '老板', 'owner.d': '全部权限，包括员工和工资、发票和公司资料。', tools: '工具', clock: '上班 / 下班打卡', 'clock.d': '用你的员工密码',
       display: '取餐叫号屏', 'display.d': '餐厅里的电视', kiosk: '自助点餐', 'kiosk.d': '在管理里启动', site: '网站',
       continue: '继续', logout: '退出登录', signedIn: '已登录：{name} · {role}', pin: '输入你的密码', clockH: '上班 / 下班打卡', in: '欢迎，{name}！{t} 已上班打卡。', out: '再见，{name}！{t} 已下班打卡。',
-      clear: '清除', cancel: '取消', wrong: '密码错误，请重试。' },
+      clear: '清除', cancel: '取消', wrong: '密码错误，请重试。',
+      newH: '设置你自己的密码', newP: '首次登录：请设置你自己的 6 位数字密码，原来的密码将失效。', newP2: '再输入一次同样的密码', mismatch: '两次输入不一致，请重新开始。', changed: '完成！新密码已生效。', changeCode: '修改密码' },
   };
   const NEXT = { sv: 'en', en: 'zh', zh: 'sv' }, LANG_BTN = { sv: 'English', en: '中文', zh: 'Svenska' };
   let lang = 'sv';
@@ -135,7 +138,10 @@
   async function whoami() {
     try { const r = await fetch('/api/admin/me', { credentials: 'same-origin' }); me = r.ok ? await r.json() : null; } catch (e) { me = null; }
     $('signed').hidden = !me; apply();
+    if (me) $('change-btn').hidden = !me.ownCode;
+    if (me && (me.mustChange || (me.ownCode && new URLSearchParams(location.search).get('code') === '1'))) open({ kind: 'new', step: 1 });
   }
+  $('change-btn').addEventListener('click', () => open({ kind: 'new', step: 1 }));
   $('logout').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {}); me = null; $('signed').hidden = true; });
 
   // ---------- PIN pad: one for logging in, one for the time clock
@@ -147,10 +153,10 @@
     `<button type="button" data-k="${k}" class="${k.length > 1 ? 'sm' : ''}">${k === 'clear' ? '⌫' : k === 'ok' ? 'OK' : k}</button>`).join('');
   function open(p) {
     purpose = p; code = ''; paintDots();
-    $('pad-h').textContent = p.kind === 'clock' ? t('clockH') : ROLE_NAME[p.role]();
-    msg(t('pin')); $('ov').classList.add('on');
+    $('pad-h').textContent = p.kind === 'clock' ? t('clockH') : p.kind === 'new' ? t('newH') : ROLE_NAME[p.role]();
+    msg(p.kind === 'new' ? t(p.step === 1 ? 'newP' : 'newP2') : t('pin')); $('ov').classList.add('on');
   }
-  function close() { $('ov').classList.remove('on'); code = ''; purpose = null; }
+  function close() { if (purpose && purpose.kind === 'new' && me && me.mustChange) return; $('ov').classList.remove('on'); code = ''; purpose = null; } // a starting code must be replaced first
   $('ov').addEventListener('click', (e) => { if (e.target === $('ov')) close(); });
   document.addEventListener('keydown', (e) => {
     if (!$('ov').classList.contains('on')) return;
@@ -163,6 +169,7 @@
     if (k !== 'ok') { if (code.length < MAX) { code += k; paintDots(); } if (code.length < MAX) return; }
     if (code.length < 4) return;
     const sent = code; code = ''; paintDots();
+    if (purpose.kind === 'new') return chooseCode(sent);
     try {
       if (purpose.kind === 'clock') {
         const r = await fetch('/api/staff/timeclock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: sent }) });
@@ -175,8 +182,22 @@
       }
       const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: sent, role: purpose.role }) });
       const d = await r.json().catch(() => ({}));
+      if (r.ok && d.mustChange) { me = d; me.mustChange = true; open({ kind: 'new', step: 1 }); return; }
       if (r.ok) { location.href = '/admin'; return; }
       msg(r.status === 401 ? t('wrong') : d.error, 'err');
+    } catch (e) { msg(e.message, 'err'); }
+  }
+  // choose your own code: type it twice, then it replaces the one you were given
+  async function chooseCode(entered) {
+    if (entered.length !== 6) { msg(t('newP'), 'err'); return; }
+    if (purpose.step === 1) { purpose = { kind: 'new', step: 2, first: entered }; msg(t('newP2')); return; }
+    if (entered !== purpose.first) { purpose = { kind: 'new', step: 1 }; msg(t('mismatch'), 'err'); return; }
+    try {
+      const r = await fetch('/api/admin/change-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: entered }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { purpose = { kind: 'new', step: 1 }; msg(d.error || t('wrong'), 'err'); return; }
+      msg(t('changed'), 'ok'); if (me) me.mustChange = false;
+      setTimeout(() => { location.href = '/admin'; }, 1200);
     } catch (e) { msg(e.message, 'err'); }
   }
   document.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', () => open({ kind: 'login', role: b.dataset.role })));

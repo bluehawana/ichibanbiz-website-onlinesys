@@ -42,8 +42,8 @@ test('the owner gives staff a role; a dashboard role needs a six-digit code', as
   const mk = (body) => req('/api/admin/staff', { method: 'POST', body, cookie: owner });
   assert.equal((await mk({ name: 'Kort Kod', code: '1234', access: 'kassa' })).status, 400, 'four digits do not open the dashboard');
   assert.equal((await mk({ name: 'Utan Kod', access: 'admin' })).status, 400);
-  ids.kassa = (await (await mk({ name: 'Kim Kassa', code: CODES.kassa, access: 'kassa' })).json()).staff.id;
-  ids.admin = (await (await mk({ name: 'Ada Admin', code: CODES.admin, access: 'admin' })).json()).staff.id;
+  ids.kassa = (await (await mk({ name: 'Kim Kassa', code: CODES.kassa, access: 'kassa', mustChange: false })).json()).staff.id;
+  ids.admin = (await (await mk({ name: 'Ada Admin', code: CODES.admin, access: 'admin', mustChange: false })).json()).staff.id;
   ids.clock = (await (await mk({ name: 'Bo Diskare', code: CODES.clockOnly })).json()).staff.id;
   const list = (await (await req('/api/admin/staff', { cookie: owner })).json()).staff;
   assert.deepEqual(list.map((s) => s.access).sort(), ['admin', 'kassa', 'none']);
@@ -110,6 +110,35 @@ test('taking away a role, changing the code or stopping a person ends their open
   assert.equal((await login(CODES.admin)).r.status, 401);
   // a forged cookie that claims to be the owner is worthless
   assert.equal((await req('/api/admin/me', { cookie: `adm=v2.owner.${ids.kassa}.${Date.now() + 1e9}.${'0'.repeat(64)}` })).status, 401);
+});
+
+test('a starting code from the owner must be replaced at the first login, and nothing opens before that', async () => {
+  const START = '552288';
+  const made = await (await req('/api/admin/staff', { method: 'POST', cookie: owner, body: { name: 'Nya Nora', code: START, access: 'admin' } })).json();
+  assert.equal(made.staff.mustChange, true);
+  const first = await login(START, 'admin');
+  assert.equal(first.r.status, 200); assert.equal(first.data.mustChange, true);
+  const c = first.cookie;
+  assert.equal((await (await req('/api/admin/me', { cookie: c })).json()).mustChange, true);
+  const blocked = await req('/api/admin/orders', { cookie: c });
+  assert.equal(blocked.status, 403); assert.equal((await blocked.json()).mustChange, true);
+  const change = (code) => req('/api/admin/change-code', { method: 'POST', cookie: c, body: { code } });
+  assert.equal((await change(START)).status, 400, 'not the code she was given');
+  assert.equal((await change('111111')).status, 400, 'not an easy one');
+  assert.equal((await change('123456')).status, 400);
+  assert.equal((await change(CODES.kassa)).status, 400, "not someone else's");
+  assert.equal((await change(OWNER_PIN)).status, 400, "not the owner's master PIN");
+  assert.equal((await change('12345')).status, 400);
+  const ok = await change('739204');
+  assert.equal(ok.status, 200);
+  const fresh = (ok.headers.get('set-cookie') || '').split(';')[0];
+  assert.equal((await req('/api/admin/orders', { cookie: c })).status, 401, 'the session with the starting code has ended');
+  assert.equal((await req('/api/admin/orders', { cookie: fresh })).status, 200, 'the new session works at once');
+  assert.equal((await (await req('/api/admin/me', { cookie: fresh })).json()).mustChange, false);
+  assert.equal((await login(START)).r.status, 401, 'the starting code no longer works');
+  assert.equal((await login('739204')).data.role, 'admin');
+  // the owner's master PIN session has no own code to change
+  assert.equal((await req('/api/admin/change-code', { method: 'POST', cookie: owner, body: { code: '846203' } })).status, 400);
 });
 
 test('the time clock on the staff page works with the code alone and opens nothing else', async () => {

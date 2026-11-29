@@ -287,14 +287,14 @@ function adminSession(req) {
   const [v, role, sid, expStr, mac] = c.split('.');
   const exp = Number(expStr);
   if (v !== 'v2' || !ROLES.includes(role) || !sid || !mac || !Number.isFinite(exp) || exp < Date.now()) return null;
-  let ver, name;
+  let ver, name, mustChange = false;
   if (sid === 'pin') { if (role !== 'owner' && !ROLES.includes(role)) return null; ver = pinVersion(); name = ROLE_LABEL.owner; }
   else {
     const s = services.staffAuth && services.staffAuth.byId(sid);
     if (!s || s.access === 'none' || ROLES.indexOf(role) > ROLES.indexOf(s.access)) return null; // rights taken away: the session ends
-    ver = s.sv; name = s.name;
+    ver = s.sv; name = s.name; mustChange = s.mustChange;
   }
-  return timingEqual(mac, hmac(`adm2.${role}.${sid}.${exp}.${ver}`)) ? { role, sid, name } : null;
+  return timingEqual(mac, hmac(`adm2.${role}.${sid}.${exp}.${ver}`)) ? { role, sid, name, mustChange: Boolean(mustChange) } : null;
 }
 function isAdmin(req) { return Boolean(adminSession(req)); }
 // failed PIN attempts: five wrong in a quarter of an hour locks that address for the rest of it
@@ -1105,8 +1105,21 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/') && p !== '/api/admin/login' && p !== '/api/admin/logout') {
       const who = adminSession(req);
       if (!who) return sendJson(res, 401, { error: 'unauthorized' });
+      if (p === '/api/admin/me' && req.method === 'GET') return sendJson(res, 200, { role: who.role, roleLabel: ROLE_LABEL[who.role], name: who.name, tabs: ROLE_TABS[who.role], mustChange: who.mustChange, ownCode: who.sid !== 'pin' });
+      // choose your own code: the only thing a person with a starting code can do until they have done it
+      if (p === '/api/admin/change-code' && req.method === 'POST') {
+        if (who.sid === 'pin') return sendJson(res, 400, { error: 'Ägarens huvudkod ändras i serverns inställningar (ADMIN_PIN).' });
+        if (rateLimited(req, 10, 'code')) return sendJson(res, 429, { error: 'För många försök — vänta en stund.' });
+        const body = await readJsonBody(req);
+        try {
+          const ver = services.staffAuth.setOwnCode(who.sid, body.code, [ADMIN_PIN]);
+          res.setHeader('Set-Cookie', adminCookie(who.role, who.sid, ver)); // the old session ended with the old code; this is the new one
+          console.log(`CODE changed by ${who.name}`);
+          return sendJson(res, 200, { ok: true });
+        } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      }
+      if (who.mustChange) return sendJson(res, 403, { error: 'Välj din egen kod först.', mustChange: true });
       if (!roleAllows(who.role, req.method, p)) return sendJson(res, 403, { error: `Din roll (${ROLE_LABEL[who.role]}) har inte behörighet för det här.` });
-      if (p === '/api/admin/me' && req.method === 'GET') return sendJson(res, 200, { role: who.role, roleLabel: ROLE_LABEL[who.role], name: who.name, tabs: ROLE_TABS[who.role] });
     }
     for (const m of modules) if (m.route && await m.route(req, res, url, p)) return;
 
@@ -1291,7 +1304,7 @@ const server = http.createServer(async (req, res) => {
       if (pin && timingEqual(pin, ADMIN_PIN)) who = { role: 'owner', sid: 'pin', ver: pinVersion(), name: ROLE_LABEL.owner };
       else if (services.staffAuth) {
         const s = services.staffAuth.byCode(pin);
-        if (s && ROLES.includes(s.access)) who = { role: s.access, sid: s.id, ver: s.sv, name: s.name };
+        if (s && ROLES.includes(s.access)) who = { role: s.access, sid: s.id, ver: s.sv, name: s.name, mustChange: s.mustChange };
       }
       if (!who) { loginFailed(req); return sendJson(res, 401, { error: 'Fel PIN-kod.' }); }
       // the tile chosen on /personal: anyone may open a view below their own role (the owner can run the till), never above
@@ -1302,7 +1315,7 @@ const server = http.createServer(async (req, res) => {
       }
       res.setHeader('Set-Cookie', adminCookie(role, who.sid, who.ver));
       console.log(`LOGIN ${role} ${who.sid === 'pin' ? '(owner PIN)' : who.name}`);
-      return sendJson(res, 200, { ok: true, role, name: who.name, tabs: ROLE_TABS[role] });
+      return sendJson(res, 200, { ok: true, role, name: who.name, tabs: ROLE_TABS[role], mustChange: Boolean(who.mustChange) });
     }
     if (p === '/api/admin/logout' && req.method === 'POST') {
       res.setHeader('Set-Cookie', 'adm=; Path=/; Max-Age=0');

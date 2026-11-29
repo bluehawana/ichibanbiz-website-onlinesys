@@ -155,13 +155,28 @@ module.exports = function init(ctx) {
 
   // ================================================================ 4. staff, timecards, pay summary
   const codeHash = (code) => ctx.hmac('staffcode:' + code);
-  const publicStaff = (s) => ({ id: s.id, name: s.name, role: s.role || '', hourlyRate: s.hourlyRate || 0, active: s.active !== false, hasCode: Boolean(s.code), access: s.access || 'none' });
+  const publicStaff = (s) => ({ id: s.id, name: s.name, role: s.role || '', hourlyRate: s.hourlyRate || 0, active: s.active !== false, hasCode: Boolean(s.code), access: s.access || 'none', mustChange: Boolean(s.mustChange) });
   // Staff log in to the dashboard with their own code. access = none (time clock only) | kassa | admin | owner.
   const ACCESS = ['none', 'kassa', 'admin', 'owner'];
   const findByCode = (code) => (/^\d{4,8}$/.test(String(code)) ? staff.find((x) => x.active !== false && x.code && ctx.timingEqual(x.code, codeHash(String(code)))) : null) || null;
   ctx.services.staffAuth = {
-    byCode: (code) => { const s = findByCode(code); return s ? { id: s.id, name: s.name, access: s.access || 'none', sv: s.sv || 0 } : null; },
-    byId: (id) => { const s = staff.find((x) => x.id === id && x.active !== false); return s ? { id: s.id, name: s.name, access: s.access || 'none', sv: s.sv || 0 } : null; },
+    byCode: (code) => { const s = findByCode(code); return s ? { id: s.id, name: s.name, access: s.access || 'none', sv: s.sv || 0, mustChange: Boolean(s.mustChange) } : null; },
+    byId: (id) => { const s = staff.find((x) => x.id === id && x.active !== false); return s ? { id: s.id, name: s.name, access: s.access || 'none', sv: s.sv || 0, mustChange: Boolean(s.mustChange) } : null; },
+    // the person chooses their own code (first login, or any time): six digits, not the one they were given,
+    // not anyone else's. Returns the new session version, or throws with a message for the person.
+    setOwnCode(id, code, forbidden) {
+      const s = staff.find((x) => x.id === id && x.active !== false);
+      if (!s) throw new Error('Okänd personal.');
+      code = String(code || '');
+      if (!/^\d{6}$/.test(code)) throw new Error('Koden ska vara 6 siffror.');
+      if (/^(\d)\1{5}$/.test(code) || '0123456789'.includes(code) || '9876543210'.includes(code)) throw new Error('Välj en kod som är svårare att gissa.');
+      const h = codeHash(code);
+      if (s.code && ctx.timingEqual(s.code, h)) throw new Error('Välj en annan kod än den du fick.');
+      if ((forbidden || []).includes(code) || staff.some((x) => x.id !== s.id && x.code === h)) throw new Error('Den koden går inte att använda — välj en annan.');
+      s.code = h; s.codeLen = 6; s.mustChange = false; s.sv = (s.sv || 0) + 1;
+      saveJson('staff.json', staff);
+      return s.sv;
+    },
   };
   const openCard = (staffId) => timecards.find((c) => c.staffId === staffId && !c.out);
   function cardMinutes(c) { return c.out ? Math.max(0, Math.round((new Date(c.out) - new Date(c.in)) / 60000) - (c.breakMin || 0)) : 0; }
@@ -179,6 +194,7 @@ module.exports = function init(ctx) {
       const h = codeHash(code);
       if (staff.some((x) => x.id !== s.id && x.code === h)) throw new Error('Koden används redan av någon annan.');
       s.code = h; s.codeLen = code.length;
+      if ((s.access || body.access || 'none') !== 'none') s.mustChange = body.mustChange !== false; // the person picks their own at first login
     }
     // a code that opens the dashboard must be six digits: four can be guessed
     if ((s.access || 'none') !== 'none') {

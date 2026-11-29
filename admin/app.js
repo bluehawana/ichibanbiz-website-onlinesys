@@ -756,11 +756,12 @@
   async function loadMe() {
     try { const r = await fetch('/api/admin/me'); me = r.ok ? await r.json() : null; } catch (e) { me = null; }
     if (!me) return;
+    if (me.mustChange) { location.href = '/personal'; return; } // a starting code is replaced on the staff page first
     document.body.classList.remove('role-kassa', 'role-admin', 'role-owner'); document.body.classList.add('role-' + me.role);
     const allowed = new Set(me.tabs || []);
     TABS.forEach((id) => { const b = $('tab-' + id); if (b) b.hidden = !allowed.has(id); });
     $('whoami').hidden = false;
-    $('whoami-text').innerHTML = `<b>${esc(me.name)}</b> · ${esc(roleLabel(me.role))}`;
+    $('whoami-text').innerHTML = `<b>${esc(me.name)}</b> · ${esc(roleLabel(me.role))}` + (me.ownCode ? ` · <a href="/personal?code=1" style="color:inherit">${esc({ sv: 'Byt kod', en: 'Change code', zh: '修改密码' }[lang] || 'Byt kod')}</a>` : '');
     if (!allowed.has(tab)) selectTab(TABS.find((id) => allowed.has(id)) || 'orders');
   }
   const roleLabel = (r) => ({ sv: { kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' }, en: { kassa: 'Till', admin: 'Admin', owner: 'Owner' }, zh: { kassa: '收银', admin: '管理', owner: '老板' } }[lang] || {})[r] || r;
@@ -796,5 +797,5 @@
 
   // boot: apply the remembered language, then probe an admin endpoint to see if the cookie is still valid
   applyStatic();
-  fetch('/api/admin/orders').then((r) => (r.ok ? showApp() : showLogin())).catch(showLogin);
+  fetch('/api/admin/me').then((r) => (r.ok ? showApp() : showLogin())).catch(showLogin);
 })();
