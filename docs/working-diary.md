@@ -569,3 +569,15 @@ who works there, each person with their own login.
 - **Review login:** `APP_REVIEW_LOGIN="address 123456"` lets one address sign in with a fixed code and no email
   (Apple's reviewer cannot read our mail). Other addresses are unchanged. Ten wrong codes lock it for an hour.
   Set on the demo only, in a systemd drop-in; the address and code are kept outside the repo. 104 tests.
+
+## 2026-11-29 (cont.) — Ichiban Sushi created in Google Play Console
+
+- **Play Console (organisation account, Hong Yan AB):** the app "Ichiban Sushi" (`biz.ichiban.app`, Swedish
+  default, free) is created; no 12-tester waiting period for organisation accounts. The account is declared a
+  **trader** (EU rules): company name, address, email and phone are shown under "About the provider".
+- **Google Play build:** the signed `.aab` now asks only for internet, notifications and app badges (overlay,
+  storage and biometric permissions blocked; `ichiban-apps` 47849ad, together with sign-in with Apple, Google
+  and Facebook from the parallel session, which also put iOS build 2 on TestFlight).
+- **Store graphics ready:** 512×512 icon and a 1024×500 feature graphic (logo, "Beställ, betala och hämta",
+  the 12-piece sushi photo); Swedish phone screenshots in progress. Next: store listing texts (sv + en), data
+  safety, content rating, then upload the `.aab` for review. The apps stay on the demo server for now.
