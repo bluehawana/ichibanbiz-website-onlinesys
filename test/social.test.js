@@ -76,7 +76,7 @@ before(async () => {
 after(() => { server.kill(); idp.close(); fs.rmSync(tmpData, { recursive: true, force: true }); });
 
 test('with a provider switched on there is no sign-up form of our own', async () => {
-  assert.deepEqual(await (await get('/api/account/providers')).json(), { google: true, facebook: true, password: false });
+  assert.deepEqual(await (await get('/api/account/providers')).json(), { google: true, facebook: true, email: false, password: false });
   const r = await post('/api/account/register', { name: 'Ny Kund', email: 'ny@example.com', password: 'ett-langt-losenord' });
   assert.equal(r.status, 403);
   const page = await (await get('/konto')).text();
