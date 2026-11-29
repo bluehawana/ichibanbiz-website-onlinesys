@@ -30,6 +30,13 @@ const swishMock = require('node:http').createServer((req, res) => {
     const put = req.url.match(/\/api\/v2\/paymentrequests\/([A-F0-9]+)$/);
     const get = req.url.match(/\/api\/v1\/paymentrequests\/([A-F0-9]+)$/);
     const refund = req.url.match(/\/api\/v2\/refunds\/([A-F0-9]+)$/);
+    // field rules from the Swish API reference: a request that breaks them is refused, as the real API does
+    const okMsg = (m) => m === undefined || (m.length <= 50 && /^[a-zA-Z0-9åäöÅÄÖ !?(),.\-:;]*$/.test(m));
+    const okRef = (r) => r === undefined || /^[a-zA-Z0-9-]{1,35}$/.test(r);
+    if (req.method === 'PUT' && (put || refund)) {
+      const d0 = JSON.parse(body);
+      if (!okMsg(d0.message) || !okRef(d0.payeePaymentReference)) { res.writeHead(422, { 'Content-Type': 'application/json' }); return res.end('[{"errorCode":"FF08","errorMessage":"invalid field"}]'); }
+    }
     if (req.method === 'PUT' && put) {
       const data = JSON.parse(body);
       swishState.set(put[1], { status: 'CREATED', payerAlias: data.payerAlias, amount: data.amount });

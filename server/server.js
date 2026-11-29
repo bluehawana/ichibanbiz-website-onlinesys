@@ -462,7 +462,7 @@ async function createSwishPayment(order, inApp) {
     payeeAlias: SWISH_PAYEE_ALIAS,
     amount: String(payable(order)),
     currency: 'SEK',
-    message: `Ichiban Sushi order #${pad3(order.number)}`,
+    message: `Ichiban Sushi order ${pad3(order.number)}`, // Swish allows only letters, digits and !?(),.-:; here: no #
   });
   const token = inApp ? String((r.headers && r.headers.paymentrequesttoken) || '') : '';
   if (inApp && !token) throw new Error('swish: no payment request token in the answer');
@@ -1276,7 +1276,7 @@ const server = http.createServer(async (req, res) => {
               payerAlias: SWISH_PAYEE_ALIAS,
               amount: String(payable(o)),
               currency: 'SEK',
-              message: `Återbetalning order #${pad3(o.number)}`,
+              message: `Återbetalning order ${pad3(o.number)}`, // no # (not an allowed character in Swish messages)
             });
             refund = { id: uuid };
           } else {
