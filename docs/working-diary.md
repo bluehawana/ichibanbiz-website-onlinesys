@@ -541,3 +541,18 @@ who works there, each person with their own login.
 - Checked on Android: dish sheet, cart price from the server, a wrong discount code refused with the server's
   message, the cart kept after a restart. Not yet checked: Swish, tips and bonus (switched off on the demo) and
   account deletion (needs a real email sign-in).
+
+## 2026-11-29 (cont.) — Release builds of the phone apps, on the way to Google Play and the App Store
+
+- **Text cut off on Android fixed** (`ichiban-apps` 92ea2b7): the category pills showed only the top of
+  "Vegetarisk". Every pill is now one Chip component with its own line height and minimum height that grows with
+  the phone's text size; checked at normal and 1.3× text size, and on the owner's OnePlus.
+- **Android release builds:** APKs that run without the Mac (installed and working on the OnePlus), and signed
+  `.aab` bundles for Google Play. The upload key is kept outside the repo (`~/.ichiban-keys/`, to be backed up);
+  an Expo config plugin uses it for release builds.
+- **App Store:** the Mac has the Apple Distribution certificate and team B5627M73YT, set in app.json. The archive
+  stops at Xcode's expired Apple ID login; once the owner signs in again in Xcode, archive and upload to
+  TestFlight.
+- **Still to decide before public release:** the apps point at the demo server while ichiban.biz is on Wix.
+  Both stores need the privacy policy URL (`/integritet`), screenshots and texts; the first Google Play upload is
+  done by hand in Play Console.
