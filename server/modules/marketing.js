@@ -520,7 +520,7 @@ module.exports = function init(ctx) {
       if (limited(req, res)) return true;
       const b = await body(req, res); if (!b) return true;
       if ('name' in b) { const name = sanitizeStr(b.name, 80); if (name.length < 2) return bad(res, 'Ange ditt namn.'); a.name = name; }
-      if ('phone' in b) { const phone = cleanPhone(b.phone); if (phone && digits(phone).length < 7) return bad(res, 'Ange ett giltigt telefonnummer.'); a.phone = phone; }
+      if ('phone' in b) { const phone = cleanPhone(b.phone); if (digits(phone).length < 7 || digits(phone).length > 15) return bad(res, 'Ange ett giltigt telefonnummer.'); a.phone = phone; } // required: we need to reach the customer
       if (b.newPassword) {
         if (!a.passHash) return bad(res, 'Kontot har inget lösenord — du loggar in med Google eller Facebook.');
         if (!checkPassword(typeof b.currentPassword === 'string' ? b.currentPassword.slice(0, 200) : '', a.passHash)) return bad(res, 'Nuvarande lösenord stämmer inte.', 403);

@@ -164,6 +164,14 @@ test('sign in with email: a one-time code is mailed, works once, and the address
   assert.equal(acc.email, 'kod.kund@example.com'); assert.equal(acc.name, 'Kod Kund'); assert.equal(acc.emailVerified, true); assert.equal(acc.hasPassword, false);
   assert.equal((await me(session)).status, 200);
   assert.equal((await post('/api/account/email/verify', { email, code })).status, 401, 'a used code is dead');
+  // the account has no mobile number yet: the page asks for one; a blank or too-short number is refused
+  assert.equal(acc.phone, '');
+  const upd = (body) => fetch(B + '/api/account/update', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: session }, body: JSON.stringify(body) });
+  assert.equal((await upd({ phone: '' })).status, 400);
+  assert.equal((await upd({ phone: '12345' })).status, 400);
+  const withPhone = await upd({ name: 'Kod Kundsson', phone: '070-555 12 34' });
+  assert.equal(withPhone.status, 200);
+  assert.equal((await withPhone.json()).account.phone, '070-555 12 34');
 
   // next time: a new code, the same account
   assert.equal((await post('/api/account/email/start', { email: 'kod.kund@example.com' })).status, 200);

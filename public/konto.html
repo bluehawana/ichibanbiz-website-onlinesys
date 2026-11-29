@@ -141,6 +141,20 @@
       <div id="account" hidden>
         <div class="notice" id="verified-note" hidden></div>
 
+        <!-- first sign-in (or an account without a number): ask for the mobile number before anything else -->
+        <div class="panel" id="complete-panel" hidden>
+          <h2 data-t="complete.h">Nästan klart!</h2>
+          <p class="form-note" style="margin-bottom:1rem" data-t="complete.p">Lägg till ditt mobilnummer så att vi kan nå dig om din beställning eller bokning. Det fylls i automatiskt nästa gång du beställer.</p>
+          <div class="form-error" id="c-err" role="alert"></div>
+          <form id="f-complete" novalidate>
+            <div class="field"><label for="c-name" data-t="name">Namn</label><input id="c-name" autocomplete="name" required maxlength="80"></div>
+            <div class="field"><label for="c-phone" data-t="phone">Mobilnummer</label><input id="c-phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="07x-xxx xx xx"></div>
+            <label class="check"><input type="checkbox" id="c-marketing"> <span data-t="marketing">Ja tack, skicka nyheter och erbjudanden via e-post. Du kan avsluta när du vill.</span></label>
+            <button class="btn btn-primary" type="submit" style="width:100%" data-t="complete.btn">Spara och fortsätt</button>
+          </form>
+        </div>
+        <div id="account-main">
+
         <div class="panel" id="points-panel" hidden>
           <h2 data-t="points.h">Dina poäng</h2>
           <div class="points"><b id="points-n">0</b><span class="muted" data-t="points.unit">poäng</span></div>
@@ -180,7 +194,8 @@
           <button class="btn btn-ghost" type="button" id="logout" data-t="btn.logout">Logga ut</button>
         </div>
 
-        <div class="panel danger">
+        </div>
+        <div class="panel danger" id="delete-panel">
           <h2 data-t="del.h">Radera kontot</h2>
           <p class="form-note" style="margin-bottom:1rem" data-t="del.note">Kontot och dina sparade uppgifter tas bort direkt. Kvitton för genomförda köp sparas så länge bokföringslagen kräver.</p>
           <div class="form-error" id="d-err" role="alert"></div>
