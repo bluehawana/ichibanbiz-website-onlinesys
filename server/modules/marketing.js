@@ -113,7 +113,49 @@ module.exports = function init(ctx) {
   })();
   const isReview = (email) => Boolean(REVIEW && email === REVIEW.email);
   setInterval(() => { const now = Date.now(); for (const [k, v] of loginCodes) if (v.exp < now) loginCodes.delete(k); }, 60000).unref();
-  const OAUTH_NEXT = { konto: '/konto', bestall: '/bestall' }; // where to land afterwards: never a caller-supplied address
+  const OAUTH_NEXT = { konto: '/konto', bestall: '/bestall', app: 'ichibansushi://auth' }; // where to land afterwards: never a caller-supplied address
+  // The phone app signs in with Google/Facebook in a browser sheet that cannot hand it a cookie. The browser comes
+  // back to ichibansushi://auth?ticket=…: a one-time ticket, good for two minutes, that the app swaps for its session.
+  const appTickets = new Map(); // ticket -> { id, exp }
+  const APP_TICKET_MS = 120000;
+  // Sign in with Apple (the native sheet on iPhone): the app sends Apple's signed identity token; we check it
+  // against Apple's public keys. The nonce in it is one we handed out, so a token cannot be replayed.
+  const APPLE = { iss: 'https://appleid.apple.com', keysUrl: E.APPLE_KEYS_URL || 'https://appleid.apple.com/auth/keys',
+    audiences: String(E.APPLE_AUDIENCES || 'biz.ichiban.app').split(/[\s,]+/).filter(Boolean) };
+  let appleKeys = { at: 0, keys: [] };
+  const usedNonces = new Map(); // nonce -> expiry
+  setInterval(() => { const now = Date.now(); for (const [k, v] of appTickets) if (v.exp < now) appTickets.delete(k); for (const [k, v] of usedNonces) if (v < now) usedNonces.delete(k); }, 60000).unref();
+  const b64url = (s) => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  async function appleKey(kid) {
+    if (Date.now() - appleKeys.at > 3600000 || !appleKeys.keys.some((k) => k.kid === kid)) {
+      const j = await oauthFetch('GET', APPLE.keysUrl);
+      appleKeys = { at: Date.now(), keys: Array.isArray(j.keys) ? j.keys : [] };
+    }
+    const jwk = appleKeys.keys.find((k) => k.kid === kid);
+    if (!jwk) throw new Error('apple: unknown key');
+    return crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  }
+  async function verifyAppleToken(token) {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) throw new Error('apple: not a token');
+    const head = JSON.parse(b64url(parts[0]).toString('utf8'));
+    const claims = JSON.parse(b64url(parts[1]).toString('utf8'));
+    if (head.alg !== 'RS256') throw new Error('apple: wrong algorithm');
+    const okSig = crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), await appleKey(head.kid), b64url(parts[2]));
+    if (!okSig) throw new Error('apple: bad signature');
+    if (claims.iss !== APPLE.iss) throw new Error('apple: wrong issuer');
+    if (!APPLE.audiences.includes(claims.aud)) throw new Error('apple: wrong audience');
+    if (!(Number(claims.exp) * 1000 > Date.now())) throw new Error('apple: expired');
+    return claims;
+  }
+  const appleNonce = () => { const exp = Date.now() + 600000; const r = crypto.randomBytes(16).toString('hex'); return `${exp}.${r}.${ctx.hmac(`apple.${exp}.${r}`)}`; };
+  function appleNonceOk(n) {
+    const [exp, r, mac] = String(n || '').split('.');
+    if (!exp || !r || !mac || Number(exp) < Date.now() || usedNonces.has(n)) return false;
+    if (!timingEqual(mac, ctx.hmac(`apple.${exp}.${r}`))) return false;
+    usedNonces.set(n, Number(exp));
+    return true;
+  }
   const oauthCookie = (value, maxAge) => `oauth=${value}; Path=/api/account/oauth; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${SECURE}`;
   const redirectUri = (name) => `${BASE_URL}/api/account/oauth/${name}/callback`;
   function redirect(res, to, cookies) {
@@ -397,7 +439,7 @@ module.exports = function init(ctx) {
     // ---------- sign in with Google / Facebook
     if (p === '/api/account/providers' && M === 'GET') {
       // email = sign in with a one-time code sent to the address; password = our own older log-in form, shown only when nothing else is on
-      return ok(res, { google: oauthOn('google'), facebook: oauthOn('facebook'), email: emailLogin(), password: !socialLogin() && !emailLogin() });
+      return ok(res, { google: oauthOn('google'), facebook: oauthOn('facebook'), apple: APPLE.audiences.length > 0, email: emailLogin(), password: !socialLogin() && !emailLogin() });
     }
 
     // ---------- sign in with email: a one-time code, no password. The address is the account.
@@ -457,6 +499,32 @@ module.exports = function init(ctx) {
       res.setHeader('Set-Cookie', cookie);
       return ok(res, { ...mePayload(a), ...(ctx.isAppClient && ctx.isAppClient(req) ? { session: cookie.split(';')[0] } : {}) }); // the app keeps the session itself
     }
+    // ---------- the phone app: swap a sign-in ticket for the session; Sign in with Apple
+    if (p === '/api/account/app-ticket' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      const t = appTickets.get(String(b.ticket || ''));
+      appTickets.delete(String(b.ticket || '')); // works once
+      const a = t && t.exp > Date.now() ? accounts.find((x) => x.id === t.id) : null;
+      if (!a) return bad(res, 'Inloggningen gick ut — försök igen.', 401);
+      const cookie = sessionCookie(a);
+      return ok(res, { ...mePayload(a), session: cookie.split(';')[0] });
+    }
+    if (p === '/api/account/apple/nonce' && M === 'GET') return ok(res, { nonce: appleNonce() });
+    if (p === '/api/account/apple' && M === 'POST') {
+      if (limited(req, res)) return true;
+      const b = await body(req, res); if (!b) return true;
+      let claims;
+      try { claims = await verifyAppleToken(b.identityToken); } catch (e) { console.error('Apple sign-in refused:', e.message); return bad(res, 'Inloggningen med Apple gick inte igenom — försök igen.', 401); }
+      if (!claims.nonce || claims.nonce !== String(b.nonce || '') || !appleNonceOk(claims.nonce)) return bad(res, 'Inloggningen med Apple gick inte igenom — försök igen.', 401);
+      // Apple gives the name only the very first time, and only to the app: it comes in the request, not the token
+      const name = sanitizeStr([b.givenName, b.familyName].filter(Boolean).join(' '), 80);
+      const a = oauthAccount('apple', { sub: claims.sub, email: claims.email, verified: claims.email_verified === true || claims.email_verified === 'true', name });
+      if (b.lang === 'en' && !a.lang) a.lang = 'en';
+      const cookie = sessionCookie(a);
+      return ok(res, { ...mePayload(a), session: cookie.split(';')[0] });
+    }
+
     const mOauth = p.match(/^\/api\/account\/oauth\/(google|facebook)(\/callback)?$/);
     if (mOauth && M === 'GET') {
       const name = mOauth[1]; const P = OAUTH[name];
@@ -469,7 +537,7 @@ module.exports = function init(ctx) {
       }
       // step 2: the provider sends the customer back with a one-time code
       const [cName, cState, cNext, cMac] = String(ctx.parseCookies(req).oauth || '').split('.');
-      const fail = (why) => redirect(res, '/konto?login=' + why, oauthCookie('', 0));
+      const fail = (why) => redirect(res, (cNext === 'app' ? 'ichibansushi://auth' : '/konto') + '?login=' + why, oauthCookie('', 0));
       const stateOk = cName === name && cState && cMac && OAUTH_NEXT[cNext] && timingEqual(cMac, ctx.hmac(`oauth.${name}.${cState}.${cNext}`))
         && timingEqual(String(url.searchParams.get('state') || ''), cState);
       if (!stateOk) return fail('failed');
@@ -479,6 +547,11 @@ module.exports = function init(ctx) {
         const tok = await oauthFetch('POST', P.token, { form: { code, client_id: P.id, client_secret: P.secret, redirect_uri: redirectUri(name), grant_type: 'authorization_code' } });
         if (!tok.access_token) throw new Error('oauth: no access token');
         const a = oauthAccount(name, P.read(await oauthFetch('GET', P.profile, { bearer: tok.access_token })));
+        if (cNext === 'app') { // to the app: a ticket, never the session itself in an address
+          const ticket = crypto.randomBytes(24).toString('hex');
+          appTickets.set(ticket, { id: a.id, exp: Date.now() + APP_TICKET_MS });
+          return redirect(res, `${OAUTH_NEXT.app}?ticket=${ticket}`, oauthCookie('', 0));
+        }
         return redirect(res, OAUTH_NEXT[cNext], [oauthCookie('', 0), sessionCookie(a)]);
       } catch (e) {
         console.error(`${name} sign-in failed:`, e.message);

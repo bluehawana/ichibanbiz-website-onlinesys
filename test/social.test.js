@@ -19,6 +19,14 @@ let server, tmpData, adminCookie;
 
 // ---- stand-in identity provider: a code maps to a profile; the token endpoint checks what a real one checks
 const profiles = new Map(); // code -> profile JSON
+// a stand-in for Apple's signing key: Apple's public keys are served by the stand-in provider below
+const APPLE_KEY = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const APPLE_JWK = { ...APPLE_KEY.publicKey.export({ format: 'jwk' }), kid: 'test-kid', alg: 'RS256', use: 'sig' };
+function appleToken(claims, { key = APPLE_KEY.privateKey, kid = 'test-kid' } = {}) {
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const body = enc({ alg: 'RS256', kid }) + '.' + enc({ iss: 'https://appleid.apple.com', aud: 'biz.ichiban.app', exp: Math.floor(Date.now() / 1000) + 600, iat: Math.floor(Date.now() / 1000), ...claims });
+  return body + '.' + crypto.sign('RSA-SHA256', Buffer.from(body), key).toString('base64url');
+}
 const seen = { tokenCalls: [] };
 const idp = http.createServer((req, res) => {
   let body = '';
@@ -31,6 +39,7 @@ const idp = http.createServer((req, res) => {
       if (f.get('client_secret') !== 'shh-' + u.pathname.split('/')[1] || !profiles.has(f.get('code')) || f.get('grant_type') !== 'authorization_code') return json(400, { error: 'invalid_grant' });
       return json(200, { access_token: 'at-' + f.get('code'), token_type: 'Bearer' });
     }
+    if (req.method === 'GET' && u.pathname === '/apple/keys') return json(200, { keys: [APPLE_JWK] });
     if (req.method === 'GET' && u.pathname.endsWith('/profile')) {
       const code = String(req.headers.authorization || '').replace('Bearer at-', '');
       return profiles.has(code) ? json(200, profiles.get(code)) : json(401, { error: 'bad token' });
@@ -67,7 +76,7 @@ before(async () => {
     env: { ...process.env, PORT: String(PORT), DATA_DIR: tmpData, ADMIN_PIN: TEST_PIN, SECRET: crypto.randomBytes(12).toString('hex'), RATE_LIMIT_MAX: '1000', BASE_URL: B,
       STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', RESEND_API_KEY: '', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', NOTIFY_EMAIL: '', SWISH_PAYEE_ALIAS: '',
       GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'shh-google', GOOGLE_AUTH_URL: IDP + '/google/auth', GOOGLE_TOKEN_URL: IDP + '/google/token', GOOGLE_USERINFO_URL: IDP + '/google/profile',
-      FACEBOOK_APP_ID: 'fid', FACEBOOK_APP_SECRET: 'shh-facebook', FACEBOOK_AUTH_URL: IDP + '/facebook/auth', FACEBOOK_TOKEN_URL: IDP + '/facebook/token', FACEBOOK_PROFILE_URL: IDP + '/facebook/profile' },
+      FACEBOOK_APP_ID: 'fid', FACEBOOK_APP_SECRET: 'shh-facebook', FACEBOOK_AUTH_URL: IDP + '/facebook/auth', FACEBOOK_TOKEN_URL: IDP + '/facebook/token', FACEBOOK_PROFILE_URL: IDP + '/facebook/profile', APPLE_KEYS_URL: IDP + '/apple/keys' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(B + '/api/config')).ok) break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
@@ -76,7 +85,7 @@ before(async () => {
 after(() => { server.kill(); idp.close(); fs.rmSync(tmpData, { recursive: true, force: true }); });
 
 test('with a provider switched on there is no sign-up form of our own', async () => {
-  assert.deepEqual(await (await get('/api/account/providers')).json(), { google: true, facebook: true, email: false, password: false });
+  assert.deepEqual(await (await get('/api/account/providers')).json(), { google: true, facebook: true, apple: true, email: false, password: false });
   const r = await post('/api/account/register', { name: 'Ny Kund', email: 'ny@example.com', password: 'ett-langt-losenord' });
   assert.equal(r.status, 403);
   const page = await (await get('/konto')).text();
@@ -152,4 +161,57 @@ test('an email the provider has not confirmed is not used to find an account', a
 
 test('a provider that is not switched on answers 404', async () => {
   assert.equal((await get('/api/account/oauth/twitter')).status, 404);
+});
+
+// ---- the phone app
+const appPost = (p, body) => fetch(B + p, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client': 'app' }, body: JSON.stringify(body) });
+
+test('the app: Google comes back to ichibansushi://auth with a one-time ticket, swapped for the session', async () => {
+  const { back } = await signIn('google', { sub: 'g-app-1', email: 'appkund@example.com', email_verified: true, name: 'App Kund' }, { next: 'app' });
+  assert.equal(back.status, 302);
+  const to = new URL(back.headers.get('location'));
+  assert.equal(to.protocol + '//' + to.host + to.pathname, 'ichibansushi://auth');
+  assert.equal(pick(back, 'acct'), '', 'no session cookie in the browser sheet');
+  const ticket = to.searchParams.get('ticket');
+  assert.ok(ticket && ticket.length >= 32);
+  const r = await appPost('/api/account/app-ticket', { ticket });
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.ok(d.session.startsWith('acct='));
+  assert.equal(d.account.email, 'appkund@example.com');
+  assert.equal((await appPost('/api/account/app-ticket', { ticket })).status, 401, 'a ticket works once');
+});
+
+test('the app: a cancelled sign-in comes back to the app, not to the website', async () => {
+  const start = await get('/api/account/oauth/facebook?next=app');
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const back = await get(`/api/account/oauth/facebook/callback?state=${state}`, pick(start, 'oauth'));
+  assert.equal(back.headers.get('location'), 'ichibansushi://auth?login=cancelled');
+});
+
+test('Sign in with Apple: a valid token with our nonce signs in; the same nonce cannot be used twice', async () => {
+  const { nonce } = await (await get('/api/account/apple/nonce')).json();
+  const identityToken = appleToken({ sub: 'apple-001', email: 'x1@privaterelay.appleid.com', email_verified: 'true', nonce });
+  const r = await appPost('/api/account/apple', { identityToken, nonce, givenName: 'Anna', familyName: 'Berg' });
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.ok(d.session.startsWith('acct='));
+  assert.equal(d.account.name, 'Anna Berg');
+  assert.equal((await appPost('/api/account/apple', { identityToken, nonce })).status, 401, 'replay refused');
+  // next time Apple sends no name: same account
+  const n2 = (await (await get('/api/account/apple/nonce')).json()).nonce;
+  const d2 = await (await appPost('/api/account/apple', { identityToken: appleToken({ sub: 'apple-001', nonce: n2 }), nonce: n2 })).json();
+  assert.equal(d2.account.name, 'Anna Berg');
+});
+
+test('Sign in with Apple refuses a forged, foreign or nonce-less token', async () => {
+  const fresh = async () => (await (await get('/api/account/apple/nonce')).json()).nonce;
+  const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+  let n = await fresh();
+  assert.equal((await appPost('/api/account/apple', { identityToken: appleToken({ sub: 'evil', nonce: n }, { key: other }), nonce: n })).status, 401, 'wrong key');
+  n = await fresh();
+  assert.equal((await appPost('/api/account/apple', { identityToken: appleToken({ sub: 'evil', nonce: n, aud: 'com.other.app' }), nonce: n })).status, 401, 'other app');
+  n = await fresh();
+  assert.equal((await appPost('/api/account/apple', { identityToken: appleToken({ sub: 'evil', nonce: n, exp: 1 }), nonce: n })).status, 401, 'expired');
+  assert.equal((await appPost('/api/account/apple', { identityToken: appleToken({ sub: 'evil', nonce: 'made-up' }), nonce: 'made-up' })).status, 401, 'nonce not ours');
 });
