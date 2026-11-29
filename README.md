@@ -80,6 +80,49 @@ git push
 3. Skriv tester i `test/<funktion>.test.js` och ett avsnitt i README som förklarar hur ägaren slår på och använder den.
 4. Lägg till grenen i tabellen ovan — i README på `main`, så att den syns för den som klonar.
 
+## Självbetjäning på skärm (`/kiosk`) — den här grenens funktion
+
+En surfplatta eller annan skärm i restaurangen där gästen beställer och betalar själv. Ingen behöver stå i kassan:
+köket får beställningen, lagar maten och lämnar ut den på numret.
+
+**Så ser det ut för gästen**
+
+1. Väljer **Ta med** (vänster) eller **Äta här** (höger). Momsen följer valet (6 % / 12 %).
+2. Trycker på rätter, ser varukorgen och summan, trycker **Betala**.
+3. Väljer betalsätt (bara de som ägaren har slagit på visas):
+   - **Kort, Apple Pay eller Google Pay:** skärmen visar en QR-kod. Gästen skannar den med mobilkameran och betalar
+     på Stripes sida i sin egen telefon. Skärmen märker själv när betalningen är klar.
+   - **Swish:** skärmen visar en QR-kod där företagets Swish-nummer, exakt belopp och ordernumret redan är ifyllda
+     och låsta. Gästen skannar den i Swish-appen, betalar och trycker **Jag har betalat** på skärmen.
+   - **Betala i kassan:** gästen får sitt nummer direkt och betalar hos personalen.
+4. Får sitt **könummer** stort på skärmen och kan skriva ut en nummerlapp.
+
+**Slå på den (ägaren, en gång)**
+
+1. Onlinebetalning (Stripe) ska vara inkopplad — se avsnittet ”Stripe” — om gästerna ska kunna betala med kort.
+2. För Swish: fyll i företagets Swish-nummer under `/admin` → Inställningar → Företag.
+3. `/admin` → **Självbetjäning**: kryssa i de betalsätt som ska finnas.
+4. På surfplattan som gästerna ska använda: logga in på `/admin`, öppna **Självbetjäning** och tryck
+   **Starta på den här skärmen** (två tryck). Plattan loggas då ut ur översikten och visar bara beställningsskärmen.
+5. Lägg sidan på hemskärmen och slå på *Guidad åtkomst* (iPad: Inställningar → Hjälpmedel) så att gästen inte kan lämna den.
+
+**Stänga av:** `/admin` → Självbetjäning → **Stäng av alla skärmar**. Alla startade skärmar slutar ta emot beställningar.
+
+**Vad personalen behöver veta**
+
+- En beställning som betalas med kort/Apple Pay/Google Pay kommer till köket **först när den är betald**.
+- En **Swish**-beställning kommer till köket märkt ”kontrollera Swish”: Swish meddelar inte systemet när pengarna
+  kommit. Titta i företagets Swish-app (beloppet och ”Order 012” står i meddelandet) och markera ordern som betald.
+  Automatisk bekräftelse kräver avtalet Swish Handel (se avsnittet ”Swish”).
+- En beställning med **Betala i kassan** kommer direkt, obetald; ta betalt och markera den som betald i Kassa.
+- QR-koden gäller i fem minuter. Avbryter gästen eller går tiden ut makuleras beställningen och betalsidan stängs.
+- Skärmen rensar sig själv efter 90 sekunder utan tryck, så nästa gäst börjar från början.
+
+**Det här ingår inte (än):** rabattkoder, dricks, presentkort och bonus på skärmen; bordsnummer för Äta här.
+
+**Filer:** `server/modules/kiosk.js` (server), `public/kiosk.html` + `public/js/kiosk.js` (skärmen),
+`public/js/qr.js` (QR-koder utan beroenden), `admin/kiosk.js` (fliken i köksappen), `test/kiosk.test.js`.
+
 ## Kör lokalt
 
 ```bash

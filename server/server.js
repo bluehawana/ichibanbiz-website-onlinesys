@@ -367,11 +367,12 @@ function emit(ev, ...args) { for (const fn of listeners[ev] || []) { try { const
 const services = {}; // modules publish helpers for each other here, looked up at call time: services.pricing, services.account, ...
 
 // ---------------------------------------------------------------- stripe (plain REST — no SDK)
+const STRIPE_API = new URL(process.env.STRIPE_API_URL || 'https://api.stripe.com'); // another address only in the tests
 function stripeRequest(method, apiPath, formParams, extraHeaders) {
   return new Promise((resolve, reject) => {
     const body = formParams ? new URLSearchParams(formParams).toString() : '';
-    const req = https.request({
-      hostname: 'api.stripe.com', path: apiPath, method,
+    const req = (STRIPE_API.protocol === 'http:' ? http : https).request({
+      hostname: STRIPE_API.hostname, port: STRIPE_API.port || undefined, path: apiPath, method,
       headers: {
         Authorization: 'Bearer ' + STRIPE_SECRET_KEY,
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -439,11 +440,17 @@ async function createCheckoutSession(order, origin = BASE_URL, idempotencyKey) {
 
 // Webhook-independent safety net: ask Stripe directly about a pending order.
 // Even if the webhook never arrives, a paid order becomes visible to the kitchen.
+// an order placed without an email (self-service screen) takes the one the customer typed on the payment page
+function adoptPayerEmail(o, session) {
+  const email = session && session.customer_details && session.customer_details.email;
+  if (o && o.customer && !o.customer.email && email) o.customer.email = sanitizeStr(email, 120);
+}
 async function reconcileOrder(o) {
   if (!o || o.paid || !o.stripeSessionId) return;
   try {
     const session = await stripeRequest('GET', `/v1/checkout/sessions/${o.stripeSessionId}`);
     if (session.payment_status === 'paid') {
+      adoptPayerEmail(o, session);
       markOrderPaid(o.id, session.payment_intent);
     } else if (session.status === 'expired' && o.status === 'pending_payment') {
       o.status = 'cancelled';
@@ -1022,6 +1029,7 @@ const ctx = {
   saveOrders() { saveJson('orders.json', orders); }, saveReservations() { saveJson('reservations.json', reservations); }, saveSettings() { saveJson('settings.json', settings); },
   get MENU() { return MENU; }, ITEM_INDEX, ov, publicMenu, publicAdminOrder, publicCustomerOrder, nextOrderNumber, markOrderPaid, cancelLinkedReservation,
   openHours, orderHours, closedDay, closureFor, pickupSlots, bookingSlots, buildLines, payable, priceParts, HOURS, ORDER_HOURS, receiptHtml, receiptUrl,
+  createCheckoutSession, reconcileOrder,
 };
 const modules = [];
 const MODULE_DIR = path.join(__dirname, 'modules');
@@ -1145,7 +1153,7 @@ const server = http.createServer(async (req, res) => {
       if (event.type === 'checkout.session.completed') {
         const obj = event.data && event.data.object;
         const orderId = obj && obj.metadata && obj.metadata.order_id;
-        if (orderId) markOrderPaid(orderId, obj.payment_intent);
+        if (orderId) { adoptPayerEmail(orders.find((x) => x.id === orderId), obj); markOrderPaid(orderId, obj.payment_intent); }
       }
       if (event.type === 'checkout.session.expired') {
         const orderId = event.data && event.data.object && event.data.object.metadata && event.data.object.metadata.order_id;

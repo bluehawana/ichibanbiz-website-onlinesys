@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="sv" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="google" content="notranslate">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Ichiban Sushi — beställ här</title>
+<link rel="icon" type="image/png" href="/assets/img/site/favicon.png">
+<link rel="apple-touch-icon" href="/assets/img/site/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  body { font-size: 18px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; }
+  .screen.on { display: flex; }
+
+  /* ---- start: two halves */
+  #s-start .brand { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: max(16px, env(safe-area-inset-top)) 16px .5rem; }
+  #s-start .brand img { height: auto; width: min(52vw, 380px); }
+  #s-start h1 { text-align: center; font-size: clamp(1.5rem, 3.4vw, 2.4rem); margin: .2rem 1rem 1rem; }
+  .halves { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 14px max(14px, env(safe-area-inset-bottom)); min-height: 0; }
+  .half { border: 1px solid var(--line); border-radius: 22px; background: var(--bg-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem; padding: 1rem; text-align: center; }
+  .half:active { transform: scale(.985); }
+  .half .ico { font-size: clamp(3.2rem, 10vw, 6.5rem); line-height: 1; }
+  .half b { font-family: var(--font-display); font-size: clamp(1.7rem, 4.6vw, 3.2rem); font-weight: 400; }
+  .half span { color: var(--ink-dim); font-size: clamp(.95rem, 1.8vw, 1.25rem); }
+  .half.eat { background: var(--aka); border-color: var(--aka); }
+  .half.eat span { color: #f7dcd6; }
+  @media (orientation: portrait) and (max-width: 700px) { .halves { grid-template-columns: 1fr; } }
+  .notice { margin: auto; max-width: 34rem; text-align: center; padding: 2rem; }
+  .notice h2 { font-size: 1.6rem; margin-bottom: .8rem; }
+
+  /* ---- menu + cart */
+  .top { display: flex; align-items: center; gap: .7rem; padding: max(10px, env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid var(--line); background: var(--bg-raise); }
+  .top .mode { font-weight: 700; padding: .45rem .9rem; border-radius: 999px; background: var(--aka); }
+  .top .spacer { flex: 1; }
+  .pill { background: none; border: 1px solid var(--line); border-radius: 999px; padding: .55rem 1rem; font-weight: 700; color: var(--ink-dim); white-space: nowrap; }
+  .cats { display: flex; gap: .5rem; overflow-x: auto; padding: 10px 14px; border-bottom: 1px solid var(--line); scrollbar-width: none; flex: none; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cats button { flex: none; background: var(--bg-card); border: 1px solid var(--line); border-radius: 999px; padding: .6rem 1.05rem; font-weight: 600; white-space: nowrap; }
+  .cats button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .work { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 30vw, 380px); min-height: 0; }
+  .grid { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: max-content; gap: 12px; align-content: start; }
+  .dish { background: var(--bg-card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; text-align: left; padding: 0; position: relative; }
+  .dish img, .dish .noimg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--bg-raise); display: block; }
+  .dish .noimg { display: grid; place-items: center; color: var(--ink-faint); font-family: var(--font-display); font-size: 2rem; }
+  .dish .b { padding: .65rem .75rem .8rem; display: grid; gap: .25rem; }
+  .dish .n { font-weight: 700; line-height: 1.25; }
+  .dish .d { color: var(--ink-faint); font-size: .82rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .dish .p { font-family: var(--font-display); font-size: 1.15rem; }
+  .dish .p s { color: var(--ink-faint); font-size: .85em; margin-right: .3rem; }
+  .dish .q { position: absolute; top: 8px; right: 8px; min-width: 2rem; height: 2rem; border-radius: 999px; background: var(--aka); display: grid; place-items: center; font-weight: 800; padding: 0 .5rem; }
+  .dish.out { opacity: .45; }
+  .dish .outb { position: absolute; top: 8px; left: 8px; background: #000a; border-radius: 8px; padding: .2rem .55rem; font-weight: 700; font-size: .85rem; }
+  .cart { border-left: 1px solid var(--line); background: var(--bg-raise); display: flex; flex-direction: column; min-height: 0; }
+  .cart h2 { font-size: 1.2rem; padding: 14px 14px 6px; }
+  .lines { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px; }
+  .line { display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; padding: .65rem 0; border-bottom: 1px solid var(--line); align-items: center; }
+  .line .nm { font-weight: 600; line-height: 1.25; } .line .opt { color: var(--ink-faint); font-size: .85rem; }
+  .line .sum { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .step { display: inline-flex; align-items: center; gap: .55rem; }
+  .step button { width: 2.5rem; height: 2.5rem; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-card); font-size: 1.3rem; font-weight: 700; line-height: 1; }
+  .empty { color: var(--ink-faint); padding: 1.2rem 0; }
+  .foot { padding: 12px 14px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); display: grid; gap: .6rem; }
+  .tot { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.25rem; font-weight: 700; }
+  .vat { color: var(--ink-faint); font-size: .85rem; }
+  .big { width: 100%; padding: 1.05rem 1rem; border-radius: 16px; border: none; background: var(--aka); color: #fff; font-size: 1.25rem; font-weight: 800; }
+  .big:disabled { opacity: .4; }
+  .big.ghost { background: none; border: 1px solid var(--line); color: var(--ink); font-weight: 700; }
+  .big.light { background: var(--ink); color: var(--bg); }
+  .big.swish { background: #fff; color: #111; }
+  @media (max-width: 760px) {
+    .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+    .cart { border-left: none; border-top: 1px solid var(--line); max-height: 46vh; }
+    .cart h2 { display: none; } .lines { max-height: 22vh; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  }
+
+  /* ---- centred screens: pay choice, QR, done */
+  .center { margin: auto; width: min(92vw, 640px); text-align: center; display: grid; gap: 1rem; padding: 1.2rem; max-height: 100%; overflow-y: auto; }
+  .center h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
+  .center p { color: var(--ink-dim); }
+  .choices { display: grid; gap: .8rem; }
+  .name { font: inherit; font-size: 1.15rem; padding: .9rem 1rem; border-radius: 14px; border: 1px solid var(--line); background: var(--bg-card); color: var(--ink); width: 100%; text-align: center; -webkit-user-select: text; user-select: text; }
+  .qr { background: #fff; border-radius: 22px; padding: 14px; width: min(64vh, 82vw, 420px); margin: 0 auto; }
+  .qr svg { display: block; width: 100%; height: auto; }
+  .amount { font-family: var(--font-display); font-size: 2rem; }
+  .count { color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .num { font-family: var(--font-display); font-size: clamp(6rem, 26vw, 13rem); line-height: 1; color: var(--gold); }
+  .err { color: #ff9a8f; min-height: 1.4em; }
+  .overlay { position: fixed; inset: 0; background: #000b; display: none; place-items: center; z-index: 20; padding: 1rem; }
+  .overlay.on { display: grid; }
+  .sheet { background: var(--bg-card); border: 1px solid var(--line); border-radius: 20px; padding: 1.2rem; width: min(92vw, 440px); display: grid; gap: .7rem; text-align: center; }
+
+  /* ---- printed number slip */
+  #slip { display: none; }
+  @media print {
+    body > *:not(#slip) { display: none !important; }
+    html, body { background: #fff; color: #000; overflow: visible; height: auto; }
+    #slip { display: block; font-family: system-ui, sans-serif; text-align: center; padding: 6mm 2mm; width: 72mm; margin: 0 auto; }
+    #slip .n { font-size: 30mm; font-weight: 800; line-height: 1; margin: 3mm 0; }
+    #slip table { width: 100%; border-collapse: collapse; font-size: 3.6mm; text-align: left; margin-top: 3mm; }
+    #slip td { padding: .6mm 0; } #slip td:last-child { text-align: right; white-space: nowrap; }
+    #slip .t { font-weight: 700; border-top: .3mm solid #000; }
+    @page { margin: 0; size: 80mm auto; }
+  }
+</style>
+</head>
+<body>
+<!-- 1. take away or eat here -->
+<section class="screen on" id="s-start">
+  <div class="brand"><img src="/assets/img/site/wordmark-chalk-wide.png" alt="Ichiban Sushi"><button class="pill" data-lang></button></div>
+  <h1 data-t="start.h"></h1>
+  <div class="halves" id="halves">
+    <button class="half take" data-mode="pickup"><span class="ico" aria-hidden="true">🥡</span><b data-t="take"></b><span data-t="take.sub"></span></button>
+    <button class="half eat" data-mode="dinein"><span class="ico" aria-hidden="true">🍣</span><b data-t="eat"></b><span data-t="eat.sub"></span></button>
+  </div>
+  <div class="notice" id="notice" hidden><h2 id="notice-h"></h2><p id="notice-p"></p></div>
+</section>
+
+<!-- 2. menu and cart -->
+<section class="screen" id="s-menu">
+  <div class="top"><button class="pill" id="restart" data-t="restart"></button><span class="mode" id="mode"></span><span class="spacer"></span><button class="pill" data-lang></button></div>
+  <div class="cats" id="cats"></div>
+  <div class="work">
+    <div class="grid" id="grid"></div>
+    <aside class="cart">
+      <h2 data-t="cart"></h2>
+      <div class="lines" id="lines"></div>
+      <div class="foot">
+        <div><div class="tot"><span data-t="total"></span><span id="total">0 kr</span></div><div class="vat" id="vat"></div></div>
+        <button class="big" id="to-pay" disabled data-t="pay"></button>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- 3. how to pay -->
+<section class="screen" id="s-pay">
+  <div class="center">
+    <h2 data-t="pay.h"></h2>
+    <div class="amount" id="pay-amount"></div>
+    <input class="name" id="name" maxlength="40" autocomplete="off" autocapitalize="words">
+    <div class="choices">
+      <button class="big" id="pay-phone" data-t="pay.phone"></button>
+      <button class="big swish" id="pay-swish" data-t="pay.swish"></button>
+      <button class="big light" id="pay-counter" data-t="pay.counter"></button>
+      <button class="big ghost" id="pay-back" data-t="back"></button>
+    </div>
+    <div class="err" id="pay-err" role="alert"></div>
+  </div>
+</section>
+
+<!-- 4. scan and pay -->
+<section class="screen" id="s-qr">
+  <div class="center">
+    <h2 id="qr-h"></h2>
+    <p id="qr-p"></p>
+    <div class="qr" id="qr"></div>
+    <div class="amount" id="qr-amount"></div>
+    <div class="count" id="qr-count"></div>
+    <button class="big" id="qr-swished" data-t="swished" hidden></button>
+    <button class="big ghost" id="qr-cancel" data-t="cancel"></button>
+  </div>
+</section>
+
+<!-- 5. done: the waiting number -->
+<section class="screen" id="s-done">
+  <div class="center">
+    <h2 id="done-h"></h2>
+    <div class="num" id="done-num"></div>
+    <p id="done-p"></p>
+    <button class="big light" id="print" data-t="print"></button>
+    <button class="big ghost" id="done-new" data-t="done.new"></button>
+  </div>
+</section>
+
+<div class="overlay" id="opt"><div class="sheet"><h3 id="opt-h"></h3><div class="choices" id="opt-list"></div><button class="big ghost" id="opt-x" data-t="cancel"></button></div></div>
+<div class="overlay" id="idle"><div class="sheet"><h3 data-t="idle.h"></h3><p class="vat" id="idle-c"></p><button class="big" id="idle-stay" data-t="idle.stay"></button><button class="big ghost" id="idle-go" data-t="restart"></button></div></div>
+<div id="slip"></div>
+
+<script src="/js/qr.js"></script>
+<script src="/js/kiosk.js"></script>
+</body>
+</html>
