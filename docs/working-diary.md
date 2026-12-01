@@ -598,3 +598,32 @@ who works there, each person with their own login.
 - **Also on TestFlight:** iOS build 2 with Sign in with Apple, Google and Facebook (server side: 589d533).
 - **Still open:** App Store listing for Ichibangbg (texts, screenshots taken: iPhone 6.9" and iPad 13", sv + en;
   review info), the staff app's Unlisted request, and sending the Play release for review (owner's click).
+
+## 2026-12-01 — App Review notes; the customer app gets a welcome screen, layouts for the iPhone Duo, "Dagens tips"
+
+- **App Store review (Guideline 2.1, information needed):** notes for the resubmission written in
+  `ichiban-apps/store/app-review-notes-ios.txt` (purpose and audience, review login, account deletion, no
+  user content, physical goods paid with Stripe, services used, Sweden only). Pay at the restaurant stays off
+  (the till is tied to PayPal); no coupons or gift cards for now: the code field is hidden in the app.
+  Still to do by hand: screen recording on a real iPhone, review email/code filled in, upload build 4
+  (run `npx expo prebuild --clean` first so the native project says build 4).
+- **Customer app, welcome screen (Hem):** hero photo, "Bästa sushin nära Liseberg", Beställ / Boka bord, a quiet
+  "★ 4.5 på Google" (fixed in the app, keep it in step with Maps), today's hours, directions, phone, house
+  favourites. Swedish by default; SV | EN on the welcome screen. Line icons in the tab bar.
+- **"Dagens tips" for Liseberg hotel and arena guests**, in the app and on the home page: the date, Gothenburg
+  weather now (Open-Meteo, only the restaurant's position is sent) with advice for rain / cold / dry, the tram
+  stop, and one tip a day in turn (six true ones: order before a show, veg/vegan/gluten-free marked, kids' sushi,
+  egen kombo, festmeny, booking). Shown on the first open of each day; × closes it until tomorrow; a
+  "Liseberg-tips" line brings it back.
+- **Layouts by window width (600 pt):** phones and the Duo folded keep bottom tabs; the Duo open and iPads get a
+  side rail, home photo left / details right, a menu grid with the cart beside it, dish, checkout and booking
+  side by side, orders in two columns. One style on every screen (serif headings, gold rules, square buttons).
+- **Photos:** dish photos shown whole at their own shape (mostly 4:3, some 3:4) with a blurred fill instead of
+  black bars; the menu grid is 4:3; photos run to the screen edge on wide screens.
+- **Website:** English filled in where pages stayed Swedish in English mode (account, contact, gift cards,
+  loading lines, tab titles); Swedish unless EN is chosen.
+- **Accessibility:** each dish's "+" is its own button for VoiceOver; prices on buttons keep their case.
+- **Checked:** typecheck, tests and expo-doctor (app); 108 tests (site); screens on the iPhone 18 Pro Max, the
+  iPhone Duo folded and open (home), and an iPad mini for the other wide screens, on simulators with leaf.
+- **Not yet checked:** the other screens on the Duo open (taps from the command line do not reach it); the site's
+  daily card in a browser; the app's server error messages are still Swedish in English mode.

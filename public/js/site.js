@@ -187,14 +187,53 @@
 (function () {
   const box = document.getElementById('visit-weather');
   if (!box) return;
-  // closed by the visitor: the whole section goes, so the favourites move up; it comes back after 30 days
-  const KEY = 'ichiban-visit-hidden', section = box.closest('section');
-  let hiddenAt = 0;
-  try { hiddenAt = Number(localStorage.getItem(KEY)) || 0; } catch {}
-  if (hiddenAt && Date.now() - hiddenAt < 30 * 86400000) { section.hidden = true; return; }
+  // "Dagens tips": shown on the first visit of each day; × puts it away until tomorrow, when it comes back with new tips
+  const section = box.closest('section');
+  const KEY = 'ichiban-visit-closed-on';
+  const d0 = new Date();
+  const today = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+  let closedOn = '';
+  try { closedOn = localStorage.getItem(KEY) || ''; } catch {}
+  // one tip a day, in turn: only things that are true of the restaurant and the area (same list as the app)
+  const TIPS = [
+    ['🎵', 'Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 30 minuter.', 'Off to a concert or event? Order now and pick it up on your way — ready in about 30 minutes.'],
+    ['🌱', 'Vegetariskt, veganskt och glutenfritt är tydligt märkt i menyn.', 'Vegetarian, vegan and gluten-free dishes are clearly marked on the menu.'],
+    ['🎠', 'Med barn efter en dag på Liseberg? Vi har barnsushi i menyn.', "With children after a day at Liseberg? We have kids' sushi on the menu."],
+    ['🍣', 'Egen kombo: välj själv vilka bitar du vill ha.', 'Build your own combo: choose exactly the pieces you like.'],
+    ['🎉', 'Många i sällskapet? Vår festmeny finns i menyn — och är ni fler än 8, ring oss på 031-83 17 86.', 'A big group? Our party platter is on the menu — and for more than 8 guests, call us on 031-83 17 86.'],
+    ['🍽️', 'Ät hos oss eller ta med — boka bord direkt på hemsidan.', 'Dine with us or take away — book a table right here on the website.'],
+  ];
+  const dayOfYear = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 86400000);
+  const tip = TIPS[dayOfYear % TIPS.length];
+  const hoursEl = document.getElementById('today-hours');
+  function renderDaily() {
+    const en = window.I18N && window.I18N.lang === 'en';
+    const date = d0.toLocaleDateString(en ? 'en-GB' : 'sv-SE', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '');
+    document.getElementById('visit-kicker').textContent = (en ? "Today's tips · " : 'Dagens tips · ') + date;
+    const t = document.querySelector('#visit-tip span:last-child'); t.textContent = en ? tip[2] : tip[1];
+    document.querySelector('#visit-tip span:first-child').textContent = tip[0];
+    const h = hoursEl && hoursEl.textContent.trim(), li = document.getElementById('visit-hours');
+    // today's hours are already in the hero; the card only speaks up on a closed day
+    if (h && !/\d/.test(h)) { li.lastElementChild.textContent = en ? 'We are closed today — welcome back tomorrow.' : 'Vi har stängt idag — välkommen tillbaka i morgon.'; li.hidden = false; } else li.hidden = true;
+  }
+  renderDaily();
+  if (window.I18N) window.I18N.onChange(renderDaily);
+  if (hoursEl) new MutationObserver(renderDaily).observe(hoursEl, { childList: true, characterData: true, subtree: true });
+  // closed: one quiet line in its place brings it back
+  const again = document.createElement('div');
+  again.className = 'wrap visit-again-wrap';
+  again.innerHTML = '<button type="button" class="visit-again">📍 <span>Liseberg-tips</span> ▾</button>';
+  section.after(again);
+  const setHidden = (h) => { section.hidden = h; again.hidden = !h; };
+  setHidden(closedOn === today);
+  again.querySelector('button').addEventListener('click', () => { setHidden(false); try { localStorage.removeItem(KEY); } catch {} });
   const close = document.getElementById('visit-close');
-  if (close) close.addEventListener('click', () => { section.hidden = true; try { localStorage.setItem(KEY, String(Date.now())); } catch {} });
-  const labelClose = () => { if (close) close.setAttribute('aria-label', window.I18N && window.I18N.lang === 'en' ? 'Hide this card' : 'Dölj kortet'); };
+  if (close) close.addEventListener('click', () => { setHidden(true); try { localStorage.setItem(KEY, today); } catch {} });
+  const labelClose = () => {
+    const en = window.I18N && window.I18N.lang === 'en';
+    if (close) close.setAttribute('aria-label', en ? 'Hide this card' : 'Dölj kortet');
+    again.querySelector('span').textContent = en ? 'Liseberg tips' : 'Liseberg-tips';
+  };
   labelClose(); if (window.I18N) window.I18N.onChange(labelClose);
   const URL = 'https://api.open-meteo.com/v1/forecast?latitude=57.698&longitude=11.985&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_hours=3&timezone=Europe%2FStockholm';
   // WMO weather codes, folded into the few that matter for a walk to dinner
@@ -209,7 +248,9 @@
     document.getElementById('visit-temp').textContent = w.temp + '°';
     document.getElementById('visit-sky').textContent = en ? eng : sv;
     document.getElementById('visit-hint').textContent = (en ? 'Gothenburg now · ' : 'Göteborg just nu · ')
-      + (w.rain >= 50 ? (en ? 'Rain on the way — bring an umbrella.' : 'Regn på väg — ta med paraply.') : (en ? 'Dry for the next few hours.' : 'Uppehåll de närmaste timmarna.'));
+      + (w.rain >= 50 ? (en ? 'Rain on the way — bring an umbrella, or order ahead and pick up on your way.' : 'Regn på väg — ta med paraply, eller beställ och hämta på vägen.')
+        : w.temp <= 5 ? (en ? 'Chilly out — our hot dishes will warm you up.' : 'Kyligt ute — våra varmrätter värmer.')
+        : (en ? 'Dry for the next few hours — a nice walk here.' : 'Uppehåll de närmaste timmarna — en fin promenad hit.'));
     box.hidden = false;
   }
   fetch(URL).then((r) => r.json()).then((d) => {

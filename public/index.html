@@ -59,7 +59,7 @@
     <div class="wrap">
       <div class="visit">
         <div class="visit-head">
-          <p class="kicker">Nära Liseberg</p>
+          <p class="kicker" id="visit-kicker">Nära Liseberg</p>
           <h2>Besöker du Liseberg?</h2>
           <button type="button" class="visit-close" id="visit-close" aria-label="Dölj kortet">×</button>
         </div>
@@ -68,8 +68,10 @@
           <div><b id="visit-temp"></b> <span id="visit-sky"></span><br><small id="visit-hint"></small></div>
         </div>
         <ul class="visit-list">
+          <li id="visit-hours" hidden><span aria-hidden="true">🕰️</span><span></span></li>
           <li><span aria-hidden="true">🚋</span>Spårvagn till Getebergsäng — 2 minuters promenad. Nära Liseberg och World of Volvo.</li>
-          <li><span aria-hidden="true">🎵</span>Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 30 minuter.</li>
+          <!-- the tip of the day: filled in by site.js, a different one each day; this one shows without JavaScript -->
+          <li class="visit-tip" id="visit-tip"><span aria-hidden="true">🎵</span><span>Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 30 minuter.</span></li>
         </ul>
         <div class="visit-actions">
           <a class="btn btn-ghost" href="https://www.google.com/maps/dir/?api=1&amp;destination=S%C3%B6dra+V%C3%A4gen+91+G%C3%B6teborg&amp;travelmode=walking" target="_blank" rel="noopener">Gå hit</a>
