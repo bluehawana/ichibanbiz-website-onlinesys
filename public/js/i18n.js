@@ -101,7 +101,7 @@
     'Radera mitt konto': 'Delete my account',
     'Presentkort säljs just nu i restaurangen — fråga i kassan, eller ring oss på': 'Gift cards are sold in the restaurant for now — ask at the counter, or call us on',
     '一番 · いちばん — »DEN BÄSTA«': '一番 · いちばん — »THE BEST«',
-    'Besöker du Liseberg?': 'Visiting Liseberg?', 'Gå hit': 'Walk here', 'Beställ i förväg': 'Order ahead',
+    'Besöker du Liseberg?': 'Visiting Liseberg?', 'Dölj kortet': 'Hide this card', 'Gå hit': 'Walk here', 'Beställ i förväg': 'Order ahead',
     'Spårvagn till Getebergsäng — 2 minuters promenad. Nära Liseberg och World of Volvo.': 'Tram to Getebergsäng — a 2-minute walk. Close to Liseberg and World of Volvo.',
     'Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 30 minuter.': 'Off to a concert or event? Order now and pick it up on your way — ready in about 30 minutes.',
     'Se hela menyn': 'View full menu', 'Öppet idag': 'Open today', 'Adress': 'Address', 'Telefon': 'Phone',

@@ -187,6 +187,15 @@
 (function () {
   const box = document.getElementById('visit-weather');
   if (!box) return;
+  // closed by the visitor: the whole section goes, so the favourites move up; it comes back after 30 days
+  const KEY = 'ichiban-visit-hidden', section = box.closest('section');
+  let hiddenAt = 0;
+  try { hiddenAt = Number(localStorage.getItem(KEY)) || 0; } catch {}
+  if (hiddenAt && Date.now() - hiddenAt < 30 * 86400000) { section.hidden = true; return; }
+  const close = document.getElementById('visit-close');
+  if (close) close.addEventListener('click', () => { section.hidden = true; try { localStorage.setItem(KEY, String(Date.now())); } catch {} });
+  const labelClose = () => { if (close) close.setAttribute('aria-label', window.I18N && window.I18N.lang === 'en' ? 'Hide this card' : 'Dölj kortet'); };
+  labelClose(); if (window.I18N) window.I18N.onChange(labelClose);
   const URL = 'https://api.open-meteo.com/v1/forecast?latitude=57.698&longitude=11.985&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_hours=3&timezone=Europe%2FStockholm';
   // WMO weather codes, folded into the few that matter for a walk to dinner
   const sky = (c) => c === 0 ? ['☀️', 'Klart', 'Clear'] : c <= 2 ? ['⛅', 'Lätt molnigt', 'Partly cloudy'] : c <= 48 ? ['☁️', 'Mulet', 'Cloudy']

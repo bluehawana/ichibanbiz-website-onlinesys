@@ -472,6 +472,9 @@ section.block.tight { padding: 3rem 0; }
 /* ---------------- "Besöker du Liseberg?": weather, the way here, eating before the show ---------------- */
 .visit { border: 1px solid rgba(226,177,60,0.35); background: var(--bg-raise); border-radius: 6px; padding: 1.8rem; display: grid; gap: 1.2rem; max-width: 760px; }
 .visit h2 { margin: 0.2rem 0 0; }
+.visit-head { position: relative; padding-right: 2.6rem; }
+.visit-close { position: absolute; top: -0.4rem; right: -0.5rem; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: transparent; color: var(--ink-faint); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.visit-close:hover { color: var(--ink); background: rgba(240,234,224,0.06); }
 .visit-weather { display: flex; align-items: center; gap: 1rem; padding-bottom: 1.1rem; border-bottom: 1px solid var(--line); color: var(--ink-dim); }
 .visit-weather b { color: var(--ink); font-size: 1.5rem; font-weight: 600; }
 .visit-weather small { color: var(--ink-faint); font-size: 0.92rem; }
