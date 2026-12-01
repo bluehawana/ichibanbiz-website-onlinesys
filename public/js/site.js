@@ -181,3 +181,33 @@
     requestAnimationFrame(() => { box.classList.add('show'); box.querySelector('.lightbox-ok').focus(); });
   }
 })();
+
+// "Besöker du Liseberg?" on the home page: Göteborg's weather now, from Open-Meteo (free, no key).
+// It is only told the restaurant's position, never the visitor's. No answer: the weather line stays hidden.
+(function () {
+  const box = document.getElementById('visit-weather');
+  if (!box) return;
+  const URL = 'https://api.open-meteo.com/v1/forecast?latitude=57.698&longitude=11.985&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_hours=3&timezone=Europe%2FStockholm';
+  // WMO weather codes, folded into the few that matter for a walk to dinner
+  const sky = (c) => c === 0 ? ['☀️', 'Klart', 'Clear'] : c <= 2 ? ['⛅', 'Lätt molnigt', 'Partly cloudy'] : c <= 48 ? ['☁️', 'Mulet', 'Cloudy']
+    : (c <= 67 || (c >= 80 && c <= 82)) ? ['🌧️', 'Regn', 'Rain'] : (c <= 77 || c === 85 || c === 86) ? ['❄️', 'Snö', 'Snow'] : ['⛈️', 'Åska', 'Thunder'];
+  let w = null;
+  function render() {
+    if (!w) return;
+    const en = window.I18N && window.I18N.lang === 'en';
+    const [icon, sv, eng] = sky(w.code);
+    document.getElementById('visit-icon').textContent = icon;
+    document.getElementById('visit-temp').textContent = w.temp + '°';
+    document.getElementById('visit-sky').textContent = en ? eng : sv;
+    document.getElementById('visit-hint').textContent = (en ? 'Gothenburg now · ' : 'Göteborg just nu · ')
+      + (w.rain >= 50 ? (en ? 'Rain on the way — bring an umbrella.' : 'Regn på väg — ta med paraply.') : (en ? 'Dry for the next few hours.' : 'Uppehåll de närmaste timmarna.'));
+    box.hidden = false;
+  }
+  fetch(URL).then((r) => r.json()).then((d) => {
+    if (!d || !d.current || typeof d.current.temperature_2m !== 'number') return;
+    const probs = ((d.hourly && d.hourly.precipitation_probability) || []).filter((x) => typeof x === 'number');
+    w = { temp: Math.round(d.current.temperature_2m), code: d.current.weather_code == null ? 3 : d.current.weather_code, rain: probs.length ? Math.max(...probs) : 0 };
+    render();
+  }).catch(() => {});
+  if (window.I18N) window.I18N.onChange(render);
+})();

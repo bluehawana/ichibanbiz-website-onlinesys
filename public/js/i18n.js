@@ -34,6 +34,76 @@
     'Integritetspolicy': 'Privacy policy', 'Till startsidan': 'Back to start',
     // hero & home
     'Bästa sushin nära Liseberg': 'The best sushi near Liseberg',
+    // filled in so no page shows Swedish in English mode
+    'Ichiban Sushi Göteborg — sushi, poké bowls, bibimbap & dumplings': 'Ichiban Sushi Gothenburg — sushi, poké bowls, bibimbap & dumplings',
+    'Meny — Ichiban Sushi Göteborg': 'Menu — Ichiban Sushi Gothenburg',
+    'Beställ avhämtning — Ichiban Sushi Göteborg': 'Order pickup — Ichiban Sushi Gothenburg',
+    'Boka bord — Ichiban Sushi Göteborg': 'Book a table — Ichiban Sushi Gothenburg',
+    'Om oss — Ichiban Sushi Göteborg': 'About us — Ichiban Sushi Gothenburg',
+    'Kontakt — Ichiban Sushi Göteborg': 'Contact — Ichiban Sushi Gothenburg',
+    'Mitt konto — Ichiban Sushi Göteborg': 'My account — Ichiban Sushi Gothenburg',
+    'Presentkort — Ichiban Sushi Göteborg': 'Gift cards — Ichiban Sushi Gothenburg',
+    'Din beställning — Ichiban Sushi': 'Your order — Ichiban Sushi',
+    'Ichiban Sushi · Södra Vägen 91, Göteborg ·': 'Ichiban Sushi · Södra Vägen 91, Gothenburg ·',
+    'Ichiban Sushi · Södra Vägen 91, Göteborg': 'Ichiban Sushi · Södra Vägen 91, Gothenburg',
+    'Ichiban Sushi · Org. Göteborg': 'Ichiban Sushi · Org. Gothenburg',
+    'integritetspolicy': 'privacy policy',
+    'Har du beställt förut? Logga in så fylls dina uppgifter i:': 'Ordered before? Sign in and your details are filled in:',
+    'Kort · Apple Pay · Google Pay': 'Card · Apple Pay · Google Pay',
+    'Laddar tider …': 'Loading times …',
+    'Hämtar din beställning …': 'Loading your order …',
+    'Hör av dig till oss': 'Get in touch',
+    'Frågor om catering, större sällskap, allergier eller något annat? Skriv några rader så svarar vi så snart vi kan. Brådskande ärenden — ring oss.': 'Questions about catering, larger groups, allergies or anything else? Write a few lines and we will answer as soon as we can. Anything urgent — call us.',
+    'Skicka ett meddelande': 'Send a message',
+    'Ämne': 'Subject',
+    'Skicka meddelande': 'Send message',
+    'Vi använder dina uppgifter bara för att svara på ditt meddelande. Läs mer i vår': 'We only use your details to answer your message. Read more in our',
+    'Nyheter från Ichiban': 'News from Ichiban',
+    'Få veta först om nya rätter och erbjudanden. Högst något mejl i månaden — avsluta när du vill.': 'Be the first to hear about new dishes and offers. At most an email or so a month — unsubscribe any time.',
+    'Prenumerera': 'Subscribe',
+    'Ditt konto hos Ichiban': 'Your Ichiban account',
+    'Spara dina uppgifter, se tidigare beställningar och beställ favoriterna igen med ett tryck.': 'Save your details, see past orders and reorder your favourites with one tap.',
+    'Fortsätt med Google': 'Continue with Google',
+    'Fortsätt med Facebook': 'Continue with Facebook',
+    'eller med e-post': 'or with email',
+    'Skicka inloggningskod': 'Send sign-in code',
+    'Kod (6 siffror)': 'Code (6 digits)',
+    'Logga in': 'Sign in',
+    'Skicka en ny kod': 'Send a new code',
+    'Annan adress': 'Another address',
+    'Inget nytt lösenord att komma ihåg. Telefonnummer och e-post fyller du i när du beställer.': 'No new password to remember. You fill in your phone number and email when you order.',
+    'Skapa konto': 'Create account',
+    'Lösenord': 'Password',
+    'Glömt lösenordet?': 'Forgot your password?',
+    'Lösenord (minst 8 tecken)': 'Password (at least 8 characters)',
+    'Ja tack, skicka nyheter och erbjudanden via e-post. Du kan avsluta när du vill.': 'Yes please, email me news and offers. You can unsubscribe any time.',
+    'Vi sparar bara det som behövs för dina beställningar. Läs mer i vår': 'We only keep what your orders need. Read more in our',
+    'Skriv din e-postadress så skickar vi en länk där du väljer ett nytt lösenord.': 'Enter your email address and we will send a link where you choose a new password.',
+    'Skicka länk': 'Send link',
+    'Tillbaka till inloggning': 'Back to sign-in',
+    'Välj ett nytt lösenord för ditt konto.': 'Choose a new password for your account.',
+    'Spara nytt lösenord': 'Save new password',
+    'Nästan klart!': 'Almost done!',
+    'Lägg till ditt mobilnummer så att vi kan nå dig om din beställning eller bokning. Det fylls i automatiskt nästa gång du beställer.': 'Add your mobile number so we can reach you about your order or booking. It is filled in automatically next time you order.',
+    'Spara och fortsätt': 'Save and continue',
+    'Dina poäng': 'Your points',
+    'poäng': 'points',
+    'Du samlar poäng på dina beställningar och kan använda dem i kassan.': 'You collect points on your orders and can use them at checkout.',
+    'Dina beställningar': 'Your orders',
+    'Dina uppgifter': 'Your details',
+    'Spara': 'Save',
+    'Byt lösenord': 'Change password',
+    'Nuvarande lösenord': 'Current password',
+    'Logga ut': 'Sign out',
+    'Radera kontot': 'Delete account',
+    'Kontot och dina sparade uppgifter tas bort direkt. Kvitton för genomförda köp sparas så länge bokföringslagen kräver.': 'Your account and saved details are removed at once. Receipts for completed purchases are kept as long as Swedish bookkeeping law requires.',
+    'Bekräfta med ditt lösenord': 'Confirm with your password',
+    'Radera mitt konto': 'Delete my account',
+    'Presentkort säljs just nu i restaurangen — fråga i kassan, eller ring oss på': 'Gift cards are sold in the restaurant for now — ask at the counter, or call us on',
+    '一番 · いちばん — »DEN BÄSTA«': '一番 · いちばん — »THE BEST«',
+    'Besöker du Liseberg?': 'Visiting Liseberg?', 'Gå hit': 'Walk here', 'Beställ i förväg': 'Order ahead',
+    'Spårvagn till Getebergsäng — 2 minuters promenad. Nära Liseberg och World of Volvo.': 'Tram to Getebergsäng — a 2-minute walk. Close to Liseberg and World of Volvo.',
+    'Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 30 minuter.': 'Off to a concert or event? Order now and pick it up on your way — ready in about 30 minutes.',
     'Se hela menyn': 'View full menu', 'Öppet idag': 'Open today', 'Adress': 'Address', 'Telefon': 'Phone',
     'Populärast just nu': 'Most popular right now', 'Husets favoriter': 'House favourites',
     'Lax poké': 'Salmon poké', '12 bitar sushi': '12 pieces sushi',
@@ -131,7 +201,8 @@
   };
 
   let lang = 'sv';
-  try { lang = localStorage.getItem('ichiban-lang') || (navigator.language && !navigator.language.startsWith('sv') ? 'en' : 'sv'); } catch {}
+  // Swedish unless the visitor chose English with the SV/EN button (remembered in this browser)
+  try { lang = localStorage.getItem('ichiban-lang') === 'en' ? 'en' : 'sv'; } catch {}
   const listeners = [];
 
   function walkTextNodes(fn) {
@@ -145,6 +216,8 @@
 
   function apply() {
     document.documentElement.lang = lang;
+    if (document.__svTitle === undefined) document.__svTitle = document.title;
+    document.title = lang === 'en' && STRINGS[document.__svTitle] ? STRINGS[document.__svTitle] : document.__svTitle;
     walkTextNodes((n) => {
       if (n.__sv === undefined) n.__sv = n.nodeValue;
       const key = n.__sv.trim();

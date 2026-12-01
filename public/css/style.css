@@ -468,3 +468,14 @@ section.block.tight { padding: 3rem 0; }
 
 /* regular price next to a campaign price */
 .was { color: var(--ink-faint); font-size: 0.85em; font-weight: 400; text-decoration-thickness: 1px; }
+
+/* ---------------- "Besöker du Liseberg?": weather, the way here, eating before the show ---------------- */
+.visit { border: 1px solid rgba(226,177,60,0.35); background: var(--bg-raise); border-radius: 6px; padding: 1.8rem; display: grid; gap: 1.2rem; max-width: 760px; }
+.visit h2 { margin: 0.2rem 0 0; }
+.visit-weather { display: flex; align-items: center; gap: 1rem; padding-bottom: 1.1rem; border-bottom: 1px solid var(--line); color: var(--ink-dim); }
+.visit-weather b { color: var(--ink); font-size: 1.5rem; font-weight: 600; }
+.visit-weather small { color: var(--ink-faint); font-size: 0.92rem; }
+.visit-icon { font-size: 2rem; line-height: 1; }
+.visit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; color: var(--ink-faint); }
+.visit-list li { display: flex; gap: 0.8rem; }
+.visit-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; }
