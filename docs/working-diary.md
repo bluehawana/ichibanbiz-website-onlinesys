@@ -627,3 +627,17 @@ who works there, each person with their own login.
   iPhone Duo folded and open (home), and an iPad mini for the other wide screens, on simulators with leaf.
 - **Not yet checked:** the other screens on the Duo open (taps from the command line do not reach it); the site's
   daily card in a browser; the app's server error messages are still Swedish in English mode.
+
+## 2026-12-01 (cont.) — A warmer line instead of "family-run"; the website checked on phones, tablets, laptops
+
+- **New line, app and website:** "Kvalitet i varje bit och en känsla av att komma hem — sedan 2017." /
+  "Quality in every piece, and a feeling of coming home — since 2017." It replaces "Familjeägd
+  sushirestaurang…" in the website footer (home and menu pages) and sits under the buttons on the app's welcome
+  screen ("sedan 2017" kept together with a no-break space).
+- **App, welcome screen:** the Google rating is gone; the photo takes about half the screen on phones so today's
+  hours, the address and the phone show on the first screen above the tab bar (they were hidden behind it).
+- **Website on every screen size:** every public page loaded in Chrome at 360, 393 (Android), 440 (iPhone),
+  744, 820 (iPad), 1180 (iPad landscape) and 1440 px (laptop), Swedish and English: no sideways scrolling,
+  nothing outside the screen, no too-small tap targets. Dishes go 1 → 2 → 4 columns. Fixed: three short cards
+  ("how to order", About) now stay in one row on tablets instead of 2 + a lone third.
+- **Checked:** app typecheck/tests/expo-doctor; site tests; screens on the iPhone 18 Pro Max and the Duo open.

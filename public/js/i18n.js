@@ -101,6 +101,8 @@
     'Radera mitt konto': 'Delete my account',
     'Presentkort säljs just nu i restaurangen — fråga i kassan, eller ring oss på': 'Gift cards are sold in the restaurant for now — ask at the counter, or call us on',
     '一番 · いちばん — »DEN BÄSTA«': '一番 · いちばん — »THE BEST«',
+    // the footer line (with a no-break space so "sedan 2017" stays together)
+    'Kvalitet i varje bit och en känsla av att komma hem — sedan\u00a02017.': 'Quality in every piece, and a feeling of coming home — since\u00a02017.',
     'Besöker du Liseberg?': 'Visiting Liseberg?', 'Dölj kortet': 'Hide this card', 'Gå hit': 'Walk here', 'Beställ i förväg': 'Order ahead',
     'Spårvagn till Getebergsäng — 2 minuters promenad. Nära Liseberg och World of Volvo.': 'Tram to Getebergsäng — a 2-minute walk. Close to Liseberg and World of Volvo.',
     'Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 30 minuter.': 'Off to a concert or event? Order now and pick it up on your way — ready in about 30 minutes.',
@@ -133,8 +135,6 @@
     'Mån–tor': 'Mon–Thu', 'Fredag': 'Friday', 'Lördag': 'Saturday', 'Söndag': 'Sunday',
     'E-post': 'Email', 'Sidor': 'Pages',
     'Spårvagn till hållplats Getebergsäng — 2 minuters promenad.': 'Tram to Getebergsäng — a 2-minute walk.',
-    'Familjeägd sushirestaurang i Göteborg sedan 2017. Bland stadens fem bästa — enligt våra gäster.': 'Family-run sushi restaurant in Gothenburg since 2017. Among the city\'s top five — according to our guests.',
-    'Familjeägd sushirestaurang i Göteborg sedan 2017.': 'Family-run sushi restaurant in Gothenburg since 2017.',
     'いらっしゃいませ — Välkommen!': 'いらっしゃいませ — Welcome!',
     // menu page
     'Hela vår meny': 'Our full menu', 'Laddar menyn …': 'Loading the menu …',

@@ -240,8 +240,10 @@ section.block.tight { padding: 3rem 0; }
 /* highlight cards (startsida) */
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem; }
-@media (max-width: 900px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 560px) { .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+/* four across → two on tablets → one on phones; three short cards stay in one row until phone width (no lone third card) */
+@media (max-width: 900px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 700px) { .grid-3 { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .grid-4 { grid-template-columns: 1fr; } }
 
 .dish-card {
   background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius);
