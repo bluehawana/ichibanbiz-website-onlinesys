@@ -63,24 +63,21 @@
           <h2>Besöker du Liseberg?</h2>
           <button type="button" class="visit-close" id="visit-close" aria-label="Dölj kortet">×</button>
         </div>
-        <!-- Liseberg today (hours, season, what is running, tonight's shows): filled in by site.js from /api/liseberg -->
-        <div class="visit-weather visit-lb" id="visit-lb" hidden>
+        <!-- Liseberg today, one line (hours, season): filled in by site.js from /api/liseberg; links to Liseberg's calendar -->
+        <a class="visit-weather visit-lb" id="visit-lb" href="https://www.liseberg.se/kalender/" target="_blank" rel="noopener" hidden>
           <span class="visit-icon" id="visit-lb-icon" aria-hidden="true"></span>
-          <div class="visit-lb-body"><b id="visit-lb-main"></b><br><small id="visit-lb-sub"></small>
-            <div class="visit-chips" id="visit-lb-chips"></div>
-            <ul class="visit-events" id="visit-lb-events"></ul>
-            <a class="visit-source" href="https://www.liseberg.se/kalender/" target="_blank" rel="noopener" id="visit-lb-source">Källa: liseberg.se</a>
-          </div>
-        </div>
+          <div><b id="visit-lb-main"></b><br><small id="visit-lb-sub"></small></div>
+          <span class="visit-lb-go" aria-hidden="true">↗</span>
+        </a>
         <div class="visit-weather" id="visit-weather" hidden aria-live="polite">
           <span class="visit-icon" id="visit-icon" aria-hidden="true"></span>
           <div><b id="visit-temp"></b> <span id="visit-sky"></span><br><small id="visit-hint"></small></div>
         </div>
         <ul class="visit-list">
           <li id="visit-hours" hidden><span aria-hidden="true">🕰️</span><span></span></li>
-          <li><span aria-hidden="true">🚋</span>Spårvagn till Getebergsäng — 2 minuters promenad. Nära Liseberg och World of Volvo.</li>
+          <li><span aria-hidden="true">🚋</span>Spårvagn till Liseberg Södra — hållplatsen ligger precis vid oss. Liseberg och Liseberg Grand Curiosa Hotel är ett par minuters promenad bort; från Korsvägen går du hit på cirka 8 minuter.</li>
           <!-- the tip of the day: filled in by site.js, a different one each day; this one shows without JavaScript -->
-          <li class="visit-tip" id="visit-tip"><span aria-hidden="true">🎵</span><span>Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 40 minuter.</span></li>
+          <li class="visit-tip" id="visit-tip"><span aria-hidden="true">🌱</span><span>Vegetariskt, veganskt och glutenfritt är tydligt märkt i menyn.</span></li>
         </ul>
         <div class="visit-actions">
           <a class="btn btn-ghost" href="https://www.google.com/maps/dir/?api=1&amp;destination=S%C3%B6dra+V%C3%A4gen+91+G%C3%B6teborg&amp;travelmode=walking" target="_blank" rel="noopener">Gå hit</a>
@@ -176,7 +173,7 @@
             <tr><td>Telefon</td><td><a href="tel:+4631831786">031-83 17 86</a></td></tr>
             <tr><td>E-post</td><td><a href="mailto:info@ichiban.biz">info@ichiban.biz</a></td></tr>
           </table>
-          <p class="form-note" style="margin-top:1rem">Spårvagn till hållplats Getebergsäng — 2 minuters promenad.</p>
+          <p class="form-note" style="margin-top:1rem">Spårvagn till hållplats Liseberg Södra — precis vid oss.</p>
         </div>
         <div>
           <h3>Öppettider</h3>

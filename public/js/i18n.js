@@ -104,8 +104,7 @@
     // the footer line (with a no-break space so "sedan 2017" stays together)
     'Kvalitet i varje bit och en känsla av att komma hem — sedan\u00a02017.': 'Quality in every piece, and a feeling of coming home — since\u00a02017.',
     'Besöker du Liseberg?': 'Visiting Liseberg?', 'Dölj kortet': 'Hide this card', 'Gå hit': 'Walk here', 'Beställ i förväg': 'Order ahead',
-    'Spårvagn till Getebergsäng — 2 minuters promenad. Nära Liseberg och World of Volvo.': 'Tram to Getebergsäng — a 2-minute walk. Close to Liseberg and World of Volvo.',
-    'Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 40 minuter.': 'Off to a concert or event? Order now and pick it up on your way — ready in about 40 minutes.',
+    'Spårvagn till Liseberg Södra — hållplatsen ligger precis vid oss. Liseberg och Liseberg Grand Curiosa Hotel är ett par minuters promenad bort; från Korsvägen går du hit på cirka 8 minuter.': "Tram to Liseberg Södra — the stop is right by us. Liseberg and the Liseberg Grand Curiosa Hotel are a couple of minutes' walk away; from Korsvägen it is about an 8-minute walk.",
     'Se hela menyn': 'View full menu', 'Öppet idag': 'Open today', 'Adress': 'Address', 'Telefon': 'Phone',
     'Populärast just nu': 'Most popular right now', 'Husets favoriter': 'House favourites',
     'Lax poké': 'Salmon poké', '12 bitar sushi': '12 pieces sushi',
@@ -134,7 +133,7 @@
     'Slut': 'Sold out',
     'Mån–tor': 'Mon–Thu', 'Fredag': 'Friday', 'Lördag': 'Saturday', 'Söndag': 'Sunday',
     'E-post': 'Email', 'Sidor': 'Pages',
-    'Spårvagn till hållplats Getebergsäng — 2 minuters promenad.': 'Tram to Getebergsäng — a 2-minute walk.',
+    'Spårvagn till hållplats Liseberg Södra — precis vid oss.': 'Tram to the Liseberg Södra stop — right by us.',
     'いらっしゃいませ — Välkommen!': 'いらっしゃいませ — Welcome!',
     // menu page
     'Hela vår meny': 'Our full menu', 'Laddar menyn …': 'Loading the menu …',

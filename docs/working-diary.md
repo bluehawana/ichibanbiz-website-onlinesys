@@ -666,3 +666,15 @@ who works there, each person with their own login.
   registered at Cloudflare and only pointed at Wix; mail goes through Cloudflare. The Wix plan (Core, €675 / 2
   years) would have renewed on 17 Dec: its PayPal automatic payment is now cancelled (the owner's request); the
   site keeps working until then. Moving ichiban.biz to our server waits for the potential buyer (from 1 Feb).
+
+## 2026-12-02 (cont.) — "Dagens tips" made quieter; the right tram stop; build 6
+
+- **Liseberg, one line only:** season icon, "Liseberg 15–21 · Öppnar kl 15 · Jul på Liseberg" (or "stängt idag —
+  öppnar igen …"); the line links to Liseberg's own calendar. Ride counts, chips, show list and the source line
+  are gone (we are the restaurant next door, not Liseberg). `/api/liseberg` still returns the extra fields.
+- **Tram:** the stop right by us is **Liseberg Södra** (about 40 m; OpenStreetMap), not "Getebergsäng" (no stop of
+  that name now). New text on the home page card, the home page's location section, the contact page and in
+  the app: Liseberg and Liseberg Grand Curiosa Hotel a couple of minutes' walk; Korsvägen about 8 minutes.
+- **Tip of the day:** the concert/event tip removed (5 tips left; the website's starting tip is the vegetarian
+  one).
+- **App:** build 6 (1.0.0) with all of the above; checked on the iPhone 18 Pro Max and the Duo.

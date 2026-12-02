@@ -196,7 +196,6 @@
   try { closedOn = localStorage.getItem(KEY) || ''; } catch {}
   // one tip a day, in turn: only things that are true of the restaurant and the area (same list as the app)
   const TIPS = [
-    ['🎵', 'Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 40 minuter.', 'Off to a concert or event? Order now and pick it up on your way — ready in about 40 minutes.'],
     ['🌱', 'Vegetariskt, veganskt och glutenfritt är tydligt märkt i menyn.', 'Vegetarian, vegan and gluten-free dishes are clearly marked on the menu.'],
     ['🎠', 'Med barn efter en dag på Liseberg? Vi har barnsushi i menyn.', "With children after a day at Liseberg? We have kids' sushi on the menu."],
     ['🍣', 'Egen kombo: välj själv vilka bitar du vill ha.', 'Build your own combo: choose exactly the pieces you like.'],
@@ -262,9 +261,9 @@
   if (window.I18N) window.I18N.onChange(render);
 })();
 
-// Liseberg today in the same card, from our own server (/api/liseberg reads liseberg.se's public calendar and
-// caches it). Outside summer only a part of the park is open, so the card says which season it is and what is
-// running (rides, markets, ice rink, shows), not just the hours. No answer: the row stays hidden.
+// Liseberg today in the same card, one line: hours and season (we are the restaurant next door, not Liseberg).
+// From our own server (/api/liseberg reads liseberg.se's public calendar and caches it); the line links to
+// Liseberg's calendar. No answer: the row stays hidden.
 (function () {
   const box = document.getElementById('visit-lb');
   if (!box) return;
@@ -274,7 +273,6 @@
   const hr = (t) => t.replace(/^0?(\d+):00$/, '$1').replace(/^0(\d)/, '$1'); // "15:00" → "15", as Liseberg writes it
   const dayName = (date, en) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(en ? 'en-GB' : 'sv-SE', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', ''); };
   let lb = null;
-  function chip(icon, text) { const s = document.createElement('span'); s.className = 'visit-chip'; s.textContent = icon + ' ' + text; return s; }
   function render() {
     if (!lb) return;
     const en = window.I18N && window.I18N.lang === 'en';
@@ -289,26 +287,6 @@
       main.textContent = lb.state === 'ended' ? (en ? 'Liseberg has closed for tonight' : 'Liseberg har stängt för i kväll') : (en ? 'Liseberg is closed today' : 'Liseberg har stängt idag');
       sub.textContent = lb.next ? (en ? 'Opens again ' : 'Öppnar igen ') + dayName(lb.next.date, en) + ', ' + (en ? '' : 'kl ') + hr(lb.next.from) + '–' + hr(lb.next.to) : '';
     }
-    const chips = document.getElementById('visit-lb-chips'); chips.textContent = '';
-    if (lb.rides) chips.append(chip('🎢', lb.rides.open >= lb.rides.total ? (en ? 'All rides' : 'Alla åkattraktioner') : en ? `${lb.rides.open} of ${lb.rides.total} rides` : `${lb.rides.open} av ${lb.rides.total} åkattraktioner`));
-    if (lb.markets) chips.append(chip('🛍️', en ? 'Christmas markets' : 'Julmarknader'));
-    if (lb.rides && lb.rides.iceRink) chips.append(chip('⛸️', en ? 'Ice rink' : 'Isbanan'));
-    if (lb.showsLeft) chips.append(chip('✨', en ? `${lb.showsLeft} ${lb.showsLeft === 1 ? 'show' : 'shows'} left today` : `${lb.showsLeft} ${lb.showsLeft === 1 ? 'show' : 'shower'} kvar idag`));
-    chips.hidden = !chips.children.length;
-    // tonight's ticketed shows (Rondo, Lisebergsteatern): eat with us first
-    const ev = document.getElementById('visit-lb-events'); ev.textContent = '';
-    (lb.events || []).slice(0, 2).forEach((e) => {
-      const li = document.createElement('li');
-      const label = (e.time ? e.time + ' · ' : '') + e.venue + ': ';
-      const title = document.createElement(e.url ? 'a' : 'b');
-      title.textContent = e.title;
-      if (e.url) { title.href = e.url; title.target = '_blank'; title.rel = 'noopener'; }
-      li.append('🎟️ ' + label, title);
-      ev.append(li);
-    });
-    if (lb.events && lb.events.length) { const li = document.createElement('li'); li.className = 'visit-before'; li.textContent = en ? 'Eat with us before the show — book a table here on the website.' : 'Ät hos oss före föreställningen — boka bord här på hemsidan.'; ev.append(li); }
-    ev.hidden = !ev.children.length;
-    document.getElementById('visit-lb-source').textContent = en ? 'Source: liseberg.se' : 'Källa: liseberg.se';
     box.hidden = false;
   }
   fetch('/api/liseberg').then((r) => r.json()).then((d) => { if (d && d.ok) { lb = d; render(); } }).catch(() => {});
