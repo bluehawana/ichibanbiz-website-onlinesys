@@ -67,7 +67,7 @@ const HOURS = {
 // restaurant used on Wix; the dashboard can change them (settings.orderHours), likewise settings.openHours.
 const ORDER_HOURS = {
   1: [11 * 60 + 30, 20 * 60 + 30], 2: [11 * 60 + 30, 20 * 60 + 30], 3: [11 * 60 + 30, 20 * 60 + 30], 4: [11 * 60 + 30, 20 * 60 + 30],
-  5: [11 * 60 + 30, 21 * 60 + 15], 6: [13 * 60 + 30, 21 * 60 + 15], 0: [15 * 60 + 20, 21 * 60 + 30],
+  5: [11 * 60 + 30, 21 * 60 + 15], 6: [13 * 60 + 30, 21 * 60 + 15], 0: [15 * 60 + 20, 21 * 60 + 15],
 };
 function hoursFrom(custom, fallback, dow) {
   const c = custom && custom[dow];
@@ -78,7 +78,7 @@ function closedDay(dow) { return Array.isArray(settings.closedDays) && settings.
 function openHours(dow) { return hoursFrom(settings.openHours, HOURS, dow); }
 function orderHours(dow) { return hoursFrom(settings.orderHours, ORDER_HOURS, dow); }
 const SLOT_STEP_MIN = 15;
-const MIN_LEAD_MIN = 30; // minimum preparation time
+const MIN_LEAD_MIN = 40; // minimum preparation time (as on Wix: the kitchen needs 40 minutes)
 
 // table bookings: how many guests can sit at once, and how long a table is held
 const MAX_CONCURRENT_GUESTS = parseInt(process.env.MAX_CONCURRENT_GUESTS || '40', 10);

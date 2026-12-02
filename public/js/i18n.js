@@ -105,7 +105,7 @@
     'Kvalitet i varje bit och en känsla av att komma hem — sedan\u00a02017.': 'Quality in every piece, and a feeling of coming home — since\u00a02017.',
     'Besöker du Liseberg?': 'Visiting Liseberg?', 'Dölj kortet': 'Hide this card', 'Gå hit': 'Walk here', 'Beställ i förväg': 'Order ahead',
     'Spårvagn till Getebergsäng — 2 minuters promenad. Nära Liseberg och World of Volvo.': 'Tram to Getebergsäng — a 2-minute walk. Close to Liseberg and World of Volvo.',
-    'Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 30 minuter.': 'Off to a concert or event? Order now and pick it up on your way — ready in about 30 minutes.',
+    'Ska du på konsert eller evenemang? Beställ nu och hämta på vägen — klart på cirka 40 minuter.': 'Off to a concert or event? Order now and pick it up on your way — ready in about 40 minutes.',
     'Se hela menyn': 'View full menu', 'Öppet idag': 'Open today', 'Adress': 'Address', 'Telefon': 'Phone',
     'Populärast just nu': 'Most popular right now', 'Husets favoriter': 'House favourites',
     'Lax poké': 'Salmon poké', '12 bitar sushi': '12 pieces sushi',
@@ -114,7 +114,7 @@
     'Nigiri med lax, räka och flamberad lax samt california- och laxmaki.': 'Nigiri with salmon, shrimp and flamed salmon plus California and salmon maki.',
     'Koreansk risskål med nötkött, stekt ägg, kimchi och grönsaker.': 'Korean rice bowl with beef, fried egg, kimchi and vegetables.',
     'Bläddra i menyn och fyll varukorgen. Vegetariskt, veganskt och glutenfritt är tydligt markerat.': 'Browse the menu and fill your cart. Vegetarian, vegan and gluten-free are clearly marked.',
-    'Välj en avhämtningstid som passar dig — tidigast 30 minuter efter beställning.': 'Choose a pickup time that suits you — earliest 30 minutes after ordering.',
+    'Välj en avhämtningstid som passar dig — tidigast 40 minuter efter beställning.': 'Choose a pickup time that suits you — earliest 40 minutes after ordering.',
     'Maten är nylagad när du kommer. Betala i restaurangen med kort eller Swish.': 'Your food is freshly made when you arrive. Pay in the restaurant by card or Swish.',
     'Södra Vägen 91, 412 63 Göteborg': 'Södra Vägen 91, 412 63 Gothenburg',
     'Södra Vägen 91, Göteborg': 'Södra Vägen 91, Gothenburg',
@@ -191,7 +191,7 @@
   // long prose paragraphs keyed by data-i18n
   const PROSE = {
     'hero.lead': 'Our ingredients are carefully selected quality products. Sushi, poké bowls, bibimbap and dumplings — dine with us or take away.',
-    'order.lead': 'Add dishes, choose a pickup time and pay when you collect — or pay online by card. Earliest pickup is 30 minutes after ordering.',
+    'order.lead': 'Add dishes, choose a pickup time and pay when you collect — or pay online by card. Earliest pickup is 40 minutes after ordering.',
     'order.paynote': 'Show your order number at the counter. Pay in the restaurant by card or Swish — or online if you chose card payment.',
     'menu.lead': 'Serving hours: Mon–Thu 11–20, Fri 11–21, Sat 13–21, Sun 15–21. Everything can also be ordered for pickup.',
     'boka.lead': 'Fill in your details and we\'ll find the best table for you. We\'ll call if the time needs adjusting. For groups larger than 8 — call us at 031-83 17 86.',

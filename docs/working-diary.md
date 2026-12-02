@@ -641,3 +641,28 @@ who works there, each person with their own login.
   nothing outside the screen, no too-small tap targets. Dishes go 1 → 2 → 4 columns. Fixed: three short cards
   ("how to order", About) now stay in one row on tablets instead of 2 + a lone third.
 - **Checked:** app typecheck/tests/expo-doctor; site tests; screens on the iPhone 18 Pro Max and the Duo open.
+
+## 2026-12-02 — Liseberg in "Dagens tips"; eat here or take away in the app; today only; Wix checked
+
+- **Liseberg today (app + website):** the visitors' card now starts with Liseberg: hours ("Liseberg 15–21"),
+  "opens at / open now / closed for tonight / closed today — opens again <day>", the season with its icon (Jul,
+  Halloween, Sommar …), what is running ("32 av 52 åkattraktioner", Julmarknader, Isbanan, "N shower kvar
+  idag"), and tonight's ticketed shows (Rondo, Lisebergsteatern) with "Ät hos oss före föreställningen".
+  Weather comes after it. New `server/modules/liseberg.js` (`GET /api/liseberg`) reads liseberg.se's public
+  calendar and ride list, at most every 30 minutes, cached; phones never call Liseberg. Liseberg's texts are
+  Swedish only, so hours and times are read out of them and we write the lines in sv/en. No answer from
+  Liseberg: the row is left out. "Källa: liseberg.se" links to their calendar. Test: `test/liseberg.test.js`.
+- **App, cart:** "Ta med / Äta här" (as on the website). Eat here: number of guests 1–8, only arrival times with
+  a free table; the server reserves the table. Orders are for **today only** (no "Imorgon"), take away and eat
+  here alike; "today" is the server's (Gothenburg's), whatever clock the phone is on.
+- **Pickup times as on Wix:** Mon–Thu 11:30–20:30, Fri 11:30–21:15, Sat 13:30–21:15, Sun 15:20–21:15 (Sunday
+  was 21:30; also changed in the live settings, backup `data/settings.json.bak-2026-12-02`). Earliest pickup
+  **40 minutes** after ordering (was 30), Wix's preparation time; the texts say 40.
+- **App Store:** review notes updated (eat here, today only; server = demo.bluehawana.com). Build 4 uploaded
+  (without the Liseberg card); build 5 to follow. The review sign-in is the one set up on 29 Nov
+  (APP_REVIEW_LOGIN in the service settings). The screen recording must come from a physical iPhone.
+- **Wix:** checked what it still does — it takes the online orders (68 orders / 25,284 kr in 30 days, 1,294 in
+  all), card payments through our own Stripe account, 1,614 contacts / 241 email subscribers. ichiban.biz is
+  registered at Cloudflare and only pointed at Wix; mail goes through Cloudflare. The Wix plan (Core, €675 / 2
+  years) would have renewed on 17 Dec: its PayPal automatic payment is now cancelled (the owner's request); the
+  site keeps working until then. Moving ichiban.biz to our server waits for the potential buyer (from 1 Feb).

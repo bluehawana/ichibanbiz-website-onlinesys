@@ -380,7 +380,7 @@
       const e2 = window.I18N && window.I18N.lang === 'en';
       const lead = document.querySelector('[data-i18n="order.lead"]'); const note = document.querySelector('[data-i18n="order.paynote"]');
       if (lead) { lead.removeAttribute('data-i18n'); const ways = cfg.swish ? (e2 ? 'card, Apple Pay, Google Pay or Swish' : 'kort, Apple Pay, Google Pay eller Swish') : (e2 ? 'card, Apple Pay or Google Pay' : 'kort, Apple Pay eller Google Pay'); // name Swish only when it is switched on
-        lead.textContent = e2 ? `Add dishes, choose a pickup time and pay securely online by ${ways}. Earliest pickup 30 minutes after ordering.` : `Lägg till rätter, välj avhämtningstid och betala säkert online med ${ways}. Tidigast avhämtning 30 minuter efter beställning.`; }
+        lead.textContent = e2 ? `Add dishes, choose a pickup time and pay securely online by ${ways}. Earliest pickup 40 minutes after ordering.` : `Lägg till rätter, välj avhämtningstid och betala säkert online med ${ways}. Tidigast avhämtning 40 minuter efter beställning.`; }
       if (note) { note.removeAttribute('data-i18n'); note.textContent = e2 ? 'You get an order confirmation and receipt by email. Show your order number when you pick up.' : 'Du får orderbekräftelse och kvitto via e-post. Visa beställningsnumret när du hämtar.'; }
       const btn = document.getElementById('submit-btn'); if (btn) btn.textContent = e2 ? 'Go to payment' : 'Gå till betalning';
     }
