@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pad3 = (n) => String(n).padStart(3, '0');
-  const imgSrc = (img) => (String(img).startsWith('/') ? img : '/assets/img/menu/' + img);
+  const imgSrc = (img) => (String(img).startsWith('/') ? img : '/assets/img/menu/s/' + img); // s/ = the small copy (480 px) for lists
 
   const T = {
     sv: { 'start.h': 'Välkommen! Hur vill du ha maten?', take: 'Ta med', 'take.sub': 'Vi packar maten åt dig', eat: 'Äta här', 'eat.sub': 'Vi serverar i restaurangen',

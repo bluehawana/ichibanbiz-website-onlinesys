@@ -1059,6 +1059,8 @@ function serveStatic(res, baseDir, urlPath, fallback) {
   fs.readFile(file, (err, data) => {
     if (err) {
       if (fallback) return serveStatic(res, baseDir, fallback, null);
+      // a dish photo's small copy (assets/img/menu/s/, for lists) that has not been made yet: the full photo instead
+      if (/^\/assets\/img\/menu\/s\/[\w.-]+$/.test(p)) return serveStatic(res, baseDir, p.replace('/menu/s/', '/menu/'), null);
       res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end('<!doctype html><meta charset="utf-8"><title>404</title><p style="font-family:sans-serif;padding:3em">Sidan finns inte. <a href="/">Till startsidan</a>');
     }

@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 
-const PORT = 5400 + Math.floor(Math.random() * 40);
+const PORT = 5800 + Math.floor(Math.random() * 40); // its own range: other tests use 5000–5539
 const LB_PORT = PORT + 100;
 const B = `http://localhost:${PORT}`;
 let server, tmpData, calls = 0;

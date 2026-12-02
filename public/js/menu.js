@@ -22,7 +22,9 @@
   const priceHtml = (it) => (it.was ? `<s class="was">${it.was} kr</s> ` : '') + `${it.price} kr`;
   const soldLabel = () => (window.I18N && window.I18N.lang === 'en') ? 'Sold out' : 'Slut';
   function cardHtml(it) {
-    const img = it.img ? `<img class="photo" src="${esc(imgSrc(it.img))}" alt="${esc(lf(it, 'name'))}" loading="lazy">` : '';
+    // phones get the small copy (480 px), big screens the full photo (900 px)
+    const small = String(it.img).startsWith('/') ? null : '/assets/img/menu/s/' + it.img;
+    const img = it.img ? `<img class="photo" src="${esc(small || imgSrc(it.img))}"${small ? ` srcset="${esc(small)} 480w, ${esc(imgSrc(it.img))} 900w" sizes="(max-width: 700px) 100vw, 320px"` : ''} alt="${esc(lf(it, 'name'))}" loading="lazy" decoding="async">` : '';
     return `<div class="dish-card ${it.soldOut ? 'soldout' : ''}">${img}<div class="body">
       <div class="row"><h3>${it.star ? '★ ' : ''}${esc(lf(it, 'name'))}${it.soldOut ? ` <span class="soldout-badge">${soldLabel()}</span>` : ''}</h3><span class="price">${priceHtml(it)}</span></div>
       ${it.desc ? `<p class="desc">${esc(lf(it, 'desc'))}</p>` : ''}

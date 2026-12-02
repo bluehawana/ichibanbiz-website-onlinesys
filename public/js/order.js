@@ -4,7 +4,7 @@
 
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const kr = (n) => `${n} kr`;
-  const imgSrc = (img) => (String(img).startsWith('/') ? img : '/assets/img/menu/' + img); // uploaded photos carry their own address
+  const imgSrc = (img) => (String(img).startsWith('/') ? img : '/assets/img/menu/s/' + img); // s/ = the small copy (480 px) for lists // uploaded photos carry their own address
   const lf = (obj, name) => (window.I18N ? window.I18N.field(obj, name) : obj[name] || '');
   const tt = (sv) => (window.I18N ? window.I18N.t(sv) : sv);
 

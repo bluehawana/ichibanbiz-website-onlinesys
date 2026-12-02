@@ -678,3 +678,19 @@ who works there, each person with their own login.
 - **Tip of the day:** the concert/event tip removed (5 tips left; the website's starting tip is the vegetarian
   one).
 - **App:** build 6 (1.0.0) with all of the above; checked on the iPhone 18 Pro Max and the Duo.
+
+## 2026-12-02 (cont.) — Faster photos (also far from the server); 🌶️ only on spicy dishes; build 7
+
+- **Small photo copies:** every dish photo has a 480 px copy in `public/assets/img/menu/s/` (about 24 KB each:
+  2.5 MB for the whole menu instead of 11 MB), made with `sips -s format jpeg -s formatOptions 55 -Z 480`.
+  Lists use them: the menu page through srcset (phones the small one, big screens the full one), the order page,
+  the kiosk and the app. A missing small copy (a photo just uploaded from the dashboard) falls back to the full
+  photo in `serveStatic`. **When adding a photo to the repo, make its small copy too** (same command).
+- **App photos:** expo-image with a disk cache; all small photos are fetched once in the background when the menu
+  arrives, so the menu opens with its photos and the next launch is instant (tested from China: the first load
+  from Frankfurt was slow with the 11 MB of full photos). The restaurant's mark shows while a photo loads. The
+  dish sheet shows the small copy at once and the full photo when it arrives. The home screen's photo is now in
+  the app itself.
+- **🌶️:** the app showed a chili for the menu's `hot` flag, which means the hot kitchen (fried/grilled), not
+  spicy; now only dishes tagged "stark" (kimchi, bibimbap) get it.
+- **Tests:** the Liseberg test shared a port range with the review and push tests and could hang; own range now.
