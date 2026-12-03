@@ -694,3 +694,19 @@ who works there, each person with their own login.
 - **🌶️:** the app showed a chili for the menu's `hot` flag, which means the hot kitchen (fried/grilled), not
   spicy; now only dishes tagged "stark" (kimchi, bibimbap) get it.
 - **Tests:** the Liseberg test shared a port range with the review and push tests and could hang; own range now.
+
+## 2026-12-03 — Live on both stores; Duo screenshots; Android version 3; refund of the review order
+
+- **App Store:** Apple approved 1.0 (build 7); it is released ("Ready for Distribution"). A 1.0.1 draft holds six
+  iPhone Duo screenshots (outer screen, 1398×2034) for the next real update; no submission. Build 8 (1.0.1) was
+  uploaded and is unused; the next iOS build number must be **9 or higher**. `app.json` stays 1.0.0 / build 7.
+- **Google Play:** versionCode 3 (same code as iOS build 7: take away/eat here, today only, Liseberg line, Liseberg
+  Södra, fast photos, 🌶️ only on spicy dishes) published 3 Dec. Built with Android Studio's JDK
+  (`JAVA_HOME=/Applications/Android Studio.app/Contents/jbr/Contents/Home`), signed with the upload key; bundle in
+  `ichiban-apps/dist/IchibanSushi-1.0.0-vc3.aab`. Play warns that the download grew (expo-image); R8 is a later step.
+- **Play icon:** new 512 px icon on the app's card grey (#1c211b) with the logo's white parts filled in
+  (`dist/play/icon-512-grey.png`); sent for review 3 Dec. The iPhone icon is unchanged.
+- **Order #001** (119 kr, the App Review recording's real payment) refunded by the owner in the staff app;
+  checked on the server: refunded, cancelled. Refunds need Admin or Ägare, not Kassa.
+- **Not in use yet:** ordering still runs on Wix; the apps are public but not announced. A LinkedIn post (launch
+  milestone, "not in use yet") is in the owner's Downloads, not posted.
