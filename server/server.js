@@ -1083,7 +1083,7 @@ function serveStatic(res, baseDir, urlPath, fallback) {
 // Modules own their data files and routes; the core above stays the ordering/booking engine.
 const ctx = {
   fs, path, crypto, http, https, env: process.env, ROOT, DATA_DIR, PUBLIC_DIR, ADMIN_DIR, BASE_URL,
-  loadJson, saveJson, sendJson, readBody, readJsonBody, sanitizeStr, parseCookies, isAdmin, adminSession, isAppClient, rateLimited, RATE_MAX, clientIp, hmac, timingEqual,
+  loadJson, saveJson, sendJson, readBody, readJsonBody, sanitizeStr, parseCookies, isAdmin, adminSession, isAppClient, rateLimited, loginLocked, loginFailed, RATE_MAX, clientIp, hmac, timingEqual,
   pad3, fmt2, isoDate, esc: esc2, logEvent, broadcast, on, emit, services, htmlFilters, serveStatic, MIME,
   sendMail, mailer, notifyEmail, sendSms, smsConfigured: Boolean(ELKS_USER && ELKS_PASS), stripeRequest, returnOrigin,
   ONLINE_PAYMENT, SWISH_ENABLED, vatRateFor, vatIn, MIN_LEAD_MIN, SLOT_STEP_MIN,

@@ -17,10 +17,10 @@
       'sw.h': 'Swisha {a} kr till {p}', 'sw.p': 'Öppna Swish på din mobil och tryck på Skanna. Belopp, mottagare och ordernummer är redan ifyllda.', swished: 'Jag har betalat', 'done.swish': 'Tack!', 'done.p.swish': 'Det här är ditt nummer. Ha din Swish-bekräftelse redo om personalen ber om den.',
       'done.paid': 'Tack — betalningen är klar!', 'done.counter': 'Tack! Betala i kassan', 'done.p.paid': 'Det här är ditt nummer. Vi ropar upp det när maten är klar.',
       'done.p.counter': 'Säg ditt nummer i kassan och betala där. Maten lagas när du har betalat.', print: '🖨 Skriv ut nummerlapp', 'done.new': 'Ny beställning', sold: 'Slut',
-      'idle.h': 'Är du kvar?', 'idle.stay': 'Ja, fortsätt', 'idle.c': 'Beställningen rensas om {s} s', 'off.h': 'Skärmen är inte startad', 'off.p': 'Logga in i personalens översikt och välj Självbetjäning → Starta på den här skärmen.',
+      'idle.h': 'Är du kvar?', 'idle.stay': 'Ja, fortsätt', 'idle.c': 'Beställningen rensas om {s} s', 'off.h': 'Skärmen är inte startad', 'off.p': 'Tryck på knappen och skriv din kod (admin eller ägare).',
       'paused.h': 'Vi tar inte emot beställningar just nu', 'nopay.h': 'Självbetjäningen har inget betalsätt påslaget', err: 'Något gick fel — försök igen eller fråga personalen.', timeout: 'Tiden gick ut. Beställningen är avbruten.',
       'pay.reader': '💳 Betala med kort här', 'rd.h': 'Betala med kort', 'rd.p': 'Följ anvisningarna på skärmen och håll kortet mot kortläsaren.', 'rd.fail': 'Betalningen gick inte igenom. Försök igen eller välj ett annat sätt.',
-      'rd.lost': 'Kortet är draget men beställningen kunde inte registreras. Visa det här för personalen.', 'off.login': 'Logga in som personal', 'code.setup': 'Kortläsare och Zettle',
+      'rd.lost': 'Kortet är draget men beställningen kunde inte registreras. Visa det här för personalen.', 'off.start': 'Starta den här skärmen', 'code.start': 'Starta', 'code.setup': 'Kortläsare och Zettle',
       'browse.h': 'Välkommen! Beställ och betala i kassan', 'tip.k': 'Dagens tips', staff: 'Personal', 'code.auto': 'Starta autokassan', 'code.human': 'Byt till personal i kassan', 'code.p': 'Skriv din kod',
       lunch: 'Lunch till {t} — lunchpris, en dryck ingår', 'drink.h': 'välj dryck (ingår)', incl: 'ingår', nodrink: 'Ingen dryck', changed: 'Priserna har ändrats — titta igenom beställningen igen.',
       mode: { pickup: 'Ta med', dinein: 'Äta här' }, slip: { take: 'TA MED', eat: 'ÄTA HÄR', paid: 'BETALD', swish: 'SWISH — VISA BEKRÄFTELSEN', unpaid: 'BETALAS I KASSAN', total: 'Summa' } },
@@ -31,10 +31,10 @@
       'sw.h': 'Swish {a} kr to {p}', 'sw.p': 'Open Swish on your phone and tap Scan. The amount, the receiver and the order number are already filled in.', swished: 'I have paid', 'done.swish': 'Thank you!', 'done.p.swish': 'This is your number. Keep your Swish confirmation ready in case the staff ask for it.',
       'done.paid': 'Thank you — payment received!', 'done.counter': 'Thank you! Pay at the counter', 'done.p.paid': 'This is your number. We call it when your food is ready.',
       'done.p.counter': 'Say your number at the counter and pay there. Your food is made once you have paid.', print: '🖨 Print number slip', 'done.new': 'New order', sold: 'Sold out',
-      'idle.h': 'Still there?', 'idle.stay': 'Yes, continue', 'idle.c': 'The order is cleared in {s} s', 'off.h': 'This screen has not been started', 'off.p': 'Log in to the staff dashboard and choose Self-service → Start on this screen.',
+      'idle.h': 'Still there?', 'idle.stay': 'Yes, continue', 'idle.c': 'The order is cleared in {s} s', 'off.h': 'This screen has not been started', 'off.p': 'Tap the button and enter your code (admin or owner).',
       'paused.h': 'We are not taking orders right now', 'nopay.h': 'Self-service has no payment method switched on', err: 'Something went wrong — try again or ask the staff.', timeout: 'Time ran out. The order was cancelled.',
       'pay.reader': '💳 Pay by card here', 'rd.h': 'Pay by card', 'rd.p': 'Follow the instructions on the screen and hold your card to the card reader.', 'rd.fail': 'The payment did not go through. Try again or choose another way.',
-      'rd.lost': 'Your card was charged but the order could not be registered. Please show this to the staff.', 'off.login': 'Staff login', 'code.setup': 'Card reader and Zettle',
+      'rd.lost': 'Your card was charged but the order could not be registered. Please show this to the staff.', 'off.start': 'Start this screen', 'code.start': 'Start', 'code.setup': 'Card reader and Zettle',
       'browse.h': 'Welcome! Order and pay at the counter', 'tip.k': "Today's tip", staff: 'Staff', 'code.auto': 'Start the auto cashier', 'code.human': 'Switch to staff at the counter', 'code.p': 'Enter your code',
       lunch: 'Lunch until {t} — lunch price, one drink included', 'drink.h': 'choose a drink (included)', incl: 'included', nodrink: 'No drink', changed: 'The prices have changed — please look through your order again.',
       mode: { pickup: 'Take away', dinein: 'Eat here' }, slip: { take: 'TAKE AWAY', eat: 'EAT HERE', paid: 'PAID', swish: 'SWISH — SHOW YOUR CONFIRMATION', unpaid: 'PAY AT THE COUNTER', total: 'Total' } },
@@ -86,7 +86,7 @@
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { lang = lang === 'sv' ? 'en' : 'sv'; applyTexts(); }));
 
   // ---------- start
-  function notice(h, p, login) { $('halves').hidden = true; $('notice').hidden = false; $('notice-h').textContent = h; $('notice-p').textContent = p || ''; $('notice-login').hidden = !login; }
+  function notice(h, p, login) { $('halves').hidden = true; $('notice').hidden = false; $('notice-h').textContent = h; $('notice-p').textContent = p || ''; $('notice-start').hidden = !login; }
   async function boot() {
     applyTexts();
     try { conf = await api('/api/kiosk/config'); } catch (e) {
@@ -368,8 +368,20 @@
     try { await api('/api/kiosk/staff', { code }); $('code').classList.remove('on'); toApp({ type: 'setup' }); }
     catch (e) { $('code-err').textContent = e.message; code = ''; paintCode(); }
   });
+  // a screen that is not started: the same keypad starts it
+  $('notice-start').addEventListener('click', () => {
+    code = ''; paintCode(); $('code-err').textContent = '';
+    $('code-setup').hidden = true;
+    $('code-h').textContent = t('code.p'); $('code-ok').textContent = t('code.start');
+    $('code').classList.add('on');
+  });
   $('code-ok').addEventListener('click', async () => {
-    if (!conf || !code) return;
+    if (!code) return;
+    if (!conf) {
+      try { await api('/api/kiosk/start', { code }); $('code').classList.remove('on'); boot(); }
+      catch (e) { $('code-err').textContent = e.message; code = ''; paintCode(); }
+      return;
+    }
     try { conf = await api('/api/kiosk/mode', { code, auto: !conf.auto }); $('code').classList.remove('on'); boot(); }
     catch (e) { $('code-err').textContent = e.message; code = ''; paintCode(); }
   });

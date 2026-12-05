@@ -766,3 +766,19 @@ and not run:** Zettle's SDK can only be downloaded with a GitHub token (read:pac
 from developer.zettle.com, neither of which exists yet, so the Kotlin has never been built and no payment has
 been tried. **Still open:** whether a payment taken this way counts as a sale in the certified register
 (question written for Zettle support; not sent as far as known), and the questions for Skatteverket above.
+
+## 2026-12-05 (cont. 2) — Ichiban Auto compiles and runs; the screen starts with a code
+
+- **Zettle credentials exist:** app "Ichiban Auto" (Payments SDK for Android) on developer.zettle.com, redirect
+  `ichibanauto://zettle`; a GitHub token with only read:packages (expires 2027-01-04). Both in
+  `~/.ichiban-keys/zettle.properties`, test mode on.
+- **First build:** the release APK built on the first try (88 MB) and opens in the Android emulator, showing
+  `/auto` from demo. Zettle login, pairing and a payment are still **not tried** (needs the company login and the
+  real reader; the second reader is a Zettle Reader 2, Bluetooth, so the SDK route is the one).
+- **Starting a screen was too hard** (log in to the dashboard, find Självbetjäning, start). Now the "not started"
+  notice has one button: enter an admin or owner code on the keypad and the screen starts
+  (`POST /api/kiosk/start`, same lockout as the staff login: five wrong codes lock the address for 15 minutes).
+- Checked Zettle's developer docs: no API puts an order into the Zettle app; a "Reader Connect API" exists but
+  only for the PayPal Reader, and its detailed docs are not public.
+
+114 tests on the server.

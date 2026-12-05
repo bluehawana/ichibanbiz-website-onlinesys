@@ -225,6 +225,16 @@ module.exports = function init(ctx) {
       let body; try { body = await readJsonBody(req); } catch { return bad(res, 'Ogiltig förfrågan.'); }
       return staffCode(body.code) ? (sendJson(res, 200, { ok: true }), true) : bad(res, 'Fel kod.', 401);
     }
+    // a screen that is not started yet: an admin's or the owner's code starts it right here, without the detour through the dashboard
+    if (p === '/api/kiosk/start' && M === 'POST') {
+      if (ctx.rateLimited(req, 8, 'kioskmode') || ctx.loginLocked(req)) return bad(res, 'För många försök — vänta en kvart.', 429);
+      let body; try { body = await readJsonBody(req); } catch { return bad(res, 'Ogiltig förfrågan.'); }
+      const who = staffCode(body.code);
+      if (!who) { ctx.loginFailed(req); return bad(res, 'Fel kod.', 401); }
+      console.log(`KIOSK screen started with a code (${who})`);
+      res.setHeader('Set-Cookie', passCookie());
+      return sendJson(res, 200, { ok: true }), true;
+    }
     // Swish: the guest says they have paid. The order goes to the kitchen, unpaid until staff have seen the payment.
     const mSwished = p.match(/^\/api\/kiosk\/orders\/([a-f0-9-]+)\/swished$/);
     if (mSwished && M === 'POST') {
