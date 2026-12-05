@@ -50,7 +50,18 @@ module.exports = function init(ctx) {
   // ---- lunch
   const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
   const hhmm = (min) => ctx.fmt2(Math.floor(min / 60)) + ':' + ctx.fmt2(min % 60);
-  const lunchConf = () => { const l = { enabled: true, days: [1, 2, 3, 4, 5], from: 11 * 60 + 30, to: 14 * 60, drinks: null, prices: {}, ...(ctx.settings.lunch || {}) }; return { ...l, days: [...l.days], prices: { ...(l.prices || {}) } }; }; // copies: a refused change leaves the settings as they were
+  // The lunch prices as they stand in the restaurant's cash register (Zettle, read 2026-12-05): the start, until the owner
+  // changes them in the dashboard. Dishes whose lunch price is the menu price (the nigiri combos) are not listed.
+  const REGISTER_LUNCH = {
+    'sushi-8': 99, 'sushi-10': 115, 'sushi-12': 135, 'sushi-15': 165, 'veg-sushi-8': 99, 'veg-sushi-10': 115, 'veg-sushi-12': 135,
+    'lax-poke': 139, 'veg-poke': 135, 'prawn-poke': 135, 'kyckling-poke': 145, 'krispig-ebi-poke': 155,
+    yakitori: 125, yakiniku: 129, 'kyckling-dumplings': 129, 'veg-dumplings': 129, bibimbap: 135, 'veg-bibimbap': 135,
+    'kombo-yakiniku-yakitori': 135, 'kombo-yakiniku-sushi': 135, 'kombo-yakitori-sushi': 135, 'kombo-dumplings-sushi': 135,
+    'kombo-dumplings-yakiniku': 135, 'kombo-dumplings-yakitori': 135, 'kombo-veg-dumplings-sushi': 135,
+    'california-roll': 115, 'vegetarisk-roll': 115, laxmaki: 115, 'new-york-roll': 119, 'boston-roll': 119, 'classic-laxmaki': 119,
+  };
+  const REGISTER_DRINK = 12; // "Lunch läsk" in the register: a drink with a lunch dish costs 12 kr (0 = included)
+  const lunchConf = () => { const l = { enabled: true, days: [1, 2, 3, 4, 5], from: 11 * 60 + 30, to: 14 * 60, drinks: null, prices: REGISTER_LUNCH, drinkPrice: REGISTER_DRINK, ...(ctx.settings.lunch || {}) }; return { ...l, days: [...l.days], prices: { ...(l.prices || {}) } }; }; // copies: a refused change leaves the settings as they were
   const sellable = (id) => Boolean(ctx.ITEM_INDEX[id]) && !ctx.ov(id).hidden;
   // the drinks a lunch comes with: the owner's list, or every drink at 20 kr or less until they have chosen
   function lunchDrinks() {
@@ -65,7 +76,7 @@ module.exports = function init(ctx) {
   }
   const currentPrice = (it) => (ctx.ov(it.id).price != null ? ctx.ov(it.id).price : it.price);
   const lunchPriceOf = (it) => { const lp = lunchConf().prices[it.id]; return Number.isFinite(lp) ? Math.min(lp, currentPrice(it)) : null; };
-  const publicLunch = () => { const l = lunchConf(); const active = lunchActive(); return { active, from: hhmm(l.from), to: hhmm(l.to), drinks: active ? lunchDrinks().filter((id) => !ctx.ov(id).soldOut) : [] }; };
+  const publicLunch = () => { const l = lunchConf(); const active = lunchActive(); return { active, from: hhmm(l.from), to: hhmm(l.to), drinkPrice: l.drinkPrice, drinks: active ? lunchDrinks().filter((id) => !ctx.ov(id).soldOut) : [] }; };
   // the menu as this screen sells it right now: lunch prices inside the lunch window, the regular price crossed out
   function kioskMenu() {
     const m = ctx.publicMenu(); const lunch = publicLunch();
@@ -81,14 +92,16 @@ module.exports = function init(ctx) {
   function kioskLines(items) {
     const built = ctx.buildLines(items);
     if (!lunchActive()) return built;
-    const drinks = lunchDrinks(); const lines = []; let subtotal = 0;
+    const drinks = lunchDrinks(); const lines = []; let subtotal = 0; const dp = lunchConf().drinkPrice;
     built.lines.forEach((line, i) => {
       const lp = lunchPriceOf(ctx.ITEM_INDEX[line.id]);
       const l = lp == null ? line : { ...line, unitPrice: lp, lineTotal: lp * line.qty, lunch: true };
       lines.push(l); subtotal += l.lineTotal;
       const d = l.lunch ? ctx.ITEM_INDEX[String(items[i].drink || '')] : null;
       if (d && drinks.includes(d.id) && !ctx.ov(d.id).soldOut) {
-        lines.push({ id: d.id, name: `${d.name} (ingår i lunchen)`, name_en: `${d.name_en || d.name} (included with lunch)`, hot: false, qty: l.qty, unitPrice: 0, option: null, lineTotal: 0, lunchDrink: true });
+        const price = Math.min(dp, currentPrice(d)); // the lunch drink: its lunch price, or included
+        lines.push({ id: d.id, name: `${d.name} (${price ? 'lunchdryck' : 'ingår i lunchen'})`, name_en: `${d.name_en || d.name} (${price ? 'lunch drink' : 'included with lunch'})`, hot: false, qty: l.qty, unitPrice: price, option: null, lineTotal: price * l.qty, lunchDrink: true });
+        subtotal += price * l.qty;
       }
     });
     return { lines, subtotal };
@@ -109,7 +122,7 @@ module.exports = function init(ctx) {
     const s = ctx.services.staffAuth && ctx.services.staffAuth.byCode(pin);
     return s && ['admin', 'owner'].includes(s.access) ? s.name : null; // the switch is the admin's and the owner's
   }
-  const lunchAdmin = () => { const l = lunchConf(); return { enabled: Boolean(l.enabled), days: l.days, from: hhmm(l.from), to: hhmm(l.to), drinks: lunchDrinks(), drinksChosen: Array.isArray(l.drinks), prices: l.prices, active: lunchActive() }; };
+  const lunchAdmin = () => { const l = lunchConf(); return { enabled: Boolean(l.enabled), days: l.days, from: hhmm(l.from), to: hhmm(l.to), drinkPrice: l.drinkPrice, drinks: lunchDrinks(), drinksChosen: Array.isArray(l.drinks), prices: l.prices, active: lunchActive() }; };
   const adminConf = (req) => ({ ...conf(), onlinePayment: ctx.ONLINE_PAYMENT, swishNumber: swishNumber(), payee: payeeName(), thisScreen: hasPass(req), lunch: lunchAdmin() });
 
   const publicConf = () => { const c = conf(); return { auto: Boolean(c.auto), lunch: publicLunch(), payOnReader: Boolean(c.payOnReader), payOnPhone: Boolean(c.payOnPhone && ctx.ONLINE_PAYMENT), paySwish: Boolean(c.paySwish && swishNumber().length >= 8), payee: payeeName(), payAtCounter: Boolean(c.payAtCounter), paused: Boolean(ctx.settings.orderingPaused), pauseMessage: ctx.settings.pauseMessage || '' }; };
@@ -307,6 +320,7 @@ module.exports = function init(ctx) {
         const from = 'from' in b ? mins(b.from) : l.from, to = 'to' in b ? mins(b.to) : l.to;
         if (from == null || to == null || to <= from) return bad(res, 'Ange lunchtiden som t.ex. 11:30–14:00.');
         l.from = from; l.to = to;
+        if ('drinkPrice' in b) { const n = parseInt(b.drinkPrice, 10); if (!Number.isFinite(n) || n < 0 || n > 999) return bad(res, 'Ange dryckens lunchpris i hela kronor (0 = ingår).'); l.drinkPrice = n; }
         if (Array.isArray(b.drinks)) l.drinks = [...new Set(b.drinks.map(String))].filter((id) => ctx.ITEM_INDEX[id]).slice(0, 60);
         if (b.prices && typeof b.prices === 'object') { // { dishId: kr } — empty or null takes the lunch price away
           for (const [id, v] of Object.entries(b.prices).slice(0, 400)) {
@@ -316,7 +330,7 @@ module.exports = function init(ctx) {
             else l.prices[id] = n;
           }
         }
-        ctx.settings.lunch = { enabled: l.enabled, days: l.days, from: l.from, to: l.to, drinks: l.drinks, prices: l.prices };
+        ctx.settings.lunch = { enabled: l.enabled, days: l.days, from: l.from, to: l.to, drinks: l.drinks, prices: l.prices, drinkPrice: l.drinkPrice };
         ctx.saveSettings();
         return sendJson(res, 200, adminConf(req)), true;
       }

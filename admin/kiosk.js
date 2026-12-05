@@ -43,7 +43,8 @@
     lunchNone: { sv: 'Inga lunchpriser är ifyllda ännu — fyll i dem nedan, annars händer inget.', en: 'No lunch prices are filled in yet — fill them in below, otherwise nothing happens.', zh: '还没有填写午餐价 — 请在下面填写，否则不会生效。' },
     from: { sv: 'Från', en: 'From', zh: '从' }, to: { sv: 'Till', en: 'To', zh: '到' },
     days: { sv: ['Sön', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], zh: ['日', '一', '二', '三', '四', '五', '六'] },
-    drinksH: { sv: 'Drycker som ingår (gästen väljer en)', en: 'Included drinks (the guest chooses one)', zh: '附送的饮料（客人选一杯）' },
+    drinksH: { sv: 'Drycker till lunchen (gästen väljer en)', en: 'Drinks with lunch (the guest chooses one)', zh: '午餐饮料（客人选一杯）' },
+    drinkKr: { sv: 'Dryck till lunchen, pris i kr (0 = ingår)', en: 'Drink with lunch, price in kr (0 = included)', zh: '午餐饮料价格（克朗，0 = 免费附送）' },
     pricesH: { sv: 'Lunchpris per rätt (kr) — lämna tomt för rätter som inte är lunch', en: 'Lunch price per dish (kr) — leave empty for dishes that are not lunch', zh: '每道菜的午餐价（克朗）— 非午餐菜品请留空' },
     regular: { sv: 'ord.', en: 'reg.', zh: '原价' },
   };
@@ -88,6 +89,7 @@
           <label class="k-check"><input type="checkbox" id="kl-on" ${L.enabled ? 'checked' : ''}> <span>${t('lunchOn')}</span></label>
           <div class="k-row"><label>${t('from')}<input type="time" id="kl-from" value="${esc(L.from)}"></label><label>${t('to')}<input type="time" id="kl-to" value="${esc(L.to)}"></label></div>
           <div style="display:flex;gap:0.9rem;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="k-check"><input type="checkbox" data-day="${d}" ${L.days.includes(d) ? 'checked' : ''}> <span>${esc(dayNames[d])}</span></label>`).join('')}</div>
+          <label style="display:flex;align-items:center;gap:0.6rem;margin-top:0.6rem"><span>${t('drinkKr')}</span><input type="number" inputmode="numeric" min="0" max="999" id="kl-drink" value="${esc(String(L.drinkPrice))}" style="width:6rem"></label>
           <p class="k-sub" style="margin:0.6rem 0 0.2rem"><b>${t('drinksH')}</b></p>
           <div style="display:flex;gap:0.3rem 1.1rem;flex-wrap:wrap">${(drinkCat ? drinkCat.items : []).map((it) => `<label class="k-check"><input type="checkbox" data-drink="${esc(it.id)}" ${L.drinks.includes(it.id) ? 'checked' : ''}> <span>${esc(it.name)}</span></label>`).join('')}</div>
           <p class="k-sub" style="margin:0.8rem 0 0.2rem"><b>${t('pricesH')}</b></p>
@@ -102,6 +104,7 @@
     lf.addEventListener('change', async (e) => {
       const body = {};
       if (e.target.dataset.lunch) body.prices = { [e.target.dataset.lunch]: e.target.value.trim() === '' ? null : e.target.value };
+      else if (e.target.id === 'kl-drink') body.drinkPrice = e.target.value.trim() === '' ? 0 : e.target.value;
       else if (e.target.dataset.drink) body.drinks = [...lf.querySelectorAll('[data-drink]')].filter((x) => x.checked).map((x) => x.dataset.drink);
       else Object.assign(body, { enabled: lf.querySelector('#kl-on').checked, from: lf.querySelector('#kl-from').value, to: lf.querySelector('#kl-to').value, days: [...lf.querySelectorAll('[data-day]')].filter((x) => x.checked).map((x) => Number(x.dataset.day)) });
       try { await call('/api/admin/kiosk/lunch', body); K.msg(lmsg, t('saved'), true); } catch (err) { K.msg(lmsg, err.message); }

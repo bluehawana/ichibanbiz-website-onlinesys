@@ -799,3 +799,23 @@ corner was invisible. Now:
 
 115 tests on the server. Still **not tried**: Zettle login, pairing, a payment (the emulator has no Bluetooth).
 The Zettle client id and the GitHub token live only in `~/.ichiban-keys/zettle.properties`, never in git.
+
+## 2026-12-05 (cont. 4) — Lunch on the screen follows the cash register
+
+The owner photographed every lunch folder in the register (Zettle / PayPal POS). In the register each lunch dish
+exists twice: plain (eat here, 12 % VAT) and "T" (take away, 6 %), at the same price.
+
+- **Lunch prices start as in the register** (`REGISTER_LUNCH` in `server/modules/kiosk.js`): sushi 8/10/12/15 =
+  99/115/135/165, poké 135–155, yakitori 125, yakiniku and dumplings 129, egen kombo and bibimbap 135, rolls
+  115/119. The owner can still change every one in the dashboard. Nigiri combos cost the same at lunch, so they
+  have no lunch price.
+- **The lunch drink costs 12 kr** ("Lunch läsk" in the register), not 0: new setting `drinkPrice` (0 = included),
+  in the dashboard too. The owner first said "one drink included"; the register says 12 kr — asked which is right.
+- **Eat here / take away decides the VAT** as before (12 % / 6 %, one price); the slip on the screen now shows
+  "Varav moms".
+- Not in our menu, so not on the screen: Lunch 6 st sushi (89), Lunch 14 st sushi (155), 15 st veg sushi (165),
+  5 nigiri + 5 flamberad lax (165), and the replacement fees (Ersättningsavgift).
+- **What it is not:** Zettle's SDK takes an amount and a reference, never products. In Zettle such a sale is one
+  card payment with our order number; the dishes, the VAT rate and the printed kvitto exist only on our side.
+
+115 tests on the server. The app itself did not change (it shows the server's page), so no new APK.

@@ -202,7 +202,11 @@ test('the app on the tablet opens to run the auto cashier: a started screen swit
 test('lunch: inside the window lunch dishes cost the lunch price and come with one drink; outside it the menu prices apply', async () => {
   const menu0 = await (await req('/api/kiosk/menu', { cookie: pass })).json();
   const regular = menu0.categories.flatMap((c) => c.items).find((i) => i.id === 'yakitori').price;
-  assert.equal(menu0.lunch.active, false, 'no lunch prices yet: nothing happens');
+  // the lunch prices start as they stand in the cash register; this test begins from none, with the drink included
+  const start = (await (await req('/api/admin/kiosk', { cookie: adm })).json()).lunch;
+  assert.equal(start.prices.yakitori, 125); assert.equal(start.prices['sushi-10'], 115); assert.equal(start.drinkPrice, 12);
+  const none = await (await post('/api/admin/kiosk/lunch', { drinkPrice: 0, prices: Object.fromEntries(Object.keys(start.prices).map((id) => [id, null])) }, adm)).json();
+  assert.deepEqual(none.lunch.prices, {}); assert.equal(none.lunch.active, false, 'no lunch prices: nothing happens');
   // every day, all day, so the test does not depend on the clock
   const allDay = { enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: '00:00', to: '23:59', prices: { yakitori: regular - 30 }, drinks: ['loka-citron', 'coca-cola'] };
   assert.equal((await post('/api/admin/kiosk/lunch', allDay)).status, 401);
@@ -232,6 +236,15 @@ test('lunch: inside the window lunch dishes cost the lunch price and come with o
   const o2 = await (await order({ items: [{ id: 'yakitori', qty: 1, drink: 'loka-citron' }] })).json();
   const sessionId = (await req(new URL(o2.payUrl).pathname)).headers.get('location').split('/').pop();
   assert.deepEqual(sessions.get(sessionId).amount, [String((regular - 30) * 100)]);
+
+  // the register's way: a drink with a lunch dish costs 12 kr
+  assert.equal((await post('/api/admin/kiosk/lunch', { drinkPrice: 12 }, adm)).status, 200);
+  assert.equal((await (await req('/api/kiosk/menu', { cookie: pass })).json()).lunch.drinkPrice, 12);
+  const o3 = await (await order({ pay: 'counter', items: [{ id: 'yakitori', qty: 2, drink: 'coca-cola' }], expect: 2 * (regular - 30 + 12) })).json();
+  assert.equal(o3.total, 2 * (regular - 30 + 12));
+  const k3 = (await kitchen()).find((x) => x.number === o3.number);
+  assert.deepEqual(k3.lines.map((l) => [l.id, l.qty, l.lineTotal]), [['yakitori', 2, 2 * (regular - 30)], ['coca-cola', 2, 24]]);
+  assert.match(k3.lines[1].name, /lunchdryck/);
 
   // lunch is over
   assert.equal((await post('/api/admin/kiosk/lunch', { days: [] }, adm)).status, 200);
