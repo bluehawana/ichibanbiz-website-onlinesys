@@ -478,7 +478,7 @@ async function createCheckoutSession(order, origin = BASE_URL, idempotencyKey) {
   if (order.customer.email) params.customer_email = order.customer.email; // Stripe emails the receipt
   const itemised = order.lines.reduce((sum, l) => sum + l.lineTotal, 0) === payable(order);
   if (itemised) {
-    order.lines.forEach((l, i) => {
+    order.lines.filter((l) => l.lineTotal > 0).forEach((l, i) => { // a drink that comes with the lunch costs nothing and is not charged
       params[`line_items[${i}][quantity]`] = String(l.qty);
       params[`line_items[${i}][price_data][currency]`] = 'sek';
       params[`line_items[${i}][price_data][unit_amount]`] = String(l.unitPrice * 100);

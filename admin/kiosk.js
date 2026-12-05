@@ -26,6 +26,25 @@
     stop2: { sv: 'Tryck igen: alla startade skärmar slutar ta emot beställningar', en: 'Tap again: every started screen stops taking orders', zh: '再按一次：所有已启动的屏幕将停止接单' },
     stopped: { sv: 'Alla skärmar är avstängda. Starta dem igen härifrån.', en: 'All screens are switched off. Start them again from here.', zh: '所有屏幕已关闭。可在此重新启动。' },
     saved: { sv: 'Sparat', en: 'Saved', zh: '已保存' },
+    modeHuman: { sv: '🧑‍🍳 Personal i kassan', en: '🧑‍🍳 Staff at the counter', zh: '🧑‍🍳 人工收银' },
+    modeAuto: { sv: '🤖 Autokassa — gästerna beställer och betalar själva', en: '🤖 Auto cashier — guests order and pay by themselves', zh: '🤖 自助收银 — 客人自己点餐付款' },
+    modeHumanSub: { sv: 'Skärmen visar dagens tips och menyn. Gästerna beställer i kassan.', en: 'The screen shows the tip of the day and the menu. Guests order at the counter.', zh: '屏幕显示今日提示和菜单。客人在柜台点餐。' },
+    modeAutoSub: { sv: 'Skärmen frågar först ”Ta med eller äta här?”. Beställningen kommer till köket när den är betald.', en: 'The screen first asks "Take away or eat here?". The order reaches the kitchen once it is paid.', zh: '屏幕先问“外带还是堂食？”。付款后订单进入厨房。' },
+    toAuto: { sv: 'Starta autokassan', en: 'Start the auto cashier', zh: '启动自助收银' },
+    toHuman: { sv: 'Tillbaka till personal i kassan', en: 'Back to staff at the counter', zh: '切换回人工收银' },
+    noPay: { sv: 'Inget betalsätt är påslaget nedan — slå på minst ett först.', en: 'No way to pay is switched on below — switch on at least one first.', zh: '下面没有开启任何付款方式 — 请先开启至少一种。' },
+    lunchH: { sv: 'Lunch på skärmen', en: 'Lunch on the screen', zh: '屏幕上的午餐价' },
+    lunchSub: { sv: 'Under lunchtiden säljer skärmen rätterna nedan till lunchpris, och gästen väljer en dryck som ingår. Övrig tid gäller menyns vanliga priser. Hemsidan och appen påverkas inte.',
+      en: 'During lunch the screen sells the dishes below at the lunch price, and the guest chooses one included drink. At other times the regular menu prices apply. The website and the app are not affected.',
+      zh: '午餐时段，屏幕按下面的午餐价出售菜品，客人可选一杯附送的饮料。其他时间按菜单原价。网站和手机应用不受影响。' },
+    lunchOn: { sv: 'Lunchpriser på skärmen', en: 'Lunch prices on the screen', zh: '在屏幕上使用午餐价' },
+    lunchNow: { sv: 'Lunchpriserna gäller just nu.', en: 'Lunch prices apply right now.', zh: '现在正在使用午餐价。' },
+    lunchNone: { sv: 'Inga lunchpriser är ifyllda ännu — fyll i dem nedan, annars händer inget.', en: 'No lunch prices are filled in yet — fill them in below, otherwise nothing happens.', zh: '还没有填写午餐价 — 请在下面填写，否则不会生效。' },
+    from: { sv: 'Från', en: 'From', zh: '从' }, to: { sv: 'Till', en: 'To', zh: '到' },
+    days: { sv: ['Sön', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], zh: ['日', '一', '二', '三', '四', '五', '六'] },
+    drinksH: { sv: 'Drycker som ingår (gästen väljer en)', en: 'Included drinks (the guest chooses one)', zh: '附送的饮料（客人选一杯）' },
+    pricesH: { sv: 'Lunchpris per rätt (kr) — lämna tomt för rätter som inte är lunch', en: 'Lunch price per dish (kr) — leave empty for dishes that are not lunch', zh: '每道菜的午餐价（克朗）— 非午餐菜品请留空' },
+    regular: { sv: 'ord.', en: 'reg.', zh: '原价' },
   };
   const t = (k, vars) => String(A.tr(D[k]) || k).replace(/\{(\w+)\}/g, (_, v) => (vars && vars[v] != null ? vars[v] : ''));
   const call = async (path, body) => {
@@ -42,9 +61,16 @@
 
   async function render(host) {
     host.innerHTML = '<div class="k-wrap"><div class="card"><p class="k-muted">…</p></div></div>';
-    let c; try { c = await call('/api/admin/kiosk'); } catch (e) { return; }
+    let c, menu; try { c = await call('/api/admin/kiosk'); menu = await call('/api/admin/menu'); } catch (e) { return; }
     const hasSwish = String(c.swishNumber || '').length >= 8;
+    const canPay = (c.payOnPhone && c.onlinePayment) || (c.paySwish && hasSwish) || c.payAtCounter;
+    const L = c.lunch, dayNames = A.tr(D.days);
+    const drinkCat = menu.categories.find((x) => x.id === 'dryck');
+    const hasPrices = Object.keys(L.prices).length > 0;
     host.innerHTML = `<div class="k-wrap">
+      <div class="card" style="border:2px solid ${c.auto ? 'var(--ok)' : 'var(--line)'}"><div class="k-h">${t(c.auto ? 'modeAuto' : 'modeHuman')}</div><p class="k-sub">${t(c.auto ? 'modeAutoSub' : 'modeHumanSub')}</p>
+        <button type="button" class="k-btn${c.auto ? ' ghost' : ''}" id="ks-mode" style="font-size:1.1rem;padding:0.9rem 1.4rem">${t(c.auto ? 'toHuman' : 'toAuto')}</button>
+        <p class="k-msg${!c.auto && !canPay ? ' err' : ''}" id="ks-mode-msg">${!c.auto && !canPay ? t('noPay') : ''}</p></div>
       <div class="card"><div class="k-h">${t('h')}</div><p class="k-sub">${t('sub')}</p>
         <div class="k-form" id="ks-form">
           <label class="k-check"><input type="checkbox" name="payOnPhone" ${c.payOnPhone ? 'checked' : ''} ${c.onlinePayment ? '' : 'disabled'}> <span>${t('phone')}</span></label>
@@ -54,8 +80,30 @@
           <label class="k-check"><input type="checkbox" name="payAtCounter" ${c.payAtCounter ? 'checked' : ''}> <span>${t('counter')}</span></label>
         </div><p class="k-msg" id="ks-msg"></p></div>
       <div class="card"><p class="k-sub">${t('startHelp')}</p>
-        <div style="display:flex;gap:0.6rem;flex-wrap:wrap"><button type="button" class="k-btn" id="ks-start">${t('start')}</button><button type="button" class="k-btn ghost" id="ks-stop">${t('stop')}</button></div></div></div>`;
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap"><button type="button" class="k-btn" id="ks-start">${t('start')}</button><button type="button" class="k-btn ghost" id="ks-stop">${t('stop')}</button></div></div>
+      <div class="card"><div class="k-h">${t('lunchH')}</div><p class="k-sub">${t('lunchSub')}</p>
+        <div class="k-form" id="kl-form">
+          <label class="k-check"><input type="checkbox" id="kl-on" ${L.enabled ? 'checked' : ''}> <span>${t('lunchOn')}</span></label>
+          <div class="k-row"><label>${t('from')}<input type="time" id="kl-from" value="${esc(L.from)}"></label><label>${t('to')}<input type="time" id="kl-to" value="${esc(L.to)}"></label></div>
+          <div style="display:flex;gap:0.9rem;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="k-check"><input type="checkbox" data-day="${d}" ${L.days.includes(d) ? 'checked' : ''}> <span>${esc(dayNames[d])}</span></label>`).join('')}</div>
+          <p class="k-sub" style="margin:0.6rem 0 0.2rem"><b>${t('drinksH')}</b></p>
+          <div style="display:flex;gap:0.3rem 1.1rem;flex-wrap:wrap">${(drinkCat ? drinkCat.items : []).map((it) => `<label class="k-check"><input type="checkbox" data-drink="${esc(it.id)}" ${L.drinks.includes(it.id) ? 'checked' : ''}> <span>${esc(it.name)}</span></label>`).join('')}</div>
+          <p class="k-sub" style="margin:0.8rem 0 0.2rem"><b>${t('pricesH')}</b></p>
+          ${menu.categories.filter((cat) => cat.id !== 'dryck' && cat.items.length).map((cat) => `<details ${cat.items.some((it) => L.prices[it.id] != null) ? 'open' : ''}><summary style="cursor:pointer;padding:0.35rem 0;font-weight:700">${esc(cat.name)}</summary>
+            ${cat.items.map((it) => `<label style="display:flex;align-items:center;gap:0.6rem;padding:0.2rem 0"><span style="flex:1">${esc(it.name)} <span class="k-muted">(${t('regular')} ${it.price} kr)</span></span><input type="number" inputmode="numeric" min="1" max="99999" data-lunch="${esc(it.id)}" value="${L.prices[it.id] != null ? L.prices[it.id] : ''}" style="width:6rem"></label>`).join('')}</details>`).join('')}
+        </div><p class="k-msg${L.active ? ' ok' : hasPrices ? '' : ' err'}" id="kl-msg">${L.active ? t('lunchNow') : hasPrices ? '' : t('lunchNone')}</p></div></div>`;
     const msg = host.querySelector('#ks-msg');
+    host.querySelector('#ks-mode').addEventListener('click', async () => {
+      try { await call('/api/admin/kiosk/mode', { auto: !c.auto }); render(host); } catch (e) { K.msg(host.querySelector('#ks-mode-msg'), e.message); }
+    });
+    const lf = host.querySelector('#kl-form'), lmsg = host.querySelector('#kl-msg');
+    lf.addEventListener('change', async (e) => {
+      const body = {};
+      if (e.target.dataset.lunch) body.prices = { [e.target.dataset.lunch]: e.target.value.trim() === '' ? null : e.target.value };
+      else if (e.target.dataset.drink) body.drinks = [...lf.querySelectorAll('[data-drink]')].filter((x) => x.checked).map((x) => x.dataset.drink);
+      else Object.assign(body, { enabled: lf.querySelector('#kl-on').checked, from: lf.querySelector('#kl-from').value, to: lf.querySelector('#kl-to').value, days: [...lf.querySelectorAll('[data-day]')].filter((x) => x.checked).map((x) => Number(x.dataset.day)) });
+      try { await call('/api/admin/kiosk/lunch', body); K.msg(lmsg, t('saved'), true); } catch (err) { K.msg(lmsg, err.message); }
+    });
     host.querySelector('#ks-form').addEventListener('change', async () => {
       try { await call('/api/admin/kiosk', K.values(host.querySelector('#ks-form'))); K.msg(msg, t('saved'), true); } catch (e) { K.msg(msg, e.message); }
     });

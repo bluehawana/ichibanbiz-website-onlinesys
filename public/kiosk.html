@@ -33,6 +33,22 @@
   @media (orientation: portrait) and (max-width: 700px) { .halves { grid-template-columns: 1fr; } }
   .notice { margin: auto; max-width: 34rem; text-align: center; padding: 2rem; }
   .notice h2 { font-size: 1.6rem; margin-bottom: .8rem; }
+  .lunchline { text-align: center; color: var(--gold); font-weight: 700; margin: -.4rem 1rem .9rem; font-size: clamp(1rem, 2vw, 1.3rem); }
+  /* the staff corner: small and quiet, a code is asked before anything happens */
+  .staff { position: fixed; left: 10px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 5; background: none; border: none; color: var(--ink-faint); opacity: .55; font-size: .8rem; padding: .7rem; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+  .keys button { padding: .9rem 0; border-radius: 14px; border: 1px solid var(--line); background: var(--bg-raise); font-size: 1.4rem; font-weight: 700; }
+  .dots { font-size: 1.8rem; letter-spacing: .4rem; min-height: 2.4rem; }
+
+  /* ---- human cashier: tip of the day and the menu to look at; ordering is at the counter */
+  #s-browse .brand { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: max(12px, env(safe-area-inset-top)) 16px .4rem; }
+  #s-browse .brand img { height: auto; width: min(40vw, 260px); }
+  .counter { margin: 0 14px; padding: .8rem 1rem; border-radius: 16px; background: var(--aka); font-weight: 800; font-size: clamp(1.1rem, 2.4vw, 1.5rem); text-align: center; }
+  .tip { margin: .6rem 14px 0; padding: .7rem 1rem; border-radius: 16px; border: 1px solid var(--line); background: var(--bg-card); color: var(--ink-dim); }
+  .tip b { color: var(--gold); margin-right: .4rem; }
+  #s-browse .grid { flex: 1; min-height: 0; }
+  #s-browse .dish { cursor: default; }
+  .line .free { color: var(--gold); font-size: .85rem; }
 
   /* ---- menu + cart */
   .top { display: flex; align-items: center; gap: .7rem; padding: max(10px, env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid var(--line); background: var(--bg-raise); }
@@ -94,6 +110,9 @@
   .err { color: #ff9a8f; min-height: 1.4em; }
   .overlay { position: fixed; inset: 0; background: #000b; display: none; place-items: center; z-index: 20; padding: 1rem; }
   .overlay.on { display: grid; }
+  #opt-list { max-height: 58vh; overflow-y: auto; }
+  #opt-list.many { grid-template-columns: 1fr 1fr; } /* a dozen drinks: two columns, no scrolling */
+  #opt-list.many .big { font-size: 1.05rem; padding: .9rem .5rem; }
   .sheet { background: var(--bg-card); border: 1px solid var(--line); border-radius: 20px; padding: 1.2rem; width: min(92vw, 440px); display: grid; gap: .7rem; text-align: center; }
 
   /* ---- printed number slip */
@@ -115,11 +134,21 @@
 <section class="screen on" id="s-start">
   <div class="brand"><img src="/assets/img/site/wordmark-chalk-wide.png" alt="Ichiban Sushi"><button class="pill" data-lang></button></div>
   <h1 data-t="start.h"></h1>
+  <p class="lunchline" id="lunchline" hidden></p>
   <div class="halves" id="halves">
     <button class="half take" data-mode="pickup"><span class="ico" aria-hidden="true">🥡</span><b data-t="take"></b><span data-t="take.sub"></span></button>
     <button class="half eat" data-mode="dinein"><span class="ico" aria-hidden="true">🍣</span><b data-t="eat"></b><span data-t="eat.sub"></span></button>
   </div>
   <div class="notice" id="notice" hidden><h2 id="notice-h"></h2><p id="notice-p"></p></div>
+</section>
+
+<!-- 1b. human cashier: look at the menu, order at the counter -->
+<section class="screen" id="s-browse">
+  <div class="brand"><img src="/assets/img/site/wordmark-chalk-wide.png" alt="Ichiban Sushi"><button class="pill" data-lang></button></div>
+  <div class="counter" data-t="browse.h"></div>
+  <div class="tip"><b id="tip-k"></b><span id="tip"></span></div>
+  <div class="cats" id="bcats"></div>
+  <div class="grid" id="bgrid"></div>
 </section>
 
 <!-- 2. menu and cart -->
@@ -179,8 +208,10 @@
   </div>
 </section>
 
-<div class="overlay" id="opt"><div class="sheet"><h3 id="opt-h"></h3><div class="choices" id="opt-list"></div><button class="big ghost" id="opt-x" data-t="cancel"></button></div></div>
+<div class="overlay" id="opt"><div class="sheet" style="width:min(94vw,560px)"><h3 id="opt-h"></h3><div class="choices" id="opt-list"></div><button class="big ghost" id="opt-x" data-t="cancel"></button></div></div>
 <div class="overlay" id="idle"><div class="sheet"><h3 data-t="idle.h"></h3><p class="vat" id="idle-c"></p><button class="big" id="idle-stay" data-t="idle.stay"></button><button class="big ghost" id="idle-go" data-t="restart"></button></div></div>
+<button class="staff" id="staff" data-t="staff" hidden></button>
+<div class="overlay" id="code"><div class="sheet"><h3 id="code-h"></h3><div class="dots" id="code-dots"></div><div class="keys" id="code-keys"></div><div class="err" id="code-err"></div><button class="big" id="code-ok"></button><button class="big ghost" id="code-x" data-t="cancel"></button></div></div>
 <div id="slip"></div>
 
 <script src="/js/qr.js"></script>

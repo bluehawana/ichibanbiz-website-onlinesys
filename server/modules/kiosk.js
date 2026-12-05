@@ -1,5 +1,5 @@
 'use strict';
-// Self-service ordering on a screen in the restaurant (/kiosk): the guest picks "take away" or "eat here",
+// Self-service ordering on a screen in the restaurant (/auto, also reachable as /kiosk): the guest picks "take away" or "eat here",
 // fills a cart and pays on their own phone by scanning a QR code (Stripe: card, Apple Pay, Google Pay, and
 // Swish when it is active there) — or, if the owner allows it, at the counter. No cashier is needed to take
 // the order or the payment; the kitchen gets the order the moment it is paid.
@@ -13,11 +13,23 @@
 // filled in and locked. It needs no agreement beyond the company's Swish number (Settings → Company), but Swish
 // does not tell us when such a payment arrives: the order reaches the kitchen marked "check the Swish payment"
 // and staff tick it as paid when they see it in their Swish app.
+//
+// Human cashier or auto cashier: a started screen has two faces, and one button (dashboard, staff app, or the
+// staff corner on the screen itself) switches between them. settings.kiosk.auto = false (human cashier, the
+// default): the screen shows the tip of the day and the menu, and guests order at the counter. auto = true: the
+// first question is "take away or eat here?" and the guest orders and pays alone. A guest who was in the middle
+// of an order when staff switch back gets AUTO_GRACE_MIN minutes to finish it.
+//
+// Lunch: settings.lunch = { enabled, days[], from, to (minutes from midnight), drinks[] | null, prices{ id: kr } }.
+// Inside the window a dish with a lunch price costs that price on the screen and comes with one drink from the
+// list at 0 kr (its own order line, so the kitchen ticket and the receipt show it). Outside it, the menu's own
+// prices apply. The window is judged when the order is placed, by the server's clock.
 module.exports = function init(ctx) {
   const { crypto, sendJson, readJsonBody, sanitizeStr, isAdmin, timingEqual, BASE_URL } = ctx;
   const SECURE = BASE_URL.startsWith('https://') ? '; Secure' : '';
   const PASS_DAYS = 400;
-  const conf = () => ({ payOnPhone: true, paySwish: false, payAtCounter: false, passVersion: 1, ...(ctx.settings.kiosk || {}) });
+  const AUTO_GRACE_MIN = 10;
+  const conf = () => ({ payOnPhone: true, paySwish: false, payAtCounter: false, passVersion: 1, auto: false, autoAt: 0, ...(ctx.settings.kiosk || {}) });
   const swishNumber = () => String((ctx.settings.company || {}).swish || '').replace(/\D/g, '');
   const payeeName = () => (ctx.settings.company || {}).name || 'Ichiban Sushi';
   const save = (patch) => { ctx.settings.kiosk = { ...conf(), ...patch }; ctx.saveSettings(); };
@@ -29,7 +41,72 @@ module.exports = function init(ctx) {
     const exp = Number(expStr);
     return Boolean(mac) && Number.isFinite(exp) && exp > Date.now() && timingEqual(mac, sign(exp));
   }
-  const publicConf = () => { const c = conf(); return { payOnPhone: Boolean(c.payOnPhone && ctx.ONLINE_PAYMENT), paySwish: Boolean(c.paySwish && swishNumber().length >= 8), payee: payeeName(), payAtCounter: Boolean(c.payAtCounter), paused: Boolean(ctx.settings.orderingPaused), pauseMessage: ctx.settings.pauseMessage || '' }; };
+  // ---- lunch
+  const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+  const hhmm = (min) => ctx.fmt2(Math.floor(min / 60)) + ':' + ctx.fmt2(min % 60);
+  const lunchConf = () => { const l = { enabled: true, days: [1, 2, 3, 4, 5], from: 11 * 60 + 30, to: 14 * 60, drinks: null, prices: {}, ...(ctx.settings.lunch || {}) }; return { ...l, days: [...l.days], prices: { ...(l.prices || {}) } }; }; // copies: a refused change leaves the settings as they were
+  const sellable = (id) => Boolean(ctx.ITEM_INDEX[id]) && !ctx.ov(id).hidden;
+  // the drinks a lunch comes with: the owner's list, or every drink at 20 kr or less until they have chosen
+  function lunchDrinks() {
+    const l = lunchConf();
+    if (Array.isArray(l.drinks)) return l.drinks.filter(sellable);
+    const cat = ctx.MENU.categories.find((c) => c.id === 'dryck');
+    return cat ? cat.items.filter((it) => it.price <= 20 && sellable(it.id)).map((it) => it.id) : [];
+  }
+  function lunchActive(now = new Date()) {
+    const l = lunchConf(); const min = now.getHours() * 60 + now.getMinutes();
+    return Boolean(l.enabled) && l.days.includes(now.getDay()) && min >= l.from && min < l.to && Object.keys(l.prices).some(sellable);
+  }
+  const currentPrice = (it) => (ctx.ov(it.id).price != null ? ctx.ov(it.id).price : it.price);
+  const lunchPriceOf = (it) => { const lp = lunchConf().prices[it.id]; return Number.isFinite(lp) ? Math.min(lp, currentPrice(it)) : null; };
+  const publicLunch = () => { const l = lunchConf(); const active = lunchActive(); return { active, from: hhmm(l.from), to: hhmm(l.to), drinks: active ? lunchDrinks().filter((id) => !ctx.ov(id).soldOut) : [] }; };
+  // the menu as this screen sells it right now: lunch prices inside the lunch window, the regular price crossed out
+  function kioskMenu() {
+    const m = ctx.publicMenu(); const lunch = publicLunch();
+    if (!lunch.active) return { ...m, lunch };
+    return { ...m, lunch, categories: m.categories.map((c) => ({ ...c, items: c.items.map((it) => {
+      const lp = lunchPriceOf(it); if (lp == null) return it;
+      const regular = ctx.ITEM_INDEX[it.id].price;
+      const { was, ...rest } = it;
+      return { ...rest, price: lp, ...(lp < regular ? { was: regular } : {}), lunch: true };
+    }) })) };
+  }
+  // priced order lines for this screen; inside the lunch window lunch dishes get their price and their drink
+  function kioskLines(items) {
+    const built = ctx.buildLines(items);
+    if (!lunchActive()) return built;
+    const drinks = lunchDrinks(); const lines = []; let subtotal = 0;
+    built.lines.forEach((line, i) => {
+      const lp = lunchPriceOf(ctx.ITEM_INDEX[line.id]);
+      const l = lp == null ? line : { ...line, unitPrice: lp, lineTotal: lp * line.qty, lunch: true };
+      lines.push(l); subtotal += l.lineTotal;
+      const d = l.lunch ? ctx.ITEM_INDEX[String(items[i].drink || '')] : null;
+      if (d && drinks.includes(d.id) && !ctx.ov(d.id).soldOut) {
+        lines.push({ id: d.id, name: `${d.name} (ingår i lunchen)`, name_en: `${d.name_en || d.name} (included with lunch)`, hot: false, qty: l.qty, unitPrice: 0, option: null, lineTotal: 0, lunchDrink: true });
+      }
+    });
+    return { lines, subtotal };
+  }
+
+  // ---- human cashier or auto cashier
+  const takingOrders = () => { const c = conf(); return Boolean(c.auto) || Date.now() - (c.autoAt || 0) < AUTO_GRACE_MIN * 60000; };
+  function setAuto(auto, who) {
+    if (Boolean(conf().auto) === Boolean(auto)) return;
+    save({ auto: Boolean(auto), autoAt: Date.now() });
+    console.log(`KIOSK ${auto ? 'auto cashier' : 'human cashier'} (${who})`);
+  }
+  const modeInfo = () => { const c = conf(); const p = publicConf(); return { auto: Boolean(c.auto), since: c.autoAt || 0, canPay: p.payOnPhone || p.paySwish || p.payAtCounter, paused: p.paused }; };
+  function staffCode(code) {
+    const pin = String(code || '');
+    if (!pin) return null;
+    if (timingEqual(pin, ctx.env.ADMIN_PIN || '1234')) return 'owner PIN';
+    const s = ctx.services.staffAuth && ctx.services.staffAuth.byCode(pin);
+    return s && ['admin', 'owner'].includes(s.access) ? s.name : null; // the switch is the admin's and the owner's
+  }
+  const lunchAdmin = () => { const l = lunchConf(); return { enabled: Boolean(l.enabled), days: l.days, from: hhmm(l.from), to: hhmm(l.to), drinks: lunchDrinks(), drinksChosen: Array.isArray(l.drinks), prices: l.prices, active: lunchActive() }; };
+  const adminConf = (req) => ({ ...conf(), onlinePayment: ctx.ONLINE_PAYMENT, swishNumber: swishNumber(), payee: payeeName(), thisScreen: hasPass(req), lunch: lunchAdmin() });
+
+  const publicConf = () => { const c = conf(); return { auto: Boolean(c.auto), lunch: publicLunch(), payOnPhone: Boolean(c.payOnPhone && ctx.ONLINE_PAYMENT), paySwish: Boolean(c.paySwish && swishNumber().length >= 8), payee: payeeName(), payAtCounter: Boolean(c.payAtCounter), paused: Boolean(ctx.settings.orderingPaused), pauseMessage: ctx.settings.pauseMessage || '' }; };
   const bad = (res, msg, code = 400) => { sendJson(res, code, { error: msg }); return true; };
   const orderPage = (o) => `${BASE_URL}/order?id=${o.id}&token=${o.token}`;
 
@@ -41,8 +118,10 @@ module.exports = function init(ctx) {
     if (pay === 'counter' && !c.payAtCounter) throw new Error('Betalning i kassan är inte påslagen.');
     const items = Array.isArray(body.items) ? body.items.slice(0, 60) : [];
     if (!items.length) throw new Error('Varukorgen är tom.');
-    const { lines, subtotal } = ctx.buildLines(items); // sold-out dishes are refused, as on the website
+    const { lines, subtotal } = kioskLines(items); // sold-out dishes are refused, as on the website
     if (subtotal <= 0) throw new Error('Varukorgen är tom.');
+    // the screen says what it showed the guest; if lunch began or ended meanwhile, they see the new prices first
+    if (body.expect != null && Number(body.expect) !== subtotal) { const e = new Error('Priserna har ändrats — titta igenom beställningen igen.'); e.code = 409; throw e; }
     const now = new Date();
     const dineIn = body.serviceType === 'dinein';
     const order = {
@@ -98,7 +177,8 @@ module.exports = function init(ctx) {
       }
     }
 
-    // ---- the screen itself
+    // ---- the screen itself: /auto (and /kiosk, its first address) is the same page
+    if (p === '/auto' && M === 'GET') { ctx.serveStatic(res, ctx.PUBLIC_DIR, '/kiosk', null); return true; }
     if (p === '/api/kiosk/config' && M === 'GET') {
       if (!hasPass(req)) return bad(res, 'Skärmen är inte startad som självbetjäning.', 401);
       return sendJson(res, 200, publicConf()), true;
@@ -106,6 +186,7 @@ module.exports = function init(ctx) {
     if (p === '/api/kiosk/orders' && M === 'POST') {
       if (!hasPass(req)) return bad(res, 'Skärmen är inte startad som självbetjäning.', 401);
       if (ctx.settings.orderingPaused) return bad(res, ctx.settings.pauseMessage || 'Vi tar inte emot beställningar just nu.', 503);
+      if (!takingOrders()) return bad(res, 'Beställ i kassan — självbetjäningen är avstängd just nu.', 403);
       let body; try { body = await readJsonBody(req); } catch { return bad(res, 'Ogiltig förfrågan.'); }
       try {
         const o = createKioskOrder(body, req);
@@ -113,7 +194,21 @@ module.exports = function init(ctx) {
         const swishUrl = o.kioskSwish ? `https://app.swish.nu/1/p/sw/?sw=${swishNumber()}&amt=${o.total}.0&msg=${encodeURIComponent('Order ' + ctx.pad3(o.number))}` : null;
         return sendJson(res, 201, { id: o.id, token: o.token, number: o.number, total: o.total, vatRate: o.vatRate, swishUrl, payee: payeeName(),
           payUrl: !o.kioskSwish && o.status === 'pending_payment' ? `${BASE_URL}/p/${o.payCode}` : null }), true;
-      } catch (e) { return bad(res, e.message); }
+      } catch (e) { return bad(res, e.message, e.code || 400); }
+    }
+    if (p === '/api/kiosk/menu' && M === 'GET') {
+      if (!hasPass(req)) return bad(res, 'Skärmen är inte startad som självbetjäning.', 401);
+      return sendJson(res, 200, kioskMenu()), true;
+    }
+    // the staff corner on the screen itself: a staff code switches between human cashier and auto cashier
+    if (p === '/api/kiosk/mode' && M === 'POST') {
+      if (!hasPass(req)) return bad(res, 'Skärmen är inte startad som självbetjäning.', 401);
+      if (ctx.rateLimited(req, 8, 'kioskmode')) return bad(res, 'För många försök — vänta en minut.', 429);
+      let body; try { body = await readJsonBody(req); } catch { return bad(res, 'Ogiltig förfrågan.'); }
+      const who = staffCode(body.code);
+      if (!who) return bad(res, 'Fel kod.', 401);
+      setAuto(body.auto === true, who + ', on the screen');
+      return sendJson(res, 200, publicConf()), true;
     }
     // Swish: the guest says they have paid. The order goes to the kitchen, unpaid until staff have seen the payment.
     const mSwished = p.match(/^\/api\/kiosk\/orders\/([a-f0-9-]+)\/swished$/);
@@ -146,9 +241,38 @@ module.exports = function init(ctx) {
     }
 
     // ---- dashboard
-    if (p === '/api/admin/kiosk' || p === '/api/admin/kiosk/start') {
+    if (p === '/api/admin/kiosk' || p === '/api/admin/kiosk/start' || p === '/api/admin/kiosk/mode' || p === '/api/admin/kiosk/lunch') {
       if (!isAdmin(req)) return bad(res, 'unauthorized', 401);
-      if (p === '/api/admin/kiosk' && M === 'GET') return sendJson(res, 200, { ...conf(), onlinePayment: ctx.ONLINE_PAYMENT, swishNumber: swishNumber(), payee: payeeName(), thisScreen: hasPass(req) }), true;
+      // the one button: admin and owner (the server's role check already keeps the till role out of /api/admin/kiosk*)
+      if (p === '/api/admin/kiosk/mode' && M === 'GET') return sendJson(res, 200, modeInfo()), true;
+      if (p === '/api/admin/kiosk/mode' && M === 'POST') {
+        const b = await readJsonBody(req);
+        const who = ctx.adminSession(req);
+        setAuto(b.auto === true, who ? who.name : 'staff');
+        return sendJson(res, 200, modeInfo()), true;
+      }
+      if (p === '/api/admin/kiosk/lunch' && M === 'POST') {
+        const b = await readJsonBody(req); const l = lunchConf();
+        const mins = (v) => { const m = HHMM.exec(String(v || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+        if ('enabled' in b) l.enabled = !!b.enabled;
+        if (Array.isArray(b.days)) l.days = [...new Set(b.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))];
+        const from = 'from' in b ? mins(b.from) : l.from, to = 'to' in b ? mins(b.to) : l.to;
+        if (from == null || to == null || to <= from) return bad(res, 'Ange lunchtiden som t.ex. 11:30–14:00.');
+        l.from = from; l.to = to;
+        if (Array.isArray(b.drinks)) l.drinks = [...new Set(b.drinks.map(String))].filter((id) => ctx.ITEM_INDEX[id]).slice(0, 60);
+        if (b.prices && typeof b.prices === 'object') { // { dishId: kr } — empty or null takes the lunch price away
+          for (const [id, v] of Object.entries(b.prices).slice(0, 400)) {
+            const n = parseInt(v, 10);
+            if (v === null || v === '') delete l.prices[id];
+            else if (!ctx.ITEM_INDEX[id] || !Number.isFinite(n) || n < 1 || n > 99999) return bad(res, 'Ange lunchpriset i hela kronor.');
+            else l.prices[id] = n;
+          }
+        }
+        ctx.settings.lunch = { enabled: l.enabled, days: l.days, from: l.from, to: l.to, drinks: l.drinks, prices: l.prices };
+        ctx.saveSettings();
+        return sendJson(res, 200, adminConf(req)), true;
+      }
+      if (p === '/api/admin/kiosk' && M === 'GET') return sendJson(res, 200, adminConf(req)), true;
       if (p === '/api/admin/kiosk' && M === 'POST') {
         const b = await readJsonBody(req); const patch = {};
         if ('payOnPhone' in b) patch.payOnPhone = !!b.payOnPhone;
@@ -156,12 +280,13 @@ module.exports = function init(ctx) {
         if ('paySwish' in b) patch.paySwish = !!b.paySwish;
         if (b.stopAll === true) patch.passVersion = conf().passVersion + 1; // every started screen stops taking orders
         save(patch);
-        return sendJson(res, 200, { ...conf(), onlinePayment: ctx.ONLINE_PAYMENT, swishNumber: swishNumber(), payee: payeeName(), thisScreen: hasPass(req) }), true;
+        if ('auto' in b) setAuto(b.auto === true, 'dashboard');
+        return sendJson(res, 200, adminConf(req)), true;
       }
       if (p === '/api/admin/kiosk/start' && M === 'POST') {
         // this device becomes a kiosk and leaves the dashboard
         res.setHeader('Set-Cookie', [passCookie(), 'adm=; Path=/; Max-Age=0']);
-        return sendJson(res, 200, { ok: true, url: '/kiosk' }), true;
+        return sendJson(res, 200, { ok: true, url: '/auto' }), true;
       }
     }
     return false;

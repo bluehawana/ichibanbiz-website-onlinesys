@@ -710,3 +710,34 @@ who works there, each person with their own login.
   checked on the server: refunded, cancelled. Refunds need Admin or Ägare, not Kassa.
 - **Not in use yet:** ordering still runs on Wix; the apps are public but not announced. A LinkedIn post (launch
   milestone, "not in use yet") is in the owner's Downloads, not posted.
+
+## 2026-12-05 — Auto cashier: one button, /auto, lunch prices on the screen
+
+The owner wants the Galaxy Tab in front of the counter to take orders alone in quiet hours, and to go back to a
+human cashier with one button.
+
+- **Two faces, one button:** `settings.kiosk.auto`. Human cashier (the default): the screen shows the tip of the
+  day and the menu, "order at the counter". Auto cashier: "take away or eat here?" first, then menu, cart, pay,
+  waiting number. The button is in the dashboard (Självbetjäning), in the staff app ("Öppet" → "Kassan") and in a
+  "Personal" corner on the screen itself (asks for a code). **Admin and owner only**, not the till role. The
+  screen notices the switch within 5 seconds; a guest in the middle of an order gets 10 minutes to finish.
+- **`/auto`** is the screen's address (`/kiosk` still works); "Starta på den här skärmen" now leads there.
+- **Lunch:** `settings.lunch` (window, weekdays, included drinks, lunch price per dish), edited in the dashboard
+  under Självbetjäning. Default Mon–Fri 11:30–14:00. Inside the window a dish with a lunch price costs that on
+  the screen and the guest chooses one included drink (a 0 kr order line; left out of the Stripe payment page).
+  Judged by the server's clock when the order is placed; if the screen showed other prices the guest is asked to
+  look again. **Only the screen**: the website and the customer app keep the menu prices, and the customer app is
+  not changed at all.
+- **Staff app:** the "Kassan" card with the button (admin and owner). Needs a new build to reach the phones.
+- **Card reader, researched, nothing built:** the Zettle reader can only be driven from a native Android app
+  (Zettle's SDK), not from a web page, and one reader cannot serve the till and the screen at the same time.
+  Stripe Terminal (a reader for about 2,200–2,700 kr) would fit the server as it is. Neither answers the cash
+  register law: sales in the restaurant paid by card or Swish must be registered in a certified kassaregister and
+  a receipt offered (SFL 39 kap. 4 and 7 §§), and Skatteverket does not count app or web orders by a guest in the
+  restaurant as distance sales. That applies to the screen's QR and Swish payments too. **To ask Skatteverket or
+  the accountant before going live.**
+
+112 tests. Tried in a desktop browser against a local server: both faces, the switch by code, a lunch order with
+drinks reaching the kitchen, the dashboard panel. Not yet tried: the Galaxy Tab itself, the staff app button on a
+phone, a real payment on the screen. No lunch prices are entered yet, so lunch does nothing until the owner fills
+them in; the included drinks default to every drink at 20 kr or less (that includes Lättöl).

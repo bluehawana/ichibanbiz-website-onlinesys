@@ -1,5 +1,7 @@
-// /kiosk — self-service ordering on a screen in the restaurant.
-// start (take away | eat here) -> menu + cart -> how to pay -> QR code on the guest's phone, or the counter -> waiting number
+// /auto (also /kiosk) — the screen in front of the counter. It has two faces, switched by staff with one button:
+// human cashier: tip of the day and the menu to look at; guests order at the counter
+// auto cashier:  start (take away | eat here) -> menu + cart -> how to pay -> QR code on the guest's phone, or the counter -> waiting number
+// Inside the lunch window the server sends lunch prices, and a lunch dish asks which drink the guest wants with it.
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -17,6 +19,8 @@
       'done.p.counter': 'Säg ditt nummer i kassan och betala där. Maten lagas när du har betalat.', print: '🖨 Skriv ut nummerlapp', 'done.new': 'Ny beställning', sold: 'Slut',
       'idle.h': 'Är du kvar?', 'idle.stay': 'Ja, fortsätt', 'idle.c': 'Beställningen rensas om {s} s', 'off.h': 'Skärmen är inte startad', 'off.p': 'Logga in i personalens översikt och välj Självbetjäning → Starta på den här skärmen.',
       'paused.h': 'Vi tar inte emot beställningar just nu', 'nopay.h': 'Självbetjäningen har inget betalsätt påslaget', err: 'Något gick fel — försök igen eller fråga personalen.', timeout: 'Tiden gick ut. Beställningen är avbruten.',
+      'browse.h': 'Välkommen! Beställ och betala i kassan', 'tip.k': 'Dagens tips', staff: 'Personal', 'code.auto': 'Starta autokassan', 'code.human': 'Byt till personal i kassan', 'code.p': 'Skriv din kod',
+      lunch: 'Lunch till {t} — lunchpris, en dryck ingår', 'drink.h': 'välj dryck (ingår)', incl: 'ingår', nodrink: 'Ingen dryck', changed: 'Priserna har ändrats — titta igenom beställningen igen.',
       mode: { pickup: 'Ta med', dinein: 'Äta här' }, slip: { take: 'TA MED', eat: 'ÄTA HÄR', paid: 'BETALD', swish: 'SWISH — VISA BEKRÄFTELSEN', unpaid: 'BETALAS I KASSAN', total: 'Summa' } },
     en: { 'start.h': 'Welcome! How would you like your food?', take: 'Take away', 'take.sub': 'We pack it for you', eat: 'Eat here', 'eat.sub': 'We serve you in the restaurant',
       restart: 'Start over', cart: 'Your order', total: 'To pay', pay: 'Pay', empty: 'Tap a dish to add it.', vat: 'incl. VAT {r} % {v} kr',
@@ -27,6 +31,8 @@
       'done.p.counter': 'Say your number at the counter and pay there. Your food is made once you have paid.', print: '🖨 Print number slip', 'done.new': 'New order', sold: 'Sold out',
       'idle.h': 'Still there?', 'idle.stay': 'Yes, continue', 'idle.c': 'The order is cleared in {s} s', 'off.h': 'This screen has not been started', 'off.p': 'Log in to the staff dashboard and choose Self-service → Start on this screen.',
       'paused.h': 'We are not taking orders right now', 'nopay.h': 'Self-service has no payment method switched on', err: 'Something went wrong — try again or ask the staff.', timeout: 'Time ran out. The order was cancelled.',
+      'browse.h': 'Welcome! Order and pay at the counter', 'tip.k': "Today's tip", staff: 'Staff', 'code.auto': 'Start the auto cashier', 'code.human': 'Switch to staff at the counter', 'code.p': 'Enter your code',
+      lunch: 'Lunch until {t} — lunch price, one drink included', 'drink.h': 'choose a drink (included)', incl: 'included', nodrink: 'No drink', changed: 'The prices have changed — please look through your order again.',
       mode: { pickup: 'Take away', dinein: 'Eat here' }, slip: { take: 'TAKE AWAY', eat: 'EAT HERE', paid: 'PAID', swish: 'SWISH — SHOW YOUR CONFIRMATION', unpaid: 'PAY AT THE COUNTER', total: 'Total' } },
   };
   let lang = 'sv';
@@ -36,6 +42,14 @@
   const VAT = { pickup: 6, dinein: 12 };
   const PAY_SECONDS = 5 * 60, IDLE_SECONDS = 90, IDLE_GRACE = 20, DONE_SECONDS = 25;
   let conf = null, menu = [], ITEM = {}, mode = 'pickup', cat = null, cart = [], order = null, poll = null, tick = null, doneTimer = null;
+  let lunch = { active: false, drinks: [] }, bcat = null;
+  // one tip a day, in turn (the same list as the website and the app, without the ones about the website itself)
+  const TIPS = [
+    ['🌱', 'Vegetariskt, veganskt och glutenfritt är tydligt märkt i menyn.', 'Vegetarian, vegan and gluten-free dishes are clearly marked on the menu.'],
+    ['🎠', 'Med barn efter en dag på Liseberg? Vi har barnsushi i menyn.', "With children after a day at Liseberg? We have kids' sushi on the menu."],
+    ['🍣', 'Egen kombo: välj själv vilka bitar du vill ha.', 'Build your own combo: choose exactly the pieces you like.'],
+    ['🎉', 'Många i sällskapet? Vår festmeny finns i menyn.', 'A big group? Our party platter is on the menu.'],
+  ];
 
   const api = async (path, body) => {
     const r = await fetch(path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -43,7 +57,12 @@
     if (!r.ok) { const e = new Error(d.error || t('err')); e.status = r.status; throw e; }
     return d;
   };
-  function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); }
+  const isOn = (id) => $(id).classList.contains('on');
+  const resting = () => isOn('s-start') || isOn('s-browse'); // nobody is in the middle of an order
+  function show(id) {
+    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
+    $('staff').hidden = !(conf && resting());
+  }
   function applyTexts() {
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
@@ -51,6 +70,8 @@
     $('name').placeholder = t('name');
     $('mode').textContent = T[lang].mode[mode];
     if ($('s-menu').classList.contains('on')) { renderCats(); renderGrid(); renderCart(); }
+    if (isOn('s-browse')) renderBrowse();
+    $('lunchline').hidden = !lunch.active; $('lunchline').textContent = t('lunch', { t: lunch.to || '' });
   }
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { lang = lang === 'sv' ? 'en' : 'sv'; applyTexts(); }));
 
@@ -58,20 +79,31 @@
   function notice(h, p) { $('halves').hidden = true; $('notice').hidden = false; $('notice-h').textContent = h; $('notice-p').textContent = p || ''; }
   async function boot() {
     applyTexts();
-    try { conf = await api('/api/kiosk/config'); } catch (e) { conf = null; notice(t('off.h'), t('off.p')); return; }
+    try { conf = await api('/api/kiosk/config'); } catch (e) {
+      if (conf && e.status !== 401) return; // the network blinked: stay as we are, the next refresh tries again
+      conf = null; show('s-start'); notice(t('off.h'), t('off.p')); return; // not started, or staff switched off all screens
+    }
+    try {
+      const m = await api('/api/kiosk/menu');
+      menu = m.categories.filter((c) => c.items.length); ITEM = {};
+      menu.forEach((c) => c.items.forEach((it) => { ITEM[it.id] = it; }));
+      lunch = m.lunch || { active: false, drinks: [] };
+      cart = cart.filter((l) => ITEM[l.id] && !ITEM[l.id].soldOut);
+      cart.forEach((l) => { if (l.drink && !(ITEM[l.id].lunch && lunch.drinks.includes(l.drink))) l.drink = null; }); // lunch is over: no drink with it
+    } catch (e) { /* no network just now: the next refresh tries again */ }
+    $('lunchline').hidden = !lunch.active; $('lunchline').textContent = t('lunch', { t: lunch.to || '' });
+    if (!resting()) return; // a guest is ordering: they finish on the screen they are on
+    if (!conf.auto) { show('s-browse'); renderBrowse(); return; }
+    show('s-start');
     if (conf.paused) return notice(t('paused.h'), conf.pauseMessage);
     if (!conf.payOnPhone && !conf.paySwish && !conf.payAtCounter) return notice(t('nopay.h'));
     $('halves').hidden = false; $('notice').hidden = true;
-    const m = await api('/api/menu');
-    menu = m.categories.filter((c) => c.items.length); ITEM = {};
-    menu.forEach((c) => c.items.forEach((it) => { ITEM[it.id] = it; }));
-    cart = cart.filter((l) => ITEM[l.id] && !ITEM[l.id].soldOut);
   }
   function reset() {
     stopWaiting(); clearTimeout(doneTimer);
     cart = []; order = null; cat = null; $('name').value = ''; $('pay-err').textContent = '';
     $('opt').classList.remove('on'); $('idle').classList.remove('on');
-    show('s-start'); boot();
+    show(conf && !conf.auto ? 's-browse' : 's-start'); boot();
   }
   document.querySelectorAll('.half').forEach((b) => b.addEventListener('click', () => {
     if (!conf) return;
@@ -87,33 +119,54 @@
     $('cats').innerHTML = menu.map((c) => `<button data-cat="${esc(c.id)}" class="${c.id === cat ? 'on' : ''}">${esc(lf(c, 'name'))}</button>`).join('');
   }
   $('cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat; renderCats(); renderGrid(); $('grid').scrollTop = 0; });
-  function renderGrid() {
-    const c = menu.find((x) => x.id === cat); if (!c) { $('grid').innerHTML = ''; return; }
-    $('grid').innerHTML = c.items.map((it) => {
-      const q = qtyOf(it.id);
-      return `<button class="dish ${it.soldOut ? 'out' : ''}" data-id="${esc(it.id)}" ${it.soldOut ? 'disabled' : ''}>
+  // one dish card; on the human-cashier screen it is only to look at (tag = div)
+  function dishHtml(it, tag) {
+    const q = tag === 'button' ? qtyOf(it.id) : 0;
+    return `<${tag} class="dish ${it.soldOut ? 'out' : ''}" data-id="${esc(it.id)}" ${it.soldOut && tag === 'button' ? 'disabled' : ''}>
         ${it.img ? `<img src="${esc(imgSrc(it.img))}" alt="" loading="lazy">` : '<span class="noimg">一番</span>'}
         ${it.soldOut ? `<span class="outb">${t('sold')}</span>` : q ? `<span class="q">${q}</span>` : ''}
         <span class="b"><span class="n">${esc(lf(it, 'name'))}</span>${lf(it, 'desc') ? `<span class="d">${esc(lf(it, 'desc'))}</span>` : ''}
-        <span class="p">${it.was ? `<s>${it.was} kr</s>` : ''}${it.price} kr</span></span></button>`;
-    }).join('');
+        <span class="p">${it.was ? `<s>${it.was} kr</s>` : ''}${it.price} kr</span></span></${tag}>`;
   }
-  function add(id, option) {
-    const l = cart.find((x) => x.id === id && (x.option || null) === (option || null));
-    if (l) l.qty = Math.min(20, l.qty + 1); else cart.push({ id, qty: 1, option: option || null });
+  function renderGrid() {
+    const c = menu.find((x) => x.id === cat); if (!c) { $('grid').innerHTML = ''; return; }
+    $('grid').innerHTML = c.items.map((it) => dishHtml(it, 'button')).join('');
+  }
+  // ---------- human cashier: tip of the day and the menu, nothing to tap but the categories
+  function renderBrowse() {
+    const d = new Date(), tip = TIPS[Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000) % TIPS.length];
+    $('tip-k').textContent = tip[0] + ' ' + t('tip.k'); $('tip').textContent = (lang === 'en' ? tip[2] : tip[1]) + (lunch.active ? ' · ' + t('lunch', { t: lunch.to }) : '');
+    if (!menu.some((c) => c.id === bcat)) bcat = menu[0] ? menu[0].id : null;
+    $('bcats').innerHTML = menu.map((c) => `<button data-cat="${esc(c.id)}" class="${c.id === bcat ? 'on' : ''}">${esc(lf(c, 'name'))}</button>`).join('');
+    const c = menu.find((x) => x.id === bcat);
+    $('bgrid').innerHTML = c ? c.items.map((it) => dishHtml(it, 'div')).join('') : '';
+  }
+  $('bcats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; bcat = b.dataset.cat; renderBrowse(); $('bgrid').scrollTop = 0; });
+
+  function add(id, option, drink) {
+    const l = cart.find((x) => x.id === id && (x.option || null) === (option || null) && (x.drink || null) === (drink || null));
+    if (l) l.qty = Math.min(20, l.qty + 1); else cart.push({ id, qty: 1, option: option || null, drink: drink || null });
     renderGrid(); renderCart();
+  }
+  // a sheet of choices; cb gets the index of the one tapped
+  function pick(title, choices, cb) {
+    $('opt-h').textContent = title;
+    $('opt-list').classList.toggle('many', choices.length > 6);
+    $('opt-list').innerHTML = choices.map((c, i) => `<button class="big light" data-opt="${i}">${esc(c)}</button>`).join('');
+    $('opt-list').onclick = (ev) => { const o = ev.target.closest('[data-opt]'); if (!o) return; $('opt').classList.remove('on'); cb(Number(o.dataset.opt)); };
+    $('opt').classList.add('on');
   }
   $('grid').addEventListener('click', (e) => {
     const b = e.target.closest('.dish'); if (!b || b.disabled) return;
     const it = ITEM[b.dataset.id]; if (!it) return;
-    if (it.options && it.options.choices && it.options.choices.length) { // e.g. which filling: ask first
-      $('opt-h').textContent = lf(it, 'name') + ' — ' + lf(it.options, 'label');
-      $('opt-list').innerHTML = it.options.choices.map((c, i) => `<button class="big light" data-opt="${i}">${esc(c)}</button>`).join('');
-      $('opt-list').onclick = (ev) => { const o = ev.target.closest('[data-opt]'); if (!o) return; $('opt').classList.remove('on'); add(it.id, it.options.choices[Number(o.dataset.opt)]); };
-      $('opt').classList.add('on');
-      return;
-    }
-    add(it.id);
+    // a lunch dish comes with one drink: ask which
+    const withDrink = (option) => {
+      const ds = it.lunch ? (lunch.drinks || []).filter((id) => ITEM[id] && !ITEM[id].soldOut) : [];
+      if (!ds.length) return add(it.id, option);
+      pick(lf(it, 'name') + ' — ' + t('drink.h'), ds.map((id) => lf(ITEM[id], 'name')).concat(t('nodrink')), (i) => add(it.id, option, ds[i] || null));
+    };
+    if (it.options && it.options.choices && it.options.choices.length) return pick(lf(it, 'name') + ' — ' + lf(it.options, 'label'), it.options.choices, (i) => withDrink(it.options.choices[i])); // e.g. which filling: ask first
+    withDrink(null);
   });
   $('opt-x').addEventListener('click', () => $('opt').classList.remove('on'));
 
@@ -122,7 +175,7 @@
   function renderCart() {
     $('lines').innerHTML = cart.length ? cart.map((l, i) => {
       const it = ITEM[l.id];
-      return `<div class="line"><span><span class="nm">${esc(lf(it, 'name'))}</span>${l.option ? `<br><span class="opt">${esc(l.option)}</span>` : ''}</span><span class="sum">${it.price * l.qty} kr</span>
+      return `<div class="line"><span><span class="nm">${esc(lf(it, 'name'))}</span>${l.option ? `<br><span class="opt">${esc(l.option)}</span>` : ''}${l.drink && ITEM[l.drink] ? `<br><span class="free">+ ${esc(lf(ITEM[l.drink], 'name'))} (${t('incl')})</span>` : ''}</span><span class="sum">${it.price * l.qty} kr</span>
         <span class="step"><button data-dec="${i}" aria-label="−">−</button><b>${l.qty}</b><button data-inc="${i}" aria-label="+">+</button></span><span></span></div>`;
     }).join('') : `<p class="empty">${t('empty')}</p>`;
     const sum = total();
@@ -150,12 +203,14 @@
     $('pay-err').textContent = '';
     [$('pay-phone'), $('pay-swish'), $('pay-counter')].forEach((b) => { b.disabled = true; });
     try {
-      order = await api('/api/kiosk/orders', { serviceType: mode, items: cart, name: $('name').value, pay, lang });
-      order.pay = pay; order.lines = cart.map((l) => ({ name: lf(ITEM[l.id], 'name'), option: l.option, qty: l.qty, sum: ITEM[l.id].price * l.qty }));
+      order = await api('/api/kiosk/orders', { serviceType: mode, items: cart, name: $('name').value, pay, lang, expect: total() });
+      order.pay = pay; order.lines = cart.map((l) => ({ name: lf(ITEM[l.id], 'name'), option: l.option, drink: l.drink && ITEM[l.drink] ? lf(ITEM[l.drink], 'name') : '', qty: l.qty, sum: ITEM[l.id].price * l.qty }));
       if (pay === 'phone') waitForPayment(); else if (pay === 'swish') waitForSwish(); else done('counter');
     } catch (e) {
       $('pay-err').textContent = e.message;
-      if (e.status === 400) { await boot(); renderGrid(); renderCart(); } // a dish may have sold out meanwhile
+      if (e.status === 403) return reset(); // staff are back at the counter
+      if (e.status === 400 || e.status === 409) { await boot(); renderGrid(); renderCart(); $('pay-amount').textContent = total() + ' kr'; } // a dish may have sold out meanwhile, or lunch began or ended
+      if (e.status === 409) $('pay-err').textContent = t('changed');
     } finally { [$('pay-phone'), $('pay-swish'), $('pay-counter')].forEach((b) => { b.disabled = false; }); }
   }
   $('pay-phone').addEventListener('click', () => place('phone'));
@@ -219,7 +274,7 @@
     $('done-p').textContent = t('done.p.' + how);
     const S = T[lang].slip, when = new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'sv-SE', { dateStyle: 'short', timeStyle: 'short' });
     $('slip').innerHTML = `<div>Ichiban Sushi</div><div>${mode === 'dinein' ? S.eat : S.take}</div><div class="n">${pad3(order.number)}</div><div>${esc(when)}</div>
-      <table>${order.lines.map((l) => `<tr><td>${l.qty} × ${esc(l.name)}${l.option ? ' (' + esc(l.option) + ')' : ''}</td><td>${l.sum} kr</td></tr>`).join('')}
+      <table>${order.lines.map((l) => `<tr><td>${l.qty} × ${esc(l.name)}${l.option ? ' (' + esc(l.option) + ')' : ''}${l.drink ? '<br>+ ' + esc(l.drink) : ''}</td><td>${l.sum} kr</td></tr>`).join('')}
       <tr class="t"><td>${S.total}</td><td>${order.total} kr</td></tr></table><div style="margin-top:3mm;font-weight:700">${paid ? S.paid : how === 'swish' ? S.swish : S.unpaid}</div>`;
     cart = [];
     show('s-done');
@@ -241,8 +296,35 @@
   }, 1000);
   $('idle-stay').addEventListener('click', () => { clearInterval(idleTick); $('idle').classList.remove('on'); touch(); });
   $('idle-go').addEventListener('click', () => { clearInterval(idleTick); reset(); });
-  // the start screen refreshes itself now and then: menu changes, sold-out dishes, a pause
-  setInterval(() => { if ($('s-start').classList.contains('on')) boot(); }, 60000);
+  // the resting screens refresh themselves now and then: menu changes, sold-out dishes, a pause ...
+  setInterval(() => { if (resting()) boot(); }, 60000);
+  // ... and look every few seconds for the switch between human cashier and auto cashier, and for lunch beginning or ending
+  setInterval(async () => {
+    if (!conf || !resting() || $('code').classList.contains('on')) return;
+    try { const c = await api('/api/kiosk/config'); if (c.auto !== conf.auto || c.lunch.active !== lunch.active || c.paused !== conf.paused) boot(); } catch (e) { /* next time */ }
+  }, 5000);
+
+  // ---------- the staff corner: a staff code switches this screen between human cashier and auto cashier
+  let code = '';
+  const paintCode = () => { $('code-dots').textContent = '•'.repeat(code.length); };
+  $('code-keys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => (k ? `<button data-k="${k}">${k}</button>` : '<span></span>')).join('');
+  $('staff').addEventListener('click', () => {
+    if (!conf) return;
+    code = ''; paintCode(); $('code-err').textContent = '';
+    $('code-h').textContent = t('code.p'); $('code-ok').textContent = t(conf.auto ? 'code.human' : 'code.auto');
+    $('code').classList.add('on');
+  });
+  $('code-keys').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    code = b.dataset.k === '⌫' ? code.slice(0, -1) : (code + b.dataset.k).slice(0, 12);
+    paintCode();
+  });
+  $('code-x').addEventListener('click', () => $('code').classList.remove('on'));
+  $('code-ok').addEventListener('click', async () => {
+    if (!conf || !code) return;
+    try { conf = await api('/api/kiosk/mode', { code, auto: !conf.auto }); $('code').classList.remove('on'); boot(); }
+    catch (e) { $('code-err').textContent = e.message; code = ''; paintCode(); }
+  });
 
   boot();
 })();
