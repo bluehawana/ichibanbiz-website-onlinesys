@@ -777,7 +777,7 @@ been tried. **Still open:** whether a payment taken this way counts as a sale in
   real reader; the second reader is a Zettle Reader 2, Bluetooth, so the SDK route is the one).
 - **Starting a screen was too hard** (log in to the dashboard, find Självbetjäning, start). Now the "not started"
   notice has one button: enter an admin or owner code on the keypad and the screen starts
-  (`POST /api/kiosk/start`, same lockout as the staff login: five wrong codes lock the address for 15 minutes).
+  with the auto cashier on (`POST /api/kiosk/start`, same lockout as the staff login: five wrong codes lock the address for 15 minutes).
 - Checked Zettle's developer docs: no API puts an order into the Zettle app; a "Reader Connect API" exists but
   only for the PayPal Reader, and its detailed docs are not public.
 

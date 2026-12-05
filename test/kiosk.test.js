@@ -182,13 +182,14 @@ test('the staff corner on the screen: an admin or owner code switches between hu
 });
 
 test('a screen can be started on the screen itself with an admin or owner code', async () => {
+  await post('/api/admin/kiosk/mode', { auto: false }, adm);
   const wrong = await post('/api/kiosk/start', { code: '0000000' });
   assert.equal(wrong.status, 401);
   assert.ok(!setCookies(wrong).some((c) => c.startsWith('kiosk=')), 'a wrong code gives no pass');
   const ok = await post('/api/kiosk/start', { code: PIN });
   assert.equal(ok.status, 200);
   const fresh = setCookies(ok).find((c) => c.startsWith('kiosk=')).split(';')[0];
-  assert.equal((await req('/api/kiosk/config', { cookie: fresh })).status, 200);
+  assert.equal((await (await req('/api/kiosk/config', { cookie: fresh })).json()).auto, true, 'and the auto cashier is on: the first screen asks eat here or take away');
 });
 
 test('lunch: inside the window lunch dishes cost the lunch price and come with one drink; outside it the menu prices apply', async () => {
