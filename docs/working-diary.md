@@ -839,3 +839,22 @@ red days it sells the website's menu.
   Our app does not print to it.
 
 115 tests on the server. No new APK needed.
+
+## 2026-12-05 (cont. 6) — Ichiban Personal: TestFlight out, submitted to the App Store
+
+- **TestFlight:** build 1.0.0 (1) passed Beta App Review; the two external testers (group "stuff") got their invites
+  and installed it on two iPhones.
+- **App Store listing** (ichiban-apps `store/app-store-listing-staff-ios.md`, review notes in
+  `store/app-review-notes-staff-ios.txt`, screenshots in `store/screens/staff/`): English and Swedish texts, Business /
+  Food & Drink, 4+, free, Sweden only, manual release. Screenshots (5 iPhone, 5 iPad) were taken on simulators against
+  a local test server with made-up guests.
+- **App Privacy** published: User ID, Device ID (push token), Other Data (time-clock stamps); app functionality,
+  linked to the user, no tracking.
+- **Submitted:** version 1.0 is "Waiting for Review". The reviewer logs in as Kassa on demo.bluehawana.com, so that
+  account and server must stay up until the review is over.
+- **Unlisted request:** Apple's form is filled in (business, internal, 10 people, Sweden) but **not sent**: it waits
+  for the owner's yes to the declaration (unlisted cannot be changed back).
+- **Not yet done / not checked:** the auto cashier screen showed "Lunch till 23:59" on a Saturday. The code's default
+  is Mon–Fri 11:30–14:00, so a saved lunch setting on the demo server is the likely cause (not read: needs an admin
+  login); to be set back in the dashboard. Zettle login, pairing and a card payment on the tablet are still untried.
+  Stripe Tax was looked at and left off (the server computes VAT itself).
