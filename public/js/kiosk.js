@@ -19,6 +19,8 @@
       'done.p.counter': 'Säg ditt nummer i kassan och betala där. Maten lagas när du har betalat.', print: '🖨 Skriv ut nummerlapp', 'done.new': 'Ny beställning', sold: 'Slut',
       'idle.h': 'Är du kvar?', 'idle.stay': 'Ja, fortsätt', 'idle.c': 'Beställningen rensas om {s} s', 'off.h': 'Skärmen är inte startad', 'off.p': 'Logga in i personalens översikt och välj Självbetjäning → Starta på den här skärmen.',
       'paused.h': 'Vi tar inte emot beställningar just nu', 'nopay.h': 'Självbetjäningen har inget betalsätt påslaget', err: 'Något gick fel — försök igen eller fråga personalen.', timeout: 'Tiden gick ut. Beställningen är avbruten.',
+      'pay.reader': '💳 Betala med kort här', 'rd.h': 'Betala med kort', 'rd.p': 'Följ anvisningarna på skärmen och håll kortet mot kortläsaren.', 'rd.fail': 'Betalningen gick inte igenom. Försök igen eller välj ett annat sätt.',
+      'rd.lost': 'Kortet är draget men beställningen kunde inte registreras. Visa det här för personalen.', 'off.login': 'Logga in som personal', 'code.setup': 'Kortläsare och Zettle',
       'browse.h': 'Välkommen! Beställ och betala i kassan', 'tip.k': 'Dagens tips', staff: 'Personal', 'code.auto': 'Starta autokassan', 'code.human': 'Byt till personal i kassan', 'code.p': 'Skriv din kod',
       lunch: 'Lunch till {t} — lunchpris, en dryck ingår', 'drink.h': 'välj dryck (ingår)', incl: 'ingår', nodrink: 'Ingen dryck', changed: 'Priserna har ändrats — titta igenom beställningen igen.',
       mode: { pickup: 'Ta med', dinein: 'Äta här' }, slip: { take: 'TA MED', eat: 'ÄTA HÄR', paid: 'BETALD', swish: 'SWISH — VISA BEKRÄFTELSEN', unpaid: 'BETALAS I KASSAN', total: 'Summa' } },
@@ -31,6 +33,8 @@
       'done.p.counter': 'Say your number at the counter and pay there. Your food is made once you have paid.', print: '🖨 Print number slip', 'done.new': 'New order', sold: 'Sold out',
       'idle.h': 'Still there?', 'idle.stay': 'Yes, continue', 'idle.c': 'The order is cleared in {s} s', 'off.h': 'This screen has not been started', 'off.p': 'Log in to the staff dashboard and choose Self-service → Start on this screen.',
       'paused.h': 'We are not taking orders right now', 'nopay.h': 'Self-service has no payment method switched on', err: 'Something went wrong — try again or ask the staff.', timeout: 'Time ran out. The order was cancelled.',
+      'pay.reader': '💳 Pay by card here', 'rd.h': 'Pay by card', 'rd.p': 'Follow the instructions on the screen and hold your card to the card reader.', 'rd.fail': 'The payment did not go through. Try again or choose another way.',
+      'rd.lost': 'Your card was charged but the order could not be registered. Please show this to the staff.', 'off.login': 'Staff login', 'code.setup': 'Card reader and Zettle',
       'browse.h': 'Welcome! Order and pay at the counter', 'tip.k': "Today's tip", staff: 'Staff', 'code.auto': 'Start the auto cashier', 'code.human': 'Switch to staff at the counter', 'code.p': 'Enter your code',
       lunch: 'Lunch until {t} — lunch price, one drink included', 'drink.h': 'choose a drink (included)', incl: 'included', nodrink: 'No drink', changed: 'The prices have changed — please look through your order again.',
       mode: { pickup: 'Take away', dinein: 'Eat here' }, slip: { take: 'TAKE AWAY', eat: 'EAT HERE', paid: 'PAID', swish: 'SWISH — SHOW YOUR CONFIRMATION', unpaid: 'PAY AT THE COUNTER', total: 'Total' } },
@@ -50,6 +54,12 @@
     ['🍣', 'Egen kombo: välj själv vilka bitar du vill ha.', 'Build your own combo: choose exactly the pieces you like.'],
     ['🎉', 'Många i sällskapet? Vår festmeny finns i menyn.', 'A big group? Our party platter is on the menu.'],
   ];
+
+  // Inside the Android app "Ichiban Auto" the page can ask the app to charge a card on the Zettle reader.
+  // The app sets window.IchibanApp = { reader: true } before the page loads and answers through window.ichibanReaderResult.
+  const toApp = (msg) => { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); };
+  const appReader = () => Boolean(window.ReactNativeWebView && window.IchibanApp && window.IchibanApp.reader);
+  const canPayNow = () => conf.payOnPhone || conf.paySwish || conf.payAtCounter || (conf.payOnReader && appReader());
 
   const api = async (path, body) => {
     const r = await fetch(path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -76,12 +86,12 @@
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { lang = lang === 'sv' ? 'en' : 'sv'; applyTexts(); }));
 
   // ---------- start
-  function notice(h, p) { $('halves').hidden = true; $('notice').hidden = false; $('notice-h').textContent = h; $('notice-p').textContent = p || ''; }
+  function notice(h, p, login) { $('halves').hidden = true; $('notice').hidden = false; $('notice-h').textContent = h; $('notice-p').textContent = p || ''; $('notice-login').hidden = !login; }
   async function boot() {
     applyTexts();
     try { conf = await api('/api/kiosk/config'); } catch (e) {
       if (conf && e.status !== 401) return; // the network blinked: stay as we are, the next refresh tries again
-      conf = null; show('s-start'); notice(t('off.h'), t('off.p')); return; // not started, or staff switched off all screens
+      conf = null; show('s-start'); notice(t('off.h'), t('off.p'), true); return; // not started, or staff switched off all screens
     }
     try {
       const m = await api('/api/kiosk/menu');
@@ -96,7 +106,7 @@
     if (!conf.auto) { show('s-browse'); renderBrowse(); return; }
     show('s-start');
     if (conf.paused) return notice(t('paused.h'), conf.pauseMessage);
-    if (!conf.payOnPhone && !conf.paySwish && !conf.payAtCounter) return notice(t('nopay.h'));
+    if (!canPayNow()) return notice(t('nopay.h'));
     $('halves').hidden = false; $('notice').hidden = true;
   }
   function reset() {
@@ -194,25 +204,26 @@
   // ---------- pay
   $('to-pay').addEventListener('click', () => {
     $('pay-amount').textContent = total() + ' kr';
-    $('pay-phone').hidden = !conf.payOnPhone; $('pay-swish').hidden = !conf.paySwish; $('pay-counter').hidden = !conf.payAtCounter;
+    $('pay-reader').hidden = !(conf.payOnReader && appReader()); $('pay-phone').hidden = !conf.payOnPhone; $('pay-swish').hidden = !conf.paySwish; $('pay-counter').hidden = !conf.payAtCounter;
     $('pay-err').textContent = '';
     show('s-pay');
   });
   $('pay-back').addEventListener('click', () => show('s-menu'));
   async function place(pay) {
     $('pay-err').textContent = '';
-    [$('pay-phone'), $('pay-swish'), $('pay-counter')].forEach((b) => { b.disabled = true; });
+    [$('pay-reader'), $('pay-phone'), $('pay-swish'), $('pay-counter')].forEach((b) => { b.disabled = true; });
     try {
       order = await api('/api/kiosk/orders', { serviceType: mode, items: cart, name: $('name').value, pay, lang, expect: total() });
       order.pay = pay; order.lines = cart.map((l) => ({ name: lf(ITEM[l.id], 'name'), option: l.option, drink: l.drink && ITEM[l.drink] ? lf(ITEM[l.drink], 'name') : '', qty: l.qty, sum: ITEM[l.id].price * l.qty }));
-      if (pay === 'phone') waitForPayment(); else if (pay === 'swish') waitForSwish(); else done('counter');
+      if (pay === 'phone') waitForPayment(); else if (pay === 'swish') waitForSwish(); else if (pay === 'reader') chargeOnReader(); else done('counter');
     } catch (e) {
       $('pay-err').textContent = e.message;
       if (e.status === 403) return reset(); // staff are back at the counter
       if (e.status === 400 || e.status === 409) { await boot(); renderGrid(); renderCart(); $('pay-amount').textContent = total() + ' kr'; } // a dish may have sold out meanwhile, or lunch began or ended
       if (e.status === 409) $('pay-err').textContent = t('changed');
-    } finally { [$('pay-phone'), $('pay-swish'), $('pay-counter')].forEach((b) => { b.disabled = false; }); }
+    } finally { [$('pay-reader'), $('pay-phone'), $('pay-swish'), $('pay-counter')].forEach((b) => { b.disabled = false; }); }
   }
+  $('pay-reader').addEventListener('click', () => place('reader'));
   $('pay-phone').addEventListener('click', () => place('phone'));
   $('pay-swish').addEventListener('click', () => place('swish'));
   $('pay-counter').addEventListener('click', () => place('counter'));
@@ -228,6 +239,7 @@
   // Swish: a code with the receiver, the exact amount and the order number filled in. Swish does not report such a
   // payment to us, so the guest confirms on the screen and the staff check it in their Swish app.
   function waitForSwish() {
+    $('qr').hidden = false; $('qr-cancel').hidden = false;
     $('qr-h').textContent = t('sw.h', { a: order.total, p: order.payee }); $('qr-p').textContent = t('sw.p');
     $('qr').innerHTML = window.QR.svg(order.swishUrl, { size: 420, margin: 3 });
     $('qr-amount').textContent = order.total + ' kr';
@@ -242,6 +254,7 @@
     $('qr-swished').disabled = false;
   });
   function waitForPayment() {
+    $('qr').hidden = false; $('qr-cancel').hidden = false;
     $('qr-h').textContent = t('qr.h'); $('qr-p').textContent = t('qr.p'); $('qr-swished').hidden = true;
     $('qr').innerHTML = window.QR.svg(order.payUrl, { size: 420, margin: 3 });
     $('qr-amount').textContent = order.total + ' kr';
@@ -255,6 +268,34 @@
       } catch (e) { /* network hiccup: keep waiting */ }
     }, 2500);
   }
+  // ---------- card on the Zettle reader: the app shows Zettle's own payment screen on top of this page and answers when it is over
+  let readerTimer = null, lost = false;
+  function chargeOnReader() {
+    $('qr-h').textContent = t('rd.h'); $('qr-p').textContent = t('rd.p'); $('qr-count').textContent = '';
+    $('qr').hidden = true; $('qr-swished').hidden = true; $('qr-cancel').hidden = true;
+    $('qr-amount').textContent = order.total + ' kr';
+    show('s-qr');
+    toApp({ type: 'charge', id: order.id, amount: order.total * 100 }); // amount in öre
+    clearTimeout(readerTimer); readerTimer = setTimeout(() => readerFailed(), 8 * 60000); // the app never answered
+  }
+  async function readerFailed() {
+    clearTimeout(readerTimer);
+    const o = order; order = null;
+    if (o) { try { await api(`/api/kiosk/orders/${o.id}/cancel`, { token: o.token }); } catch (e) { /* the server cancels unpaid orders by itself later */ } }
+    $('pay-amount').textContent = total() + ' kr'; show('s-pay'); $('pay-err').textContent = t('rd.fail');
+  }
+  window.ichibanReaderResult = async (r) => {
+    if (!order || !r || r.id !== order.id) return;
+    clearTimeout(readerTimer);
+    if (r.status !== 'completed') return readerFailed();
+    // the card is charged: tell the server, and keep trying if the network blinks — this order is never cancelled from here
+    for (let i = 0; i < 6; i++) {
+      try { await api(`/api/kiosk/orders/${order.id}/reader-paid`, { token: order.token, amount: r.amount, reference: r.reference, transactionId: r.transactionId, referenceNumber: r.referenceNumber, cardType: r.cardType, maskedPan: r.maskedPan }); return done('paid'); }
+      catch (e) { if (e.status === 409 || e.status === 404) break; await new Promise((res) => setTimeout(res, 2500)); }
+    }
+    lost = true; $('qr-h').textContent = pad3(order.number); $('qr-p').textContent = t('rd.lost'); $('qr-cancel').hidden = false;
+  };
+
   async function cancelOrder(timedOut) {
     stopWaiting();
     const o = order; if (!o) return reset();
@@ -264,7 +305,7 @@
     } catch (e) { /* the server cancels unpaid orders by itself later */ }
     if (timedOut) { show('s-pay'); $('pay-amount').textContent = total() + ' kr'; $('pay-err').textContent = t('timeout'); order = null; } else { order = null; show('s-menu'); }
   }
-  $('qr-cancel').addEventListener('click', () => cancelOrder(false));
+  $('qr-cancel').addEventListener('click', () => { if (lost) { lost = false; order = null; return reset(); } cancelOrder(false); }); // a charged order is never cancelled from the screen
 
   // ---------- done
   function done(how) { // 'paid' (on the phone) | 'swish' (guest says so) | 'counter'
@@ -311,6 +352,7 @@
   $('staff').addEventListener('click', () => {
     if (!conf) return;
     code = ''; paintCode(); $('code-err').textContent = '';
+    $('code-setup').hidden = !window.ReactNativeWebView;
     $('code-h').textContent = t('code.p'); $('code-ok').textContent = t(conf.auto ? 'code.human' : 'code.auto');
     $('code').classList.add('on');
   });
@@ -320,6 +362,12 @@
     paintCode();
   });
   $('code-x').addEventListener('click', () => $('code').classList.remove('on'));
+  // in the app: the same code opens the app's own settings (Zettle login, pairing the card reader)
+  $('code-setup').addEventListener('click', async () => {
+    if (!code) return;
+    try { await api('/api/kiosk/staff', { code }); $('code').classList.remove('on'); toApp({ type: 'setup' }); }
+    catch (e) { $('code-err').textContent = e.message; code = ''; paintCode(); }
+  });
   $('code-ok').addEventListener('click', async () => {
     if (!conf || !code) return;
     try { conf = await api('/api/kiosk/mode', { code, auto: !conf.auto }); $('code').classList.remove('on'); boot(); }

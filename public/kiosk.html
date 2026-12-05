@@ -139,7 +139,7 @@
     <button class="half take" data-mode="pickup"><span class="ico" aria-hidden="true">🥡</span><b data-t="take"></b><span data-t="take.sub"></span></button>
     <button class="half eat" data-mode="dinein"><span class="ico" aria-hidden="true">🍣</span><b data-t="eat"></b><span data-t="eat.sub"></span></button>
   </div>
-  <div class="notice" id="notice" hidden><h2 id="notice-h"></h2><p id="notice-p"></p></div>
+  <div class="notice" id="notice" hidden><h2 id="notice-h"></h2><p id="notice-p"></p><p style="margin-top:1.2rem"><a class="pill" id="notice-login" href="/personal" data-t="off.login" hidden></a></p></div>
 </section>
 
 <!-- 1b. human cashier: look at the menu, order at the counter -->
@@ -175,6 +175,7 @@
     <div class="amount" id="pay-amount"></div>
     <input class="name" id="name" maxlength="40" autocomplete="off" autocapitalize="words">
     <div class="choices">
+      <button class="big" id="pay-reader" data-t="pay.reader" hidden></button>
       <button class="big" id="pay-phone" data-t="pay.phone"></button>
       <button class="big swish" id="pay-swish" data-t="pay.swish"></button>
       <button class="big light" id="pay-counter" data-t="pay.counter"></button>
@@ -211,7 +212,7 @@
 <div class="overlay" id="opt"><div class="sheet" style="width:min(94vw,560px)"><h3 id="opt-h"></h3><div class="choices" id="opt-list"></div><button class="big ghost" id="opt-x" data-t="cancel"></button></div></div>
 <div class="overlay" id="idle"><div class="sheet"><h3 data-t="idle.h"></h3><p class="vat" id="idle-c"></p><button class="big" id="idle-stay" data-t="idle.stay"></button><button class="big ghost" id="idle-go" data-t="restart"></button></div></div>
 <button class="staff" id="staff" data-t="staff" hidden></button>
-<div class="overlay" id="code"><div class="sheet"><h3 id="code-h"></h3><div class="dots" id="code-dots"></div><div class="keys" id="code-keys"></div><div class="err" id="code-err"></div><button class="big" id="code-ok"></button><button class="big ghost" id="code-x" data-t="cancel"></button></div></div>
+<div class="overlay" id="code"><div class="sheet"><h3 id="code-h"></h3><div class="dots" id="code-dots"></div><div class="keys" id="code-keys"></div><div class="err" id="code-err"></div><button class="big" id="code-ok"></button><button class="big light" id="code-setup" data-t="code.setup" hidden></button><button class="big ghost" id="code-x" data-t="cancel"></button></div></div>
 <div id="slip"></div>
 
 <script src="/js/qr.js"></script>

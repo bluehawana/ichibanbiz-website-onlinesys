@@ -16,6 +16,7 @@
       en: 'Swish does not tell the system when the money has arrived. The order reaches the kitchen marked "check Swish" — look in the Swish app and mark it as paid.',
       zh: 'Swish 不会通知系统钱是否到账。订单到厨房时标有“检查 Swish”— 请在 Swish 应用中确认后标记为已付款。' },
     swishOff: { sv: 'Fyll först i företagets Swish-nummer under Inställningar → Företag.', en: 'First enter the company Swish number under Settings → Company.', zh: '请先在 设置 → 公司 中填写公司的 Swish 号码。' },
+    reader: { sv: 'Kort i kortläsaren vid skärmen (kräver appen Ichiban Auto på surfplattan, inloggad i Zettle med en parad kortläsare)', en: 'Card on the reader at the screen (needs the Ichiban Auto app on the tablet, logged in to Zettle with a paired card reader)', zh: '在屏幕旁的读卡器刷卡（平板需安装 Ichiban Auto 应用，登录 Zettle 并配对读卡器）' },
     counter: { sv: 'Betala i kassan: gästen får ett nummer och betalar hos personalen', en: 'Pay at the counter: the guest gets a number and pays the staff', zh: '柜台付款：客人拿到号码后向店员付款' },
     start: { sv: 'Starta på den här skärmen', en: 'Start on this screen', zh: '在此屏幕上启动' },
     start2: { sv: 'Tryck igen: skärmen loggas ut ur översikten', en: 'Tap again: this screen is logged out of the dashboard', zh: '再按一次：此屏幕将退出管理后台' },
@@ -63,7 +64,7 @@
     host.innerHTML = '<div class="k-wrap"><div class="card"><p class="k-muted">…</p></div></div>';
     let c, menu; try { c = await call('/api/admin/kiosk'); menu = await call('/api/admin/menu'); } catch (e) { return; }
     const hasSwish = String(c.swishNumber || '').length >= 8;
-    const canPay = (c.payOnPhone && c.onlinePayment) || (c.paySwish && hasSwish) || c.payAtCounter;
+    const canPay = (c.payOnPhone && c.onlinePayment) || (c.paySwish && hasSwish) || c.payAtCounter || c.payOnReader;
     const L = c.lunch, dayNames = A.tr(D.days);
     const drinkCat = menu.categories.find((x) => x.id === 'dryck');
     const hasPrices = Object.keys(L.prices).length > 0;
@@ -73,6 +74,7 @@
         <p class="k-msg${!c.auto && !canPay ? ' err' : ''}" id="ks-mode-msg">${!c.auto && !canPay ? t('noPay') : ''}</p></div>
       <div class="card"><div class="k-h">${t('h')}</div><p class="k-sub">${t('sub')}</p>
         <div class="k-form" id="ks-form">
+          <label class="k-check"><input type="checkbox" name="payOnReader" ${c.payOnReader ? 'checked' : ''}> <span>${t('reader')}</span></label>
           <label class="k-check"><input type="checkbox" name="payOnPhone" ${c.payOnPhone ? 'checked' : ''} ${c.onlinePayment ? '' : 'disabled'}> <span>${t('phone')}</span></label>
           ${c.onlinePayment ? '' : `<p class="k-sub" style="margin:-0.3rem 0 0 1.8rem">${t('phoneOff')}</p>`}
           <label class="k-check"><input type="checkbox" name="paySwish" ${c.paySwish && hasSwish ? 'checked' : ''} ${hasSwish ? '' : 'disabled'}> <span>${esc(t('swish', { p: c.payee, n: c.swishNumber || '—' }))}</span></label>

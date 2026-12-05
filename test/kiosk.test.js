@@ -224,6 +224,29 @@ test('lunch: inside the window lunch dishes cost the lunch price and come with o
   assert.deepEqual((await (await post('/api/admin/kiosk/lunch', { prices: { yakitori: null } }, adm)).json()).lunch.prices, {});
 });
 
+test('card on the reader: offered when switched on; the order reaches the kitchen when the app reports Zettle\'s payment', async () => {
+  assert.equal((await order({ pay: 'reader' })).status, 400);
+  assert.equal((await post('/api/admin/kiosk', { payOnReader: true }, adm)).status, 200);
+  assert.equal((await (await req('/api/kiosk/config', { cookie: pass })).json()).payOnReader, true);
+  const o = await (await order({ pay: 'reader' })).json();
+  assert.equal(o.payUrl, null);
+  assert.ok(!(await kitchen()).some((k) => k.number === o.number), 'unpaid: not in the kitchen');
+  const paid = { token: o.token, amount: o.total * 100, reference: 'ref-1', transactionId: 'tx-1', referenceNumber: 'ABC123', cardType: 'VISA', maskedPan: '**** 1234' };
+  assert.equal((await post(`/api/kiosk/orders/${o.id}/reader-paid`, paid)).status, 401, 'only from the started screen');
+  assert.equal((await post(`/api/kiosk/orders/${o.id}/reader-paid`, { ...paid, token: 'wrong' }, pass)).status, 404);
+  assert.equal((await post(`/api/kiosk/orders/${o.id}/reader-paid`, { ...paid, amount: 100 }, pass)).status, 409, 'another amount than the order');
+  assert.equal((await post(`/api/kiosk/orders/${o.id}/reader-paid`, paid, pass)).status, 200);
+  assert.equal((await post(`/api/kiosk/orders/${o.id}/reader-paid`, paid, pass)).status, 200, 'reporting twice does no harm');
+  const k = (await kitchen()).find((x) => x.number === o.number);
+  assert.equal(k.paid, true); assert.equal(k.status, 'new'); assert.equal(k.paymentMethod, 'card'); assert.match(k.note, /Zettle ABC123/);
+  // an order of another kind cannot be marked paid this way, and a cancelled one stays cancelled
+  const phone = await (await order({})).json();
+  assert.equal((await post(`/api/kiosk/orders/${phone.id}/reader-paid`, { ...paid, token: phone.token }, pass)).status, 404);
+  const gone = await (await order({ pay: 'reader' })).json();
+  await post(`/api/kiosk/orders/${gone.id}/cancel`, { token: gone.token }, pass);
+  assert.equal((await post(`/api/kiosk/orders/${gone.id}/reader-paid`, { ...paid, token: gone.token, amount: gone.total * 100 }, pass)).status, 409);
+});
+
 test('sold-out dishes, an empty cart and a paused restaurant are refused; "switch off all screens" ends every pass', async () => {
   assert.equal((await order({ items: [] })).status, 400);
   await post('/api/admin/menu/item', { id: 'edamame', soldOut: true }, adm);

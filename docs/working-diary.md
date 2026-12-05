@@ -741,3 +741,28 @@ human cashier with one button.
 drinks reaching the kitchen, the dashboard panel. Not yet tried: the Galaxy Tab itself, the staff app button on a
 phone, a real payment on the screen. No lunch prices are entered yet, so lunch does nothing until the owner fills
 them in; the included drinks default to every drink at 20 kr or less (that includes Lättöl).
+
+## 2026-12-05 (cont.) — Card on a Zettle reader at the screen: server, page and the app "Ichiban Auto"
+
+The owner has a second Zettle reader and wants guests to pay by card at the screen with nobody at the counter.
+
+- **Zettle account (looked at, nothing changed):** one certified register, "Kassa 1", 299 kr/month; a further
+  register is 99 kr/month. Zettle's API cannot take payments or receive an order into the till; only their SDK
+  inside a native app can charge a reader, and it sends an amount and a reference, no dishes.
+- **Server:** a fourth way to pay on the screen, `payOnReader` (off by default, switch in Självbetjäning).
+  `POST /api/kiosk/orders/:id/reader-paid` takes the app's report of Zettle's result (screen pass + order token,
+  the amount must match), marks the order paid with method `card` and keeps Zettle's reference in `order.zettle`.
+  The server trusts the tablet; it does not yet check the payment against Zettle. Refunds are made in Zettle.
+- **Page:** "Betala med kort här" appears only inside the app with a logged-in reader. A charged order is never
+  cancelled from the screen; if the report fails after six tries the guest is told to show the screen to staff.
+  The staff corner's code also opens the app's settings (Zettle login, pairing). The "not started" notice now
+  has a staff login link.
+- **App `ichiban-apps/apps/auto` (Android):** a web view on `/auto`, screen kept on, back button off, plus the
+  local native module `zettle-reader` (login, pair, charge, retrieve), written after Zettle's example app
+  (SDK 2.66.3). Build secrets in `~/.ichiban-keys/zettle.properties` through `plugins/with-zettle.js`.
+
+113 tests on the server; the apps typecheck; the Android project generates and links the module. **Not compiled
+and not run:** Zettle's SDK can only be downloaded with a GitHub token (read:packages) and needs a client id
+from developer.zettle.com, neither of which exists yet, so the Kotlin has never been built and no payment has
+been tried. **Still open:** whether a payment taken this way counts as a sale in the certified register
+(question written for Zettle support; not sent as far as known), and the questions for Skatteverket above.

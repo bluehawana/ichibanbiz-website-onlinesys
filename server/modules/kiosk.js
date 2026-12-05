@@ -14,6 +14,12 @@
 // does not tell us when such a payment arrives: the order reaches the kitchen marked "check the Swish payment"
 // and staff tick it as paid when they see it in their Swish app.
 //
+// Card on the reader (payOnReader): the screen runs inside the Android app "Ichiban Auto" (ichiban-apps/apps/auto),
+// which holds Zettle's payment SDK and a paired Zettle reader. The page asks the app to charge the amount; the app
+// answers with Zettle's result and the page reports it here. The server takes the tablet's word for the payment
+// (the request needs the screen pass and the order's token) and keeps Zettle's reference on the order. Refunds of
+// such payments are made in Zettle, not from the dashboard.
+//
 // Human cashier or auto cashier: a started screen has two faces, and one button (dashboard, staff app, or the
 // staff corner on the screen itself) switches between them. settings.kiosk.auto = false (human cashier, the
 // default): the screen shows the tip of the day and the menu, and guests order at the counter. auto = true: the
@@ -29,7 +35,7 @@ module.exports = function init(ctx) {
   const SECURE = BASE_URL.startsWith('https://') ? '; Secure' : '';
   const PASS_DAYS = 400;
   const AUTO_GRACE_MIN = 10;
-  const conf = () => ({ payOnPhone: true, paySwish: false, payAtCounter: false, passVersion: 1, auto: false, autoAt: 0, ...(ctx.settings.kiosk || {}) });
+  const conf = () => ({ payOnPhone: true, paySwish: false, payAtCounter: false, payOnReader: false, passVersion: 1, auto: false, autoAt: 0, ...(ctx.settings.kiosk || {}) });
   const swishNumber = () => String((ctx.settings.company || {}).swish || '').replace(/\D/g, '');
   const payeeName = () => (ctx.settings.company || {}).name || 'Ichiban Sushi';
   const save = (patch) => { ctx.settings.kiosk = { ...conf(), ...patch }; ctx.saveSettings(); };
@@ -95,7 +101,7 @@ module.exports = function init(ctx) {
     save({ auto: Boolean(auto), autoAt: Date.now() });
     console.log(`KIOSK ${auto ? 'auto cashier' : 'human cashier'} (${who})`);
   }
-  const modeInfo = () => { const c = conf(); const p = publicConf(); return { auto: Boolean(c.auto), since: c.autoAt || 0, canPay: p.payOnPhone || p.paySwish || p.payAtCounter, paused: p.paused }; };
+  const modeInfo = () => { const c = conf(); const p = publicConf(); return { auto: Boolean(c.auto), since: c.autoAt || 0, canPay: p.payOnPhone || p.paySwish || p.payAtCounter || p.payOnReader, paused: p.paused }; };
   function staffCode(code) {
     const pin = String(code || '');
     if (!pin) return null;
@@ -106,13 +112,14 @@ module.exports = function init(ctx) {
   const lunchAdmin = () => { const l = lunchConf(); return { enabled: Boolean(l.enabled), days: l.days, from: hhmm(l.from), to: hhmm(l.to), drinks: lunchDrinks(), drinksChosen: Array.isArray(l.drinks), prices: l.prices, active: lunchActive() }; };
   const adminConf = (req) => ({ ...conf(), onlinePayment: ctx.ONLINE_PAYMENT, swishNumber: swishNumber(), payee: payeeName(), thisScreen: hasPass(req), lunch: lunchAdmin() });
 
-  const publicConf = () => { const c = conf(); return { auto: Boolean(c.auto), lunch: publicLunch(), payOnPhone: Boolean(c.payOnPhone && ctx.ONLINE_PAYMENT), paySwish: Boolean(c.paySwish && swishNumber().length >= 8), payee: payeeName(), payAtCounter: Boolean(c.payAtCounter), paused: Boolean(ctx.settings.orderingPaused), pauseMessage: ctx.settings.pauseMessage || '' }; };
+  const publicConf = () => { const c = conf(); return { auto: Boolean(c.auto), lunch: publicLunch(), payOnReader: Boolean(c.payOnReader), payOnPhone: Boolean(c.payOnPhone && ctx.ONLINE_PAYMENT), paySwish: Boolean(c.paySwish && swishNumber().length >= 8), payee: payeeName(), payAtCounter: Boolean(c.payAtCounter), paused: Boolean(ctx.settings.orderingPaused), pauseMessage: ctx.settings.pauseMessage || '' }; };
   const bad = (res, msg, code = 400) => { sendJson(res, code, { error: msg }); return true; };
   const orderPage = (o) => `${BASE_URL}/order?id=${o.id}&token=${o.token}`;
 
   function createKioskOrder(body, req) {
     const c = publicConf();
-    const pay = ['counter', 'swish'].includes(body.pay) ? body.pay : 'phone';
+    const pay = ['counter', 'swish', 'reader'].includes(body.pay) ? body.pay : 'phone';
+    if (pay === 'reader' && !c.payOnReader) throw new Error('Kortbetalning på skärmen är inte påslagen.');
     if (pay === 'phone' && !c.payOnPhone) throw new Error('Betalning med mobilen är inte påslagen.');
     if (pay === 'swish' && !c.paySwish) throw new Error('Swish är inte påslaget.');
     if (pay === 'counter' && !c.payAtCounter) throw new Error('Betalning i kassan är inte påslagen.');
@@ -134,6 +141,7 @@ module.exports = function init(ctx) {
       paid: false,
       paymentMethod: pay === 'phone' ? 'online' : 'pickup',
       ...(pay === 'swish' ? { kioskSwish: true } : {}),
+      ...(pay === 'reader' ? { kioskReader: true } : {}),
       source: 'kiosk',
       serviceType: dineIn ? 'dinein' : 'pickup',
       guests: 0,
@@ -193,7 +201,7 @@ module.exports = function init(ctx) {
         // Swish: the pre-filled code. sw = receiver, amt = amount, msg = shown to the receiver; all locked unless "edit" is given
         const swishUrl = o.kioskSwish ? `https://app.swish.nu/1/p/sw/?sw=${swishNumber()}&amt=${o.total}.0&msg=${encodeURIComponent('Order ' + ctx.pad3(o.number))}` : null;
         return sendJson(res, 201, { id: o.id, token: o.token, number: o.number, total: o.total, vatRate: o.vatRate, swishUrl, payee: payeeName(),
-          payUrl: !o.kioskSwish && o.status === 'pending_payment' ? `${BASE_URL}/p/${o.payCode}` : null }), true;
+          payUrl: !o.kioskSwish && !o.kioskReader && o.status === 'pending_payment' ? `${BASE_URL}/p/${o.payCode}` : null }), true;
       } catch (e) { return bad(res, e.message, e.code || 400); }
     }
     if (p === '/api/kiosk/menu' && M === 'GET') {
@@ -210,6 +218,13 @@ module.exports = function init(ctx) {
       setAuto(body.auto === true, who + ', on the screen');
       return sendJson(res, 200, publicConf()), true;
     }
+    // the same code opens the app's own settings (Zettle login, pairing the reader): the page asks first, the app obeys the page
+    if (p === '/api/kiosk/staff' && M === 'POST') {
+      if (!hasPass(req)) return bad(res, 'unauthorized', 401);
+      if (ctx.rateLimited(req, 8, 'kioskmode')) return bad(res, 'För många försök — vänta en minut.', 429);
+      let body; try { body = await readJsonBody(req); } catch { return bad(res, 'Ogiltig förfrågan.'); }
+      return staffCode(body.code) ? (sendJson(res, 200, { ok: true }), true) : bad(res, 'Fel kod.', 401);
+    }
     // Swish: the guest says they have paid. The order goes to the kitchen, unpaid until staff have seen the payment.
     const mSwished = p.match(/^\/api\/kiosk\/orders\/([a-f0-9-]+)\/swished$/);
     if (mSwished && M === 'POST') {
@@ -224,6 +239,22 @@ module.exports = function init(ctx) {
         ctx.broadcast('order', ctx.publicAdminOrder(o));
       }
       return sendJson(res, 200, { ok: true, status: o.status, number: o.number }), true;
+    }
+    // Card on the reader: the app reports what Zettle answered. Paid: the order goes to the kitchen.
+    const mReader = p.match(/^\/api\/kiosk\/orders\/([a-f0-9-]+)\/reader-paid$/);
+    if (mReader && M === 'POST') {
+      if (!hasPass(req)) return bad(res, 'unauthorized', 401);
+      let body; try { body = await readJsonBody(req); } catch { return bad(res, 'Ogiltig förfrågan.'); }
+      const o = ctx.orders.find((x) => x.id === mReader[1]);
+      if (!o || !o.kioskReader || !timingEqual(String(body.token || ''), o.token)) return bad(res, 'not found', 404);
+      if (o.paid) return sendJson(res, 200, { ok: true, status: o.status, paid: true, number: o.number }), true;
+      if (o.status !== 'pending_payment') return bad(res, 'Beställningen är avbruten — fråga personalen.', 409); // charged after the screen gave up: staff refund it in Zettle
+      if (Number(body.amount) !== ctx.payable(o) * 100) return bad(res, 'Beloppet stämmer inte med beställningen — fråga personalen.', 409);
+      o.paymentMethod = 'card'; o.paidAt = new Date().toISOString();
+      o.zettle = { reference: sanitizeStr(body.reference, 80), transactionId: sanitizeStr(body.transactionId, 80), referenceNumber: sanitizeStr(body.referenceNumber, 40), cardType: sanitizeStr(body.cardType, 30), maskedPan: sanitizeStr(body.maskedPan, 30) };
+      o.note = [o.note, `Kort i läsaren (Zettle${o.zettle.referenceNumber ? ' ' + o.zettle.referenceNumber : ''})`].filter(Boolean).join(' · ');
+      ctx.markOrderPaid(o.id);
+      return sendJson(res, 200, { ok: true, status: o.status, paid: true, number: o.number }), true;
     }
     const mCancel = p.match(/^\/api\/kiosk\/orders\/([a-f0-9-]+)\/cancel$/);
     if (mCancel && M === 'POST') {
@@ -278,6 +309,7 @@ module.exports = function init(ctx) {
         if ('payOnPhone' in b) patch.payOnPhone = !!b.payOnPhone;
         if ('payAtCounter' in b) patch.payAtCounter = !!b.payAtCounter;
         if ('paySwish' in b) patch.paySwish = !!b.paySwish;
+        if ('payOnReader' in b) patch.payOnReader = !!b.payOnReader;
         if (b.stopAll === true) patch.passVersion = conf().passVersion + 1; // every started screen stops taking orders
         save(patch);
         if ('auto' in b) setAuto(b.auto === true, 'dashboard');
