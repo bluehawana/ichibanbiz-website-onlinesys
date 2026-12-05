@@ -19,7 +19,7 @@
       'done.p.counter': 'Säg ditt nummer i kassan och betala där. Maten lagas när du har betalat.', print: '🖨 Skriv ut nummerlapp', 'done.new': 'Ny beställning', sold: 'Slut',
       'idle.h': 'Är du kvar?', 'idle.stay': 'Ja, fortsätt', 'idle.c': 'Beställningen rensas om {s} s', 'off.h': 'Skärmen är inte startad', 'off.p': 'Tryck på knappen och skriv din kod (admin eller ägare).',
       'paused.h': 'Vi tar inte emot beställningar just nu', 'nopay.h': 'Självbetjäningen har inget betalsätt påslaget', err: 'Något gick fel — försök igen eller fråga personalen.', timeout: 'Tiden gick ut. Beställningen är avbruten.',
-      'pay.reader': '💳 Betala med kort här', 'rd.h': 'Betala med kort', 'rd.p': 'Följ anvisningarna på skärmen och håll kortet mot kortläsaren.', 'rd.fail': 'Betalningen gick inte igenom. Försök igen eller välj ett annat sätt.',
+      'pay.reader': '💳 Betala med kort — blippa på kortläsaren', 'rd.h': 'Betala med kort', 'rd.p': 'Följ anvisningarna på skärmen och håll kortet mot kortläsaren.', 'rd.fail': 'Betalningen gick inte igenom. Försök igen eller välj ett annat sätt.',
       'rd.lost': 'Kortet är draget men beställningen kunde inte registreras. Visa det här för personalen.', 'off.start': 'Starta den här skärmen', 'code.start': 'Starta', 'code.setup': 'Kortläsare och Zettle',
       'browse.h': 'Välkommen! Beställ och betala i kassan', 'tip.k': 'Dagens tips', staff: 'Personal', 'code.auto': 'Starta autokassan', 'code.human': 'Byt till personal i kassan', 'code.p': 'Skriv din kod',
       lunch: 'Lunch till {t} — lunchpris, en dryck ingår', 'drink.h': 'välj dryck (ingår)', incl: 'ingår', nodrink: 'Ingen dryck', changed: 'Priserna har ändrats — titta igenom beställningen igen.',
@@ -33,7 +33,7 @@
       'done.p.counter': 'Say your number at the counter and pay there. Your food is made once you have paid.', print: '🖨 Print number slip', 'done.new': 'New order', sold: 'Sold out',
       'idle.h': 'Still there?', 'idle.stay': 'Yes, continue', 'idle.c': 'The order is cleared in {s} s', 'off.h': 'This screen has not been started', 'off.p': 'Tap the button and enter your code (admin or owner).',
       'paused.h': 'We are not taking orders right now', 'nopay.h': 'Self-service has no payment method switched on', err: 'Something went wrong — try again or ask the staff.', timeout: 'Time ran out. The order was cancelled.',
-      'pay.reader': '💳 Pay by card here', 'rd.h': 'Pay by card', 'rd.p': 'Follow the instructions on the screen and hold your card to the card reader.', 'rd.fail': 'The payment did not go through. Try again or choose another way.',
+      'pay.reader': '💳 Pay by card — tap on the card reader', 'rd.h': 'Pay by card', 'rd.p': 'Follow the instructions on the screen and hold your card to the card reader.', 'rd.fail': 'The payment did not go through. Try again or choose another way.',
       'rd.lost': 'Your card was charged but the order could not be registered. Please show this to the staff.', 'off.start': 'Start this screen', 'code.start': 'Start', 'code.setup': 'Card reader and Zettle',
       'browse.h': 'Welcome! Order and pay at the counter', 'tip.k': "Today's tip", staff: 'Staff', 'code.auto': 'Start the auto cashier', 'code.human': 'Switch to staff at the counter', 'code.p': 'Enter your code',
       lunch: 'Lunch until {t} — lunch price, one drink included', 'drink.h': 'choose a drink (included)', incl: 'included', nodrink: 'No drink', changed: 'The prices have changed — please look through your order again.',
@@ -204,10 +204,16 @@
   // ---------- pay
   $('to-pay').addEventListener('click', () => {
     $('pay-amount').textContent = total() + ' kr';
-    $('pay-reader').hidden = !(conf.payOnReader && appReader()); $('pay-phone').hidden = !conf.payOnPhone; $('pay-swish').hidden = !conf.paySwish; $('pay-counter').hidden = !conf.payAtCounter;
+    readerDown = false; payChoices();
     $('pay-err').textContent = '';
     show('s-pay');
   });
+  // with a card reader at the screen there is one way to pay: the card. The other ways only show if the reader let the guest down.
+  let readerDown = false;
+  function payChoices() {
+    const reader = conf.payOnReader && appReader(), only = reader && !readerDown;
+    $('pay-reader').hidden = !reader; $('pay-phone').hidden = only || !conf.payOnPhone; $('pay-swish').hidden = only || !conf.paySwish; $('pay-counter').hidden = only || !conf.payAtCounter;
+  }
   $('pay-back').addEventListener('click', () => show('s-menu'));
   async function place(pay) {
     $('pay-err').textContent = '';
@@ -282,6 +288,7 @@
     clearTimeout(readerTimer);
     const o = order; order = null;
     if (o) { try { await api(`/api/kiosk/orders/${o.id}/cancel`, { token: o.token }); } catch (e) { /* the server cancels unpaid orders by itself later */ } }
+    readerDown = true; payChoices();
     $('pay-amount').textContent = total() + ' kr'; show('s-pay'); $('pay-err').textContent = t('rd.fail');
   }
   window.ichibanReaderResult = async (r) => {
@@ -386,5 +393,9 @@
     catch (e) { $('code-err').textContent = e.message; code = ''; paintCode(); }
   });
 
-  boot();
+  // in the tablet's app the screen is there to run the auto cashier: opening the app switches it on (staff can still switch back)
+  (async () => {
+    if (window.ReactNativeWebView) { try { await api('/api/kiosk/open', {}); } catch (e) { /* not started yet, or no network: boot() says so */ } }
+    boot();
+  })();
 })();

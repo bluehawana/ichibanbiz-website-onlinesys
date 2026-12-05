@@ -782,3 +782,20 @@ been tried. **Still open:** whether a payment taken this way counts as a sale in
   only for the PayPal Reader, and its detailed docs are not public.
 
 114 tests on the server.
+
+## 2026-12-05 (cont. 3) — The tablet app means auto cashier, nothing else
+
+The owner tried the app in the emulator and found it too hard: it opened on the human-cashier face and the staff
+corner was invisible. Now:
+
+- Starting a screen with a code turns the auto cashier on; a started screen that opens **in the app** turns it on
+  too (`POST /api/kiosk/open`, needs the screen pass). First page is always "eat here or take away".
+- The staff corner is a visible button ("🔒 Personal").
+- Card on the reader is on by default (`payOnReader`), and in the app it is the **only** way to pay; QR, Swish and
+  counter only appear if the reader fails.
+- The app opens on its two setup steps the first time (Zettle login, pair the reader).
+- Tap-to-pay on the tablet's own glass: not possible with Zettle's Android SDK (readers only), and most Galaxy
+  Tabs have no NFC. The guest taps the Zettle Reader 2 beside the tablet.
+
+115 tests on the server. Still **not tried**: Zettle login, pairing, a payment (the emulator has no Bluetooth).
+The Zettle client id and the GitHub token live only in `~/.ichiban-keys/zettle.properties`, never in git.

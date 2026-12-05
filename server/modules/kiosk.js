@@ -35,7 +35,7 @@ module.exports = function init(ctx) {
   const SECURE = BASE_URL.startsWith('https://') ? '; Secure' : '';
   const PASS_DAYS = 400;
   const AUTO_GRACE_MIN = 10;
-  const conf = () => ({ payOnPhone: true, paySwish: false, payAtCounter: false, payOnReader: false, passVersion: 1, auto: false, autoAt: 0, ...(ctx.settings.kiosk || {}) });
+  const conf = () => ({ payOnPhone: true, paySwish: false, payAtCounter: false, payOnReader: true, passVersion: 1, auto: false, autoAt: 0, ...(ctx.settings.kiosk || {}) });
   const swishNumber = () => String((ctx.settings.company || {}).swish || '').replace(/\D/g, '');
   const payeeName = () => (ctx.settings.company || {}).name || 'Ichiban Sushi';
   const save = (patch) => { ctx.settings.kiosk = { ...conf(), ...patch }; ctx.saveSettings(); };
@@ -224,6 +224,12 @@ module.exports = function init(ctx) {
       if (ctx.rateLimited(req, 8, 'kioskmode')) return bad(res, 'För många försök — vänta en minut.', 429);
       let body; try { body = await readJsonBody(req); } catch { return bad(res, 'Ogiltig förfrågan.'); }
       return staffCode(body.code) ? (sendJson(res, 200, { ok: true }), true) : bad(res, 'Fel kod.', 401);
+    }
+    // the tablet's app is opened to run the auto cashier, nothing else: a started screen opening in the app switches it on
+    if (p === '/api/kiosk/open' && M === 'POST') {
+      if (!hasPass(req)) return bad(res, 'Skärmen är inte startad som självbetjäning.', 401);
+      setAuto(true, 'the app on the screen opened');
+      return sendJson(res, 200, publicConf()), true;
     }
     // a screen that is not started yet: an admin's or the owner's code starts it right here, with the auto cashier on
     if (p === '/api/kiosk/start' && M === 'POST') {

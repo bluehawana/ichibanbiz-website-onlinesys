@@ -192,6 +192,13 @@ test('a screen can be started on the screen itself with an admin or owner code',
   assert.equal((await (await req('/api/kiosk/config', { cookie: fresh })).json()).auto, true, 'and the auto cashier is on: the first screen asks eat here or take away');
 });
 
+test('the app on the tablet opens to run the auto cashier: a started screen switches it on', async () => {
+  await post('/api/admin/kiosk/mode', { auto: false }, adm);
+  assert.equal((await post('/api/kiosk/open', {})).status, 401, 'not without the screen pass');
+  assert.equal((await (await req('/api/admin/kiosk/mode', { cookie: adm })).json()).auto, false);
+  assert.equal((await (await post('/api/kiosk/open', {}, pass)).json()).auto, true);
+});
+
 test('lunch: inside the window lunch dishes cost the lunch price and come with one drink; outside it the menu prices apply', async () => {
   const menu0 = await (await req('/api/kiosk/menu', { cookie: pass })).json();
   const regular = menu0.categories.flatMap((c) => c.items).find((i) => i.id === 'yakitori').price;
@@ -236,6 +243,8 @@ test('lunch: inside the window lunch dishes cost the lunch price and come with o
 });
 
 test('card on the reader: offered when switched on; the order reaches the kitchen when the app reports Zettle\'s payment', async () => {
+  assert.equal((await (await req('/api/kiosk/config', { cookie: pass })).json()).payOnReader, true, 'on unless the owner switches it off: only the app with a reader shows it');
+  assert.equal((await post('/api/admin/kiosk', { payOnReader: false }, adm)).status, 200);
   assert.equal((await order({ pay: 'reader' })).status, 400);
   assert.equal((await post('/api/admin/kiosk', { payOnReader: true }, adm)).status, 200);
   assert.equal((await (await req('/api/kiosk/config', { cookie: pass })).json()).payOnReader, true);
