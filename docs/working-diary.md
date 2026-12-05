@@ -819,3 +819,23 @@ exists twice: plain (eat here, 12 % VAT) and "T" (take away, 6 %), at the same p
   card payment with our order number; the dishes, the VAT rate and the printed kvitto exist only on our side.
 
 115 tests on the server. The app itself did not change (it shows the server's page), so no new APK.
+
+## 2026-12-05 (cont. 5) — A lunch menu of its own on the screen
+
+Owner's decisions: at lunch the screen sells **the lunch menu and nothing else**; after 14:00, at weekends and on
+red days it sells the website's menu.
+
+- **Lunch menu** = the dishes with a lunch price (now also the nigiri combos, at the menu's price) + the register's
+  own lunch dishes the menu lacks (Lunch 6 and 14 bitar sushi, 15 bitar vegetarisk, 5 nigiri + 5 flamberad lax,
+  `LUNCH_ONLY`) + the swaps per piece ("Byten") + single nigiri, drinks and sauces. The lunch-only dishes cannot be
+  ordered on the website or after lunch.
+- **Drinks:** Loka and Nygårda come with a lunch dish free; Coca-Cola, Coca-Cola Zero and Fanta cost 12 kr
+  (`freeDrinks`, `drinkPrice`; both in the dashboard). Lättöl is no longer offered with lunch.
+- **Red days:** no lunch on Swedish public holidays, nor on Midsummer Eve, Christmas Eve and New Year's Eve
+  (`redDay()`; setting `redDays` turns the rule off).
+- Tried on a local server with lunch forced on: categories, the drink sheet ("ingår" / "+12 kr") and the total
+  (155 + 12 = 167 kr) are right. Not tried on the tablet.
+- The restaurant's receipt printer is a Star from the Zettle kit, paired by Bluetooth with the iPad at the kassa.
+  Our app does not print to it.
+
+115 tests on the server. No new APK needed.

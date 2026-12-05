@@ -22,7 +22,7 @@
       'pay.reader': '💳 Betala med kort — blippa på kortläsaren', 'rd.h': 'Betala med kort', 'rd.p': 'Följ anvisningarna på skärmen och håll kortet mot kortläsaren.', 'rd.fail': 'Betalningen gick inte igenom. Försök igen eller välj ett annat sätt.',
       'rd.lost': 'Kortet är draget men beställningen kunde inte registreras. Visa det här för personalen.', 'off.start': 'Starta den här skärmen', 'code.start': 'Starta', 'code.setup': 'Kortläsare och Zettle',
       'browse.h': 'Välkommen! Beställ och betala i kassan', 'tip.k': 'Dagens tips', staff: 'Personal', 'code.auto': 'Starta autokassan', 'code.human': 'Byt till personal i kassan', 'code.p': 'Skriv din kod',
-      lunch: 'Lunch till {t} — lunchpris, en dryck ingår', 'lunch.p': 'Lunch till {t} — lunchpris, dryck till lunchen {p} kr', 'drink.h': 'välj dryck (ingår)', 'drink.p': 'dryck till lunchen, {p} kr', incl: 'ingår', nodrink: 'Ingen dryck', changed: 'Priserna har ändrats — titta igenom beställningen igen.',
+      lunch: 'Lunch till {t} — lunchpris, en dryck ingår', 'lunch.p': 'Lunch till {t} — lunchpris, en dryck ingår (läsk +{p} kr)', 'drink.h': 'välj dryck', 'drink.p': 'välj dryck', incl: 'ingår', nodrink: 'Ingen dryck', changed: 'Priserna har ändrats — titta igenom beställningen igen.',
       mode: { pickup: 'Ta med', dinein: 'Äta här' }, slip: { take: 'TA MED', eat: 'ÄTA HÄR', paid: 'BETALD', swish: 'SWISH — VISA BEKRÄFTELSEN', unpaid: 'BETALAS I KASSAN', total: 'Summa', vat: 'Varav moms' } },
     en: { 'start.h': 'Welcome! How would you like your food?', take: 'Take away', 'take.sub': 'We pack it for you', eat: 'Eat here', 'eat.sub': 'We serve you in the restaurant',
       restart: 'Start over', cart: 'Your order', total: 'To pay', pay: 'Pay', empty: 'Tap a dish to add it.', vat: 'incl. VAT {r} % {v} kr',
@@ -36,7 +36,7 @@
       'pay.reader': '💳 Pay by card — tap on the card reader', 'rd.h': 'Pay by card', 'rd.p': 'Follow the instructions on the screen and hold your card to the card reader.', 'rd.fail': 'The payment did not go through. Try again or choose another way.',
       'rd.lost': 'Your card was charged but the order could not be registered. Please show this to the staff.', 'off.start': 'Start this screen', 'code.start': 'Start', 'code.setup': 'Card reader and Zettle',
       'browse.h': 'Welcome! Order and pay at the counter', 'tip.k': "Today's tip", staff: 'Staff', 'code.auto': 'Start the auto cashier', 'code.human': 'Switch to staff at the counter', 'code.p': 'Enter your code',
-      lunch: 'Lunch until {t} — lunch price, one drink included', 'lunch.p': 'Lunch until {t} — lunch price, a drink with lunch {p} kr', 'drink.h': 'choose a drink (included)', 'drink.p': 'a drink with lunch, {p} kr', incl: 'included', nodrink: 'No drink', changed: 'The prices have changed — please look through your order again.',
+      lunch: 'Lunch until {t} — lunch price, one drink included', 'lunch.p': 'Lunch until {t} — lunch price, one drink included (soft drink +{p} kr)', 'drink.h': 'choose a drink', 'drink.p': 'choose a drink', incl: 'included', nodrink: 'No drink', changed: 'The prices have changed — please look through your order again.',
       mode: { pickup: 'Take away', dinein: 'Eat here' }, slip: { take: 'TAKE AWAY', eat: 'EAT HERE', paid: 'PAID', swish: 'SWISH — SHOW YOUR CONFIRMATION', unpaid: 'PAY AT THE COUNTER', total: 'Total', vat: 'Of which VAT' } },
   };
   let lang = 'sv';
@@ -173,15 +173,15 @@
     const withDrink = (option) => {
       const ds = it.lunch ? (lunch.drinks || []).filter((id) => ITEM[id] && !ITEM[id].soldOut) : [];
       if (!ds.length) return add(it.id, option);
-      pick(lf(it, 'name') + ' — ' + t(lunch.drinkPrice ? 'drink.p' : 'drink.h', { p: lunch.drinkPrice }), ds.map((id) => lf(ITEM[id], 'name')).concat(t('nodrink')), (i) => add(it.id, option, ds[i] || null));
+      pick(lf(it, 'name') + ' — ' + t(lunch.drinkPrice ? 'drink.p' : 'drink.h', { p: lunch.drinkPrice }), ds.map((id) => lf(ITEM[id], 'name') + ' — ' + ((lunch.drinkPrices || {})[id] ? '+' + lunch.drinkPrices[id] + ' kr' : t('incl'))).concat(t('nodrink')), (i) => add(it.id, option, ds[i] || null));
     };
     if (it.options && it.options.choices && it.options.choices.length) return pick(lf(it, 'name') + ' — ' + lf(it.options, 'label'), it.options.choices, (i) => withDrink(it.options.choices[i])); // e.g. which filling: ask first
     withDrink(null);
   });
   $('opt-x').addEventListener('click', () => $('opt').classList.remove('on'));
 
-  // a drink with a lunch dish costs the lunch drink price (0 = included), never more than the drink itself
-  const drinkKr = (l) => (l.drink && ITEM[l.drink] ? Math.min(lunch.drinkPrice || 0, ITEM[l.drink].price) : 0);
+  // a drink with a lunch dish: included (Loka, Nygårda) or the lunch drink price (Coca-Cola, Fanta) — the server says which
+  const drinkKr = (l) => (l.drink && ITEM[l.drink] && lunch.drinkPrices ? lunch.drinkPrices[l.drink] || 0 : 0);
   const total = () => cart.reduce((s, l) => s + (ITEM[l.id] ? (ITEM[l.id].price + drinkKr(l)) * l.qty : 0), 0);
   const vatOf = (sum) => Math.round(sum - sum / (1 + VAT[mode] / 100));
   function renderCart() {

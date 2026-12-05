@@ -44,7 +44,8 @@
     from: { sv: 'Från', en: 'From', zh: '从' }, to: { sv: 'Till', en: 'To', zh: '到' },
     days: { sv: ['Sön', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], zh: ['日', '一', '二', '三', '四', '五', '六'] },
     drinksH: { sv: 'Drycker till lunchen (gästen väljer en)', en: 'Drinks with lunch (the guest chooses one)', zh: '午餐饮料（客人选一杯）' },
-    drinkKr: { sv: 'Dryck till lunchen, pris i kr (0 = ingår)', en: 'Drink with lunch, price in kr (0 = included)', zh: '午餐饮料价格（克朗，0 = 免费附送）' },
+    drinkKr: { sv: 'Övriga drycker till lunchen, pris i kr', en: 'Other drinks with lunch, price in kr', zh: '其他午餐饮料的价格（克朗）' },
+    freeH: { sv: 'Av dem ingår gratis', en: 'Of these, included free', zh: '其中免费附送的' },
     pricesH: { sv: 'Lunchpris per rätt (kr) — lämna tomt för rätter som inte är lunch', en: 'Lunch price per dish (kr) — leave empty for dishes that are not lunch', zh: '每道菜的午餐价（克朗）— 非午餐菜品请留空' },
     regular: { sv: 'ord.', en: 'reg.', zh: '原价' },
   };
@@ -92,6 +93,8 @@
           <label style="display:flex;align-items:center;gap:0.6rem;margin-top:0.6rem"><span>${t('drinkKr')}</span><input type="number" inputmode="numeric" min="0" max="999" id="kl-drink" value="${esc(String(L.drinkPrice))}" style="width:6rem"></label>
           <p class="k-sub" style="margin:0.6rem 0 0.2rem"><b>${t('drinksH')}</b></p>
           <div style="display:flex;gap:0.3rem 1.1rem;flex-wrap:wrap">${(drinkCat ? drinkCat.items : []).map((it) => `<label class="k-check"><input type="checkbox" data-drink="${esc(it.id)}" ${L.drinks.includes(it.id) ? 'checked' : ''}> <span>${esc(it.name)}</span></label>`).join('')}</div>
+          <p class="k-sub" style="margin:0.6rem 0 0.2rem"><b>${t('freeH')}</b></p>
+          <div style="display:flex;gap:0.3rem 1.1rem;flex-wrap:wrap">${(drinkCat ? drinkCat.items : []).filter((it) => L.drinks.includes(it.id)).map((it) => `<label class="k-check"><input type="checkbox" data-free="${esc(it.id)}" ${L.freeDrinks.includes(it.id) ? 'checked' : ''}> <span>${esc(it.name)}</span></label>`).join('')}</div>
           <p class="k-sub" style="margin:0.8rem 0 0.2rem"><b>${t('pricesH')}</b></p>
           ${menu.categories.filter((cat) => cat.id !== 'dryck' && cat.items.length).map((cat) => `<details ${cat.items.some((it) => L.prices[it.id] != null) ? 'open' : ''}><summary style="cursor:pointer;padding:0.35rem 0;font-weight:700">${esc(cat.name)}</summary>
             ${cat.items.map((it) => `<label style="display:flex;align-items:center;gap:0.6rem;padding:0.2rem 0"><span style="flex:1">${esc(it.name)} <span class="k-muted">(${t('regular')} ${it.price} kr)</span></span><input type="number" inputmode="numeric" min="1" max="99999" data-lunch="${esc(it.id)}" value="${L.prices[it.id] != null ? L.prices[it.id] : ''}" style="width:6rem"></label>`).join('')}</details>`).join('')}
@@ -104,6 +107,7 @@
     lf.addEventListener('change', async (e) => {
       const body = {};
       if (e.target.dataset.lunch) body.prices = { [e.target.dataset.lunch]: e.target.value.trim() === '' ? null : e.target.value };
+      else if (e.target.dataset.free) body.freeDrinks = [...lf.querySelectorAll('[data-free]')].filter((x) => x.checked).map((x) => x.dataset.free);
       else if (e.target.id === 'kl-drink') body.drinkPrice = e.target.value.trim() === '' ? 0 : e.target.value;
       else if (e.target.dataset.drink) body.drinks = [...lf.querySelectorAll('[data-drink]')].filter((x) => x.checked).map((x) => x.dataset.drink);
       else Object.assign(body, { enabled: lf.querySelector('#kl-on').checked, from: lf.querySelector('#kl-from').value, to: lf.querySelector('#kl-to').value, days: [...lf.querySelectorAll('[data-day]')].filter((x) => x.checked).map((x) => Number(x.dataset.day)) });
