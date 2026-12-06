@@ -858,3 +858,24 @@ red days it sells the website's menu.
   is Mon–Fri 11:30–14:00, so a saved lunch setting on the demo server is the likely cause (not read: needs an admin
   login); to be set back in the dashboard. Zettle login, pairing and a card payment on the tablet are still untried.
   Stripe Tax was looked at and left off (the server computes VAT itself).
+
+## 2026-12-06 — Auto cashier: lunch said loudly, the order as a receipt, payment by QR; staff app rings and prints
+
+- **Lunch is visible** (`public/kiosk.html`, `public/js/kiosk.js`): a gold "LUNCHMENY" badge on the start screen, a
+  gold bar above the dishes and a "Lunch · dryck ingår" tag on every lunch dish. Nothing of it shows outside lunch.
+- **The order as a receipt on the screen:** the pay screen and the number screen show take away / eat here, every
+  line, the drink with "(ingår)" or "(+12 kr)", the sum and the VAT in it, and after paying BETALD / BETALAS I KASSAN.
+- **Payment:** `payOnReader` is now off by default; guests pay with the QR code on their own phone (card, Apple Pay,
+  Google Pay). The card reader stays a switch in the dashboard.
+- **Rules looked up, not solved:** Skatteverket's guidance says a sale to a guest who is in the restaurant and pays in
+  an app is not a distance sale, so it belongs in a cash register; Stripe is not one. Zettle's SDK takes an amount
+  only. A cloud control unit (Infrasec, fiskaly) plus a manufacturer's declaration would make our own system the
+  register. The owner chose QR payment for now; the accountant is to be asked.
+- **Ichiban Auto 1.1.0 (2)** (ichiban-apps `apps/auto`): opens straight on the ordering screen, no Zettle steps.
+- **Ichiban Personal** (ichiban-apps `apps/staff`, not built, not on a device): an order waiting to be accepted
+  rings (notification sound, banner, buzz) and again every 30 s; a kitchen ticket prints on a Star Bluetooth printer
+  (`src/printer.ts`, library `react-native-star-io10`), by itself for new orders or with "Skriv ut". Before it can
+  ship on the iPad: Star's registration form for Apple's accessory approval (PPID), a new App Store review, and a
+  test on the real TSP143. expo-doctor: the Star library is untested on the New Architecture.
+- Checked: 115 server tests; one order through the lunch menu in the emulator's browser on a local server
+  (8 bitar sushi + Coca-Cola, eat here, 111 kr, VAT 11,89 kr). Not checked: anything on the Galaxy Tab or the iPad.

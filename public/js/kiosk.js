@@ -22,7 +22,7 @@
       'pay.reader': '💳 Betala med kort — blippa på kortläsaren', 'rd.h': 'Betala med kort', 'rd.p': 'Följ anvisningarna på skärmen och håll kortet mot kortläsaren.', 'rd.fail': 'Betalningen gick inte igenom. Försök igen eller välj ett annat sätt.',
       'rd.lost': 'Kortet är draget men beställningen kunde inte registreras. Visa det här för personalen.', 'off.start': 'Starta den här skärmen', 'code.start': 'Starta', 'code.setup': 'Kortläsare och Zettle',
       'browse.h': 'Välkommen! Beställ och betala i kassan', 'tip.k': 'Dagens tips', staff: 'Personal', 'code.auto': 'Starta autokassan', 'code.human': 'Byt till personal i kassan', 'code.p': 'Skriv din kod',
-      lunch: 'Lunch till {t} — lunchpris, en dryck ingår', 'lunch.p': 'Lunch till {t} — lunchpris, en dryck ingår (läsk +{p} kr)', 'drink.h': 'välj dryck', 'drink.p': 'välj dryck', incl: 'ingår', nodrink: 'Ingen dryck', changed: 'Priserna har ändrats — titta igenom beställningen igen.',
+      lunch: 'Lunch till {t} — lunchpris, en dryck ingår', 'lunch.p': 'Lunch till {t} — lunchpris, en dryck ingår (läsk +{p} kr)', 'drink.h': 'välj dryck', 'drink.p': 'välj dryck', incl: 'ingår', nodrink: 'Ingen dryck', 'lunch.k': 'Lunchmeny', 'lunch.s': 'gäller till {t} · en dryck ingår', 'lunch.sp': 'gäller till {t} · en dryck ingår (läsk +{p} kr)', 'lunch.tag': 'Lunch · dryck ingår', changed: 'Priserna har ändrats — titta igenom beställningen igen.',
       mode: { pickup: 'Ta med', dinein: 'Äta här' }, slip: { take: 'TA MED', eat: 'ÄTA HÄR', paid: 'BETALD', swish: 'SWISH — VISA BEKRÄFTELSEN', unpaid: 'BETALAS I KASSAN', total: 'Summa', vat: 'Varav moms' } },
     en: { 'start.h': 'Welcome! How would you like your food?', take: 'Take away', 'take.sub': 'We pack it for you', eat: 'Eat here', 'eat.sub': 'We serve you in the restaurant',
       restart: 'Start over', cart: 'Your order', total: 'To pay', pay: 'Pay', empty: 'Tap a dish to add it.', vat: 'incl. VAT {r} % {v} kr',
@@ -36,7 +36,7 @@
       'pay.reader': '💳 Pay by card — tap on the card reader', 'rd.h': 'Pay by card', 'rd.p': 'Follow the instructions on the screen and hold your card to the card reader.', 'rd.fail': 'The payment did not go through. Try again or choose another way.',
       'rd.lost': 'Your card was charged but the order could not be registered. Please show this to the staff.', 'off.start': 'Start this screen', 'code.start': 'Start', 'code.setup': 'Card reader and Zettle',
       'browse.h': 'Welcome! Order and pay at the counter', 'tip.k': "Today's tip", staff: 'Staff', 'code.auto': 'Start the auto cashier', 'code.human': 'Switch to staff at the counter', 'code.p': 'Enter your code',
-      lunch: 'Lunch until {t} — lunch price, one drink included', 'lunch.p': 'Lunch until {t} — lunch price, one drink included (soft drink +{p} kr)', 'drink.h': 'choose a drink', 'drink.p': 'choose a drink', incl: 'included', nodrink: 'No drink', changed: 'The prices have changed — please look through your order again.',
+      lunch: 'Lunch until {t} — lunch price, one drink included', 'lunch.p': 'Lunch until {t} — lunch price, one drink included (soft drink +{p} kr)', 'drink.h': 'choose a drink', 'drink.p': 'choose a drink', incl: 'included', nodrink: 'No drink', 'lunch.k': 'Lunch menu', 'lunch.s': 'until {t} · one drink included', 'lunch.sp': 'until {t} · one drink included (soft drink +{p} kr)', 'lunch.tag': 'Lunch · drink included', changed: 'The prices have changed — please look through your order again.',
       mode: { pickup: 'Take away', dinein: 'Eat here' }, slip: { take: 'TAKE AWAY', eat: 'EAT HERE', paid: 'PAID', swish: 'SWISH — SHOW YOUR CONFIRMATION', unpaid: 'PAY AT THE COUNTER', total: 'Total', vat: 'Of which VAT' } },
   };
   let lang = 'sv';
@@ -81,7 +81,16 @@
     $('mode').textContent = T[lang].mode[mode];
     if ($('s-menu').classList.contains('on')) { renderCats(); renderGrid(); renderCart(); }
     if (isOn('s-browse')) renderBrowse();
-    $('lunchline').hidden = !lunch.active; $('lunchline').textContent = t(lunch.drinkPrice ? 'lunch.p' : 'lunch', { t: lunch.to || '', p: lunch.drinkPrice });
+    paintLunch();
+  }
+  // lunch time is said loudly: a badge on the start screen and a bar above the dishes
+  function paintLunch() {
+    const on = Boolean(lunch.active);
+    $('lunchline').hidden = !on; $('lunchbar').hidden = !on;
+    if (!on) return;
+    const sub = t(lunch.drinkPrice ? 'lunch.sp' : 'lunch.s', { t: lunch.to || '', p: lunch.drinkPrice });
+    $('lunchline').innerHTML = `<b>🍱 ${esc(t('lunch.k'))}</b><span>${esc(sub)}</span>`;
+    $('lunchbar').textContent = '🍱 ' + t('lunch.k') + ' — ' + sub;
   }
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { lang = lang === 'sv' ? 'en' : 'sv'; applyTexts(); }));
 
@@ -101,7 +110,7 @@
       cart = cart.filter((l) => ITEM[l.id] && !ITEM[l.id].soldOut);
       cart.forEach((l) => { if (l.drink && !(ITEM[l.id].lunch && lunch.drinks.includes(l.drink))) l.drink = null; }); // lunch is over: no drink with it
     } catch (e) { /* no network just now: the next refresh tries again */ }
-    $('lunchline').hidden = !lunch.active; $('lunchline').textContent = t(lunch.drinkPrice ? 'lunch.p' : 'lunch', { t: lunch.to || '', p: lunch.drinkPrice });
+    paintLunch();
     if (!resting()) return; // a guest is ordering: they finish on the screen they are on
     if (!conf.auto) { show('s-browse'); renderBrowse(); return; }
     show('s-start');
@@ -135,7 +144,7 @@
     return `<${tag} class="dish ${it.soldOut ? 'out' : ''}" data-id="${esc(it.id)}" ${it.soldOut && tag === 'button' ? 'disabled' : ''}>
         ${it.img ? `<img src="${esc(imgSrc(it.img))}" alt="" loading="lazy">` : '<span class="noimg">一番</span>'}
         ${it.soldOut ? `<span class="outb">${t('sold')}</span>` : q ? `<span class="q">${q}</span>` : ''}
-        <span class="b"><span class="n">${esc(lf(it, 'name'))}</span>${lf(it, 'desc') ? `<span class="d">${esc(lf(it, 'desc'))}</span>` : ''}
+        <span class="b">${it.lunch && lunch.active ? `<span class="lt">${esc(t('lunch.tag'))}</span>` : ''}<span class="n">${esc(lf(it, 'name'))}</span>${lf(it, 'desc') ? `<span class="d">${esc(lf(it, 'desc'))}</span>` : ''}
         <span class="p">${it.was ? `<s>${it.was} kr</s>` : ''}${it.price} kr</span></span></${tag}>`;
   }
   function renderGrid() {
@@ -203,9 +212,17 @@
     renderGrid(); renderCart();
   });
 
+  // the order as a receipt: take away or eat here, every line, the sum and the VAT in it
+  const linesOf = () => cart.map((l) => ({ name: lf(ITEM[l.id], 'name'), option: l.option, drink: l.drink && ITEM[l.drink] ? lf(ITEM[l.drink], 'name') + ' (' + (drinkKr(l) ? '+' + drinkKr(l) + ' kr' : t('incl')) + ')' : '', qty: l.qty, sum: (ITEM[l.id].price + drinkKr(l)) * l.qty }));
+  function receipt(lines, sum, rate, status) {
+    const S = T[lang].slip;
+    return `<div class="k">${mode === 'dinein' ? S.eat : S.take}</div>
+      <table>${lines.map((l) => `<tr><td>${l.qty} × ${esc(l.name)}${l.option ? ' (' + esc(l.option) + ')' : ''}${l.drink ? '<br>+ ' + esc(l.drink) : ''}</td><td>${l.sum} kr</td></tr>`).join('')}
+      <tr class="t"><td>${S.total}</td><td>${sum} kr</td></tr><tr class="v"><td>${S.vat} ${rate} %</td><td>${(sum * rate / (100 + rate)).toFixed(2).replace('.', ',')} kr</td></tr></table>${status ? `<div class="st">${status}</div>` : ''}`;
+  }
   // ---------- pay
   $('to-pay').addEventListener('click', () => {
-    $('pay-amount').textContent = total() + ' kr';
+    $('pay-amount').textContent = total() + ' kr'; $('pay-rcpt').innerHTML = receipt(linesOf(), total(), VAT[mode]);
     readerDown = false; payChoices();
     $('pay-err').textContent = '';
     show('s-pay');
@@ -222,12 +239,12 @@
     [$('pay-reader'), $('pay-phone'), $('pay-swish'), $('pay-counter')].forEach((b) => { b.disabled = true; });
     try {
       order = await api('/api/kiosk/orders', { serviceType: mode, items: cart, name: $('name').value, pay, lang, expect: total() });
-      order.pay = pay; order.lines = cart.map((l) => ({ name: lf(ITEM[l.id], 'name'), option: l.option, drink: l.drink && ITEM[l.drink] ? lf(ITEM[l.drink], 'name') : '', qty: l.qty, sum: (ITEM[l.id].price + drinkKr(l)) * l.qty }));
+      order.pay = pay; order.lines = linesOf();
       if (pay === 'phone') waitForPayment(); else if (pay === 'swish') waitForSwish(); else if (pay === 'reader') chargeOnReader(); else done('counter');
     } catch (e) {
       $('pay-err').textContent = e.message;
       if (e.status === 403) return reset(); // staff are back at the counter
-      if (e.status === 400 || e.status === 409) { await boot(); renderGrid(); renderCart(); $('pay-amount').textContent = total() + ' kr'; } // a dish may have sold out meanwhile, or lunch began or ended
+      if (e.status === 400 || e.status === 409) { await boot(); renderGrid(); renderCart(); $('pay-rcpt').innerHTML = receipt(linesOf(), total(), VAT[mode]); } // a dish may have sold out meanwhile, or lunch began or ended
       if (e.status === 409) $('pay-err').textContent = t('changed');
     } finally { [$('pay-reader'), $('pay-phone'), $('pay-swish'), $('pay-counter')].forEach((b) => { b.disabled = false; }); }
   }
@@ -326,6 +343,7 @@
     $('slip').innerHTML = `<div>Ichiban Sushi</div><div>${mode === 'dinein' ? S.eat : S.take}</div><div class="n">${pad3(order.number)}</div><div>${esc(when)}</div>
       <table>${order.lines.map((l) => `<tr><td>${l.qty} × ${esc(l.name)}${l.option ? ' (' + esc(l.option) + ')' : ''}${l.drink ? '<br>+ ' + esc(l.drink) : ''}</td><td>${l.sum} kr</td></tr>`).join('')}
       <tr class="t"><td>${S.total}</td><td>${order.total} kr</td></tr>${order.vatRate ? `<tr><td>${S.vat} ${order.vatRate} %</td><td>${(order.total * order.vatRate / (100 + order.vatRate)).toFixed(2).replace('.', ',')} kr</td></tr>` : ''}</table><div style="margin-top:3mm;font-weight:700">${paid ? S.paid : how === 'swish' ? S.swish : S.unpaid}</div>`;
+    $('done-rcpt').innerHTML = receipt(order.lines, order.total, order.vatRate || VAT[mode], paid ? S.paid : how === 'swish' ? S.swish : S.unpaid);
     cart = [];
     show('s-done');
     clearTimeout(doneTimer); doneTimer = setTimeout(reset, DONE_SECONDS * 1000);

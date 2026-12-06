@@ -35,7 +35,7 @@ module.exports = function init(ctx) {
   const SECURE = BASE_URL.startsWith('https://') ? '; Secure' : '';
   const PASS_DAYS = 400;
   const AUTO_GRACE_MIN = 10;
-  const conf = () => ({ payOnPhone: true, paySwish: false, payAtCounter: false, payOnReader: true, passVersion: 1, auto: false, autoAt: 0, ...(ctx.settings.kiosk || {}) });
+  const conf = () => ({ payOnPhone: true, paySwish: false, payAtCounter: false, payOnReader: false, passVersion: 1, auto: false, autoAt: 0, ...(ctx.settings.kiosk || {}) });
   const swishNumber = () => String((ctx.settings.company || {}).swish || '').replace(/\D/g, '');
   const payeeName = () => (ctx.settings.company || {}).name || 'Ichiban Sushi';
   const save = (patch) => { ctx.settings.kiosk = { ...conf(), ...patch }; ctx.saveSettings(); };

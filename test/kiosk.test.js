@@ -270,7 +270,7 @@ test('lunch: inside the window lunch dishes cost the lunch price and come with o
 });
 
 test('card on the reader: offered when switched on; the order reaches the kitchen when the app reports Zettle\'s payment', async () => {
-  assert.equal((await (await req('/api/kiosk/config', { cookie: pass })).json()).payOnReader, true, 'on unless the owner switches it off: only the app with a reader shows it');
+  assert.equal((await (await req('/api/kiosk/config', { cookie: pass })).json()).payOnReader, false, 'off unless the owner switches it on: guests pay on their own phone with the QR code');
   assert.equal((await post('/api/admin/kiosk', { payOnReader: false }, adm)).status, 200);
   assert.equal((await order({ pay: 'reader' })).status, 400);
   assert.equal((await post('/api/admin/kiosk', { payOnReader: true }, adm)).status, 200);
