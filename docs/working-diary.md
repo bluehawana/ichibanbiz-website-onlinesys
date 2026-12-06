@@ -879,3 +879,15 @@ red days it sells the website's menu.
   test on the real TSP143. expo-doctor: the Star library is untested on the New Architecture.
 - Checked: 115 server tests; one order through the lunch menu in the emulator's browser on a local server
   (8 bitar sushi + Coca-Cola, eat here, 111 kr, VAT 11,89 kr). Not checked: anything on the Galaxy Tab or the iPad.
+
+## 2026-12-06 (cont.) — Ichiban Auto 1.1.0 built and sent for the tablet test
+
+- **Built:** Ichiban Auto 1.1.0 (2), release APK (88 MB), from ichiban-apps `b94fa09`. Still Zettle test mode and the
+  demo server.
+- **Checked:** installed in the emulator; it opens as 1.1.0 straight on "Skärmen är inte startad", with no Zettle
+  steps. Not started further (that takes a real admin or owner code).
+- **Sent:** the APK replaced the old file in the Drive folder `IchibanAuto` (anyone-with-link); the link and the three
+  steps (install, start with the code, one test order with QR payment) were emailed to the restaurant's address.
+- **Not checked:** anything on the Galaxy Tab; a QR payment from the tablet; the staff app's alarm and printing on a
+  device.
+- **To do after the test:** delete the APK from Drive; production server and a new build before real guests.
