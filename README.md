@@ -1,4 +1,43 @@
-# Ichiban Sushi — självhostad webbplats + beställningssystem
+# Restaurant website and ordering system
+
+A self-hosted website and ordering system built for a sushi restaurant in Gothenburg, replacing its Wix site. One Node.js server with no npm dependencies serves the public website, online ordering for takeaway with Stripe payment, table booking, a self-service ordering kiosk, and a PIN-protected kitchen and back-office app that alarms on new orders.
+
+## Features
+
+- **Website** in Swedish and English: home, menu, order, table booking, about, contact, privacy, customer accounts and gift cards
+- **Online ordering** with payment through Stripe Checkout (cards, Apple Pay, Google Pay) and Swish; Stripe webhooks mark orders as paid before they reach the kitchen
+- **Kitchen screen** (`/admin`, installable as a PWA): new orders and bookings ring until accepted; customers see their order status update live (server-sent events)
+- **Self-service kiosk** (`/kiosk`): guests choose takeaway or eat-in, order and pay by QR code
+- **Back office** with role-based staff login (cashier, admin, owner): till and phone orders, calendar, reports with CSV export, staff time clock, invoices, menu editing with photo upload, opening hours, discounts, tips, gift cards, newsletter
+- **Swedish VAT** per order type, receipts as printable pages, SEO (sitemap, structured data, redirects from the old Wix URLs)
+- **Push notifications** to the staff and customer phone apps through Expo
+- **Operations**: systemd and Caddy (automatic HTTPS) on a VPS, GitHub Actions CI that runs the test suite and deploys `main`, nightly data backups with an off-site copy to Cloudflare R2 through a small Worker
+
+## Tech stack
+
+Node.js 18+ (standard library only), plain HTML, CSS and JavaScript, JSON files for data, Stripe, Swish, Resend or SMTP for email, Caddy, systemd, GitHub Actions, Cloudflare Workers and R2 for backups. Tests use the built-in `node --test` runner.
+
+## Quick start
+
+```bash
+node server/server.js         # http://localhost:3000, kitchen screen at /admin
+node --test test/*.test.js    # run the tests
+```
+
+Configuration is through environment variables such as `PORT`, `ADMIN_PIN`, `SECRET`, `BASE_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `DATA_DIR` (full table below).
+
+## Branches
+
+- `main`: the restaurant's site, deployed automatically when CI passes
+- `template`: the same system without the restaurant's name, menu and images, for setting up another restaurant
+- `restaurant-self-service`: the self-service kiosk feature branch (merged into `main` on 2026-11-29)
+
+The rest of this README is the operating manual, written in Swedish for the restaurant staff.
+
+---
+
+# Drift- och användarhandbok (svenska)
+
 
 Komplett ersättning för Wix: webbplats, onlinebeställning för avhämtning (med
 Stripe-betalning), bordsbokning och en köksskärm med larm — allt i en enda
@@ -80,7 +119,7 @@ git push
 3. Skriv tester i `test/<funktion>.test.js` och ett avsnitt i README som förklarar hur ägaren slår på och använder den.
 4. Lägg till grenen i tabellen ovan — i README på `main`, så att den syns för den som klonar.
 
-## Självbetjäning på skärm (`/kiosk`) — den här grenens funktion
+## Självbetjäning på skärm (`/kiosk`)
 
 En surfplatta eller annan skärm i restaurangen där gästen beställer och betalar själv. Ingen behöver stå i kassan:
 köket får beställningen, lagar maten och lämnar ut den på numret.
@@ -283,7 +322,7 @@ git push
 **Akut (utan att vänta på CI)** — peka servern direkt på en känd bra commit:
 
 ```bash
-ssh alphavps
+ssh <din-server>
 sudo git -C /opt/ichiban reset --hard v1.0.0   # eller en sha
 sudo systemctl restart ichiban
 ```
