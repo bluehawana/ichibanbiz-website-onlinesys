@@ -15,7 +15,7 @@ case "${SSH_ORIGINAL_COMMAND:-}" in
   push-data)                                                                       # Oracle's newer data, back after a failover
     if systemctl is-active -q ichiban; then echo "refused: ichiban is running — stop it first"; exit 1; fi
     rm -rf /opt/ichiban/data.incoming; mkdir -p /opt/ichiban/data.incoming
-    tar -xz -C /opt/ichiban/data.incoming
+    tar -xz --strip-components=1 -C /opt/ichiban/data.incoming   # the archive holds data/…
     [ -s /opt/ichiban/data.incoming/orders.json ] || { echo "refused: no orders.json in what was sent"; exit 1; }
     ts=$(date +%Y%m%d-%H%M%S); mv /opt/ichiban/data "/opt/ichiban/data.before-failback-$ts"; mv /opt/ichiban/data.incoming /opt/ichiban/data
     chown -R ichiban:ichiban /opt/ichiban/data; echo "data replaced (old kept in data.before-failback-$ts)" ;;

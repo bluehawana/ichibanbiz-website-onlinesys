@@ -20,9 +20,13 @@ stopped copy in `/opt/ichiban` and watches Prepaid.
   www.ichiban.biz and ichiban.biz go to Node here; the tunnel's other names (grab, jobs, cdn-eu) answer 503.
   Never enable or start it by hand while Prepaid is up: Cloudflare would split visitors between the two servers.
 
-**Not done:** the failover itself has not been drilled, so `FAILOVER=0` still. A drill means Prepaid's connector
-off for about 5 minutes, which also takes down grab, jobs and cdn-eu (the sing-box proxy on Prepaid). After a
-passed drill set `FAILOVER=1` in `/etc/default/ichiban-standby`. Known gap: when Prepaid comes back, both servers
-can answer for up to 30 s until the watchdog hands over; an order taken by Prepaid in that window is replaced by
-Oracle's data (the replaced data stays in `data.before-failback-*`). Never run the standby service by hand while
-Prepaid is up: both would send e-mails and talk to Stripe.
+**Drilled 2026-12-08, `FAILOVER=1` since then.** Prepaid played dead (connector and app stopped, SSH from Oracle
+blocked) from 03:03:35 Swedish time. Site down (Cloudflare 530) for about 2 min 10 s; Oracle serving from 03:05:54.
+Prepaid back at 03:08:35; the first hand-backs were refused (`push-data` unpacked one folder too deep: fixed), Oracle
+kept serving meanwhile; hand-back done 03:15:21 with a file written on Oracle during the outage present on Prepaid.
+Not repeated after the fix: the fixed hand-back ran once, for real, at the end of this drill.
+
+Known gap: when Prepaid comes back, both servers can answer for up to 30 s until the watchdog hands over; an order
+taken by Prepaid in that window is replaced by Oracle's data (the replaced data stays in
+`/opt/ichiban/data.before-failback-*` on Prepaid). During a failover grab, jobs and cdn-eu are down (they live only
+on Prepaid). Never run the standby service or connector by hand while Prepaid is up.
