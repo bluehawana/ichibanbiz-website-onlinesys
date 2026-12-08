@@ -429,11 +429,16 @@ section.block.tight { padding: 3rem 0; }
 .slot-days button { padding: 0.45rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-card); color: var(--ink-dim); }
 .slot-days button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 0.4rem; }
-.slot-grid button { padding: 0.5rem 0.2rem; border-radius: 9px; border: 1px solid var(--line); background: var(--bg-card); color: var(--ink); font-variant-numeric: tabular-nums; }
+.slot-grid button {
+  /* brighter than the grey menu buttons, with a gold edge, so the times read as "pick one" and not as menu controls */
+  padding: 0.55rem 0.2rem; border-radius: 9px; border: 1px solid rgba(226, 177, 60, 0.55);
+  background: #2b3229; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.slot-grid button:hover:not(.unavail):not(.active) { background: #363e33; border-color: var(--gold); }
 .slot-grid button.active { background: var(--aka); border-color: var(--aka); color: #fff; font-weight: 600; }
 /* fully booked / passed times: crossed out, like the old Wix picker */
 .slot-grid button.unavail {
-  color: var(--ink-faint); cursor: not-allowed; opacity: 0.55;
+  color: var(--ink-faint); cursor: not-allowed; opacity: 0.55; border-color: var(--line); font-weight: 400;
   background:
     linear-gradient(to top right, transparent calc(50% - 1px), var(--ink-faint) calc(50% - 1px), var(--ink-faint) calc(50% + 1px), transparent calc(50% + 1px)),
     var(--bg-card);
