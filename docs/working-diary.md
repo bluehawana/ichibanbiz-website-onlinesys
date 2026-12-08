@@ -891,3 +891,25 @@ red days it sells the website's menu.
 - **Not checked:** anything on the Galaxy Tab; a QR payment from the tablet; the staff app's alarm and printing on a
   device.
 - **To do after the test:** delete the APK from Drive; production server and a new build before real guests.
+
+## 2026-12-08 — Stripe webhook mail, test switch of www to our server, standby on Oracle, kitchen screen
+
+- **Stripe:** the mail "webhook disabled" was the `ichiban.biz` destination, made before the switch and answered by Wix
+  (403) for 9 days. Left disabled; the old `order.ichiban.biz` destination deleted. `STRIPE_WEBHOOK_SECRET` may now hold
+  several secrets, comma-separated. `scripts/stripe-webhook-cutover.sh` and `docs/cutover-wix.md` for the real switch.
+- **Test switch (night):** `www.ichiban.biz` pointed at the tunnel for about an hour, one real order (#001, 39 kr, paid
+  with Stripe, webhook 200, mails, receipt, rang in Ichiban Personal), refunded and cancelled by the owner in the app.
+  `www` is back on Wix (`docs/dns-wix-records-2026-12-08.txt`). Cloudflare Browser Cache TTL = Respect Existing Headers.
+- **Order page:** the cart follows the page instead of scrolling inside itself; pickup times every 30 minutes with
+  brighter buttons; "Kvitto (PDF) →" first in the confirmation mail.
+- **Standby:** Oracle Stockholm holds a stopped copy, synced every minute; a watchdog restarts the service on Prepaid
+  and, when Prepaid is unreachable for 2 minutes, serves from Oracle through a second connector of the same tunnel.
+  Drilled; `FAILOVER=1`. Details and limits in `deploy/standby/README.md`.
+- **Kitchen:** staff role `kok` (orders: read, accept, ready; nothing else). Ichiban Personal has a 厨房 tab: sushi left
+  in green, hot dishes right in yellow, in Chinese; the `kok` login shows only that. Built with EAS (project
+  `@bluehawana/ichiban-personal`) and uploaded to App Store Connect as 1.0.0 (3). Not yet seen on a device.
+- **Tests:** 117 server tests; `scripts/loadtest.js` 30/30 on an isolated instance on Oracle. The first run of it, on
+  Prepaid with the live keys, sent 12 false "Ny bokning" mails and made 223 unpaid Stripe sessions: always blank the
+  keys for a throwaway instance.
+- **Plan:** deposit Fri 11 Dec; move to our server before the Wix plan ends 17 Dec; the buyer chooses Wix or our system
+  (yearly fee: website and three apps) before 1 Feb 2027.
