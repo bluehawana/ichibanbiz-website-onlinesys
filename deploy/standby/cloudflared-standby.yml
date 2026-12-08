@@ -1,0 +1,13 @@
+# Oracle standby: a second connector of the same tunnel as Prepaid. Runs ONLY during a failover (started by
+# standby-watchdog.sh), when Prepaid's own connector is gone. Ichiban's names go straight to Node here; the other
+# names of the tunnel live only on Prepaid and get a 503.
+tunnel: c8189f29-1b02-4364-a7fd-cd11dd817a6d
+credentials-file: /etc/cloudflared/c8189f29-1b02-4364-a7fd-cd11dd817a6d.json
+ingress:
+  - hostname: demo.bluehawana.com
+    service: http://127.0.0.1:3000
+  - hostname: www.ichiban.biz
+    service: http://127.0.0.1:3000
+  - hostname: ichiban.biz
+    service: http://127.0.0.1:3000
+  - service: http_status:503

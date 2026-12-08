@@ -14,6 +14,15 @@ stopped copy in `/opt/ichiban` and watches Prepaid.
   both by SSH and from outside 4 times running (2 min), the standby starts here; when Prepaid answers again the
   standby stops, its data goes back (`push-data`, the old data is kept beside it), Prepaid starts.
 
-**Not done:** nothing sends visitors to Oracle yet. That needs Cloudflare Load Balancing (paid, not bought) or a
-second connector of the tunnel on Oracle, and then `FAILOVER=1` and a failover drill. Never run the standby service
-by hand while Prepaid is up: both would send e-mails and talk to Stripe.
+- `cloudflared-standby.yml` + `.service` — on Oracle (`/etc/cloudflared/standby.yml`): a second connector of the
+  same Cloudflare tunnel as Prepaid, our own load balancer, no paid add-on. It runs only during a failover. When
+  Prepaid is dead its connector is gone, so Cloudflare sends every request to Oracle: demo.bluehawana.com,
+  www.ichiban.biz and ichiban.biz go to Node here; the tunnel's other names (grab, jobs, cdn-eu) answer 503.
+  Never enable or start it by hand while Prepaid is up: Cloudflare would split visitors between the two servers.
+
+**Not done:** the failover itself has not been drilled, so `FAILOVER=0` still. A drill means Prepaid's connector
+off for about 5 minutes, which also takes down grab, jobs and cdn-eu (the sing-box proxy on Prepaid). After a
+passed drill set `FAILOVER=1` in `/etc/default/ichiban-standby`. Known gap: when Prepaid comes back, both servers
+can answer for up to 30 s until the watchdog hands over; an order taken by Prepaid in that window is replaced by
+Oracle's data (the replaced data stays in `data.before-failback-*`). Never run the standby service by hand while
+Prepaid is up: both would send e-mails and talk to Stripe.
