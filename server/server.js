@@ -253,13 +253,15 @@ function parseCookies(req) {
 }
 // ---------------------------------------------------------------- staff roles
 // One entrance (/personal) for everyone who works here. Each person logs in with their own code and gets a role:
+//   kok — the kitchen screen in the staff app: sees the orders, accepts them and marks them ready, nothing else
 //   kassa — orders, bookings, the till, sold-out dishes   admin — the daily running of the restaurant
 //   owner — everything, including staff, pay, invoices and company details
 // The owner's master PIN (ADMIN_PIN) always logs in as owner. The server enforces the role on every request.
-const ROLES = ['kassa', 'admin', 'owner'];
-const ROLE_LABEL = { kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' };
+const ROLES = ['kok', 'kassa', 'admin', 'owner']; // lowest first: a code opens its own role and the ones below
+const ROLE_LABEL = { kok: 'Kök', kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' };
 const ALL_TABS = ['orders', 'bookings', 'hours', 'history', 'menu', 'till', 'calendar', 'reports', 'staff', 'invoices', 'customers', 'inbox', 'campaigns', 'offers', 'settings', 'kiosk'];
 const ROLE_TABS = {
+  kok: ['kitchen'],
   kassa: ['orders', 'bookings', 'history', 'menu', 'till', 'calendar'],
   admin: ALL_TABS.filter((t) => !['staff', 'invoices', 'settings'].includes(t)),
   owner: ALL_TABS,
@@ -273,11 +275,16 @@ const KASSA_ALLOWED = [
   ['POST', /^\/api\/admin\/orders\/manual$/], ['POST', /^\/api\/admin\/orders\/[a-f0-9-]+\/(status|pay)$/],
   ['POST', /^\/api\/admin\/reservations\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/(menu\/item|timeclock|pause|push-token)$/],
 ];
+// the kitchen: read the orders, change their status (accepted / ready only, checked in the handler), register for the alarm
+const KOK_ALLOWED = [
+  ['GET', /^\/api\/admin\/(me|orders|stream)$/],
+  ['POST', /^\/api\/admin\/orders\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/push-token$/],
+];
 function roleAllows(role, method, p) {
   if (role === 'owner') return true;
   if (OWNER_ONLY.some((re) => re.test(p))) return false;
   if (role === 'admin') return true;
-  return KASSA_ALLOWED.some(([m, re]) => m === method && re.test(p));
+  return (role === 'kok' ? KOK_ALLOWED : KASSA_ALLOWED).some(([m, re]) => m === method && re.test(p));
 }
 const pinVersion = () => hmac('pin:' + ADMIN_PIN).slice(0, 12); // changing ADMIN_PIN ends the owner's PIN sessions
 const ADMIN_DAYS = 180;
@@ -1465,6 +1472,7 @@ const server = http.createServer(async (req, res) => {
         const o = orders.find(x => x.id === mStatus[1]);
         const allowed = ['new', 'accepted', 'ready', 'done', 'cancelled'];
         if (!o || !allowed.includes(body.status)) return sendJson(res, 400, { error: 'bad request' });
+        if ((adminSession(req) || {}).role === 'kok' && !['accepted', 'ready'].includes(body.status)) return sendJson(res, 403, { error: 'Köket kan bara acceptera och klarmarkera beställningar.' });
         const prevStatus = o.status;
         o.status = body.status;
         logEvent(o, body.status);

@@ -84,6 +84,25 @@ test('the till can take, make and hand out orders, and nothing else', async () =
   }
 });
 
+test('the kitchen sees the orders, accepts and marks ready, and nothing else', async () => {
+  const mk = await req('/api/admin/staff', { method: 'POST', cookie: owner, body: { name: 'Kai Kock', code: '161803', access: 'kok', mustChange: false } });
+  assert.equal(mk.status, 201);
+  const l = await login('161803');
+  assert.equal(l.data.role, 'kok'); assert.deepEqual(l.data.tabs, ['kitchen']);
+  assert.equal((await login('161803', 'kassa')).r.status, 403, 'the kitchen code does not open the till');
+  assert.equal((await login(CODES.kassa, 'kok')).data.role, 'kok', 'the till may open the kitchen screen');
+  const c = l.cookie;
+  const o = await (await req('/api/admin/orders/manual', { method: 'POST', cookie: owner, body: { items: [{ id: 'edamame', qty: 1 }], paymentMethod: 'cash' } })).json();
+  const set = async (status) => (await req(`/api/admin/orders/${o.order.id}/status`, { method: 'POST', cookie: c, body: { status } })).status;
+  assert.equal((await req('/api/admin/orders', { cookie: c })).status, 200);
+  assert.equal(await set('accepted'), 200); assert.equal(await set('ready'), 200);
+  assert.equal(await set('cancelled'), 403, 'the kitchen cannot cancel'); assert.equal(await set('done'), 403);
+  for (const [p, m, body] of [['/api/admin/reservations', 'GET'], ['/api/admin/orders/all', 'GET'], ['/api/admin/settings', 'GET'], ['/api/admin/staff', 'GET'], ['/api/admin/customers', 'GET'],
+    [`/api/admin/orders/${o.order.id}/refund`, 'POST', {}], ['/api/admin/orders/manual', 'POST', { items: [] }], ['/api/admin/menu/item', 'POST', { id: 'edamame', soldOut: true }], ['/api/admin/pause', 'POST', {}]]) {
+    assert.equal((await req(p, { method: m, body, cookie: c })).status, 403, `${m} ${p}`);
+  }
+});
+
 test('admin runs the restaurant but not people, pay, invoices, company details or the customer list export', async () => {
   const c = (await login(CODES.admin)).cookie;
   const st = async (p, o = {}) => (await req(p, { ...o, cookie: c })).status;

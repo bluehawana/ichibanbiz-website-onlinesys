@@ -156,8 +156,8 @@ module.exports = function init(ctx) {
   // ================================================================ 4. staff, timecards, pay summary
   const codeHash = (code) => ctx.hmac('staffcode:' + code);
   const publicStaff = (s) => ({ id: s.id, name: s.name, role: s.role || '', hourlyRate: s.hourlyRate || 0, active: s.active !== false, hasCode: Boolean(s.code), access: s.access || 'none', mustChange: Boolean(s.mustChange) });
-  // Staff log in to the dashboard with their own code. access = none (time clock only) | kassa | admin | owner.
-  const ACCESS = ['none', 'kassa', 'admin', 'owner'];
+  // Staff log in to the dashboard with their own code. access = none (time clock only) | kok (kitchen screen in the app) | kassa | admin | owner.
+  const ACCESS = ['none', 'kok', 'kassa', 'admin', 'owner'];
   const findByCode = (code) => (/^\d{4,8}$/.test(String(code)) ? staff.find((x) => x.active !== false && x.code && ctx.timingEqual(x.code, codeHash(String(code)))) : null) || null;
   ctx.services.staffAuth = {
     byCode: (code) => { const s = findByCode(code); return s ? { id: s.id, name: s.name, access: s.access || 'none', sv: s.sv || 0, mustChange: Boolean(s.mustChange) } : null; },

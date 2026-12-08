@@ -764,7 +764,7 @@
     $('whoami-text').innerHTML = `<b>${esc(me.name)}</b> · ${esc(roleLabel(me.role))}` + (me.ownCode ? ` · <a href="/personal?code=1" style="color:inherit">${esc({ sv: 'Byt kod', en: 'Change code', zh: '修改密码' }[lang] || 'Byt kod')}</a>` : '');
     if (!allowed.has(tab)) selectTab(TABS.find((id) => allowed.has(id)) || 'orders');
   }
-  const roleLabel = (r) => ({ sv: { kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' }, en: { kassa: 'Till', admin: 'Admin', owner: 'Owner' }, zh: { kassa: '收银', admin: '管理', owner: '老板' } }[lang] || {})[r] || r;
+  const roleLabel = (r) => ({ sv: { kok: 'Kök', kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' }, en: { kok: 'Kitchen', kassa: 'Till', admin: 'Admin', owner: 'Owner' }, zh: { kok: '厨房', kassa: '收银', admin: '管理', owner: '老板' } }[lang] || {})[r] || r;
   $('logout-btn').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {}); location.href = '/personal'; });
   langSubs.push(() => { if (me) $('whoami-text').innerHTML = `<b>${esc(me.name)}</b> · ${esc(roleLabel(me.role))}`; });
   async function showApp() {
