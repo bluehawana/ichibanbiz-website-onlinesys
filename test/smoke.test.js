@@ -193,6 +193,13 @@ test('stripe webhook: bad signature rejected, good signature accepted', async ()
   assert.equal(second.status, 200);
 });
 
+test('pickup times are on the hour and half hour only', async () => {
+  const days = (await (await fetch(B + '/api/pickup-slots')).json()).days;
+  const all = days.flatMap((d) => d.slots);
+  assert.ok(all.length > 0, 'some pickup times exist');
+  for (const t of all) assert.match(t, /^\d\d:(00|30)$/, `pickup time ${t}`);
+});
+
 // ---------------------------------------------------------------- bookings
 test('booking capacity: overlapping windows fill up and reject overbooking', async () => {
   for (let i = 0; i < 2; i++) {

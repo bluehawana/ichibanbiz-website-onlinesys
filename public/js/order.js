@@ -346,6 +346,15 @@
   // mobile cart sheet
   const bar = document.getElementById('cartbar');
   const cartEl = document.getElementById('cart');
+  // keep the sticky cart reachable: when it is taller than the window, let it scroll with the page
+  // until its bottom is in view (negative sticky top), instead of hiding the bottom off-screen
+  const placeCart = () => {
+    const room = window.innerHeight - cartEl.offsetHeight - 16;
+    cartEl.style.setProperty('--cart-top', Math.min(120, room) + 'px');
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(placeCart).observe(cartEl);
+  window.addEventListener('resize', placeCart);
+  placeCart();
   function toggleSheet() {
     const open = cartEl.classList.toggle('sheet-open');
     let scrim = document.querySelector('.sheet-scrim');

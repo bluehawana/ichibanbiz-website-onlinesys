@@ -113,7 +113,8 @@ test('English customers get the English confirmation', async () => {
   assert.match(subjectOf(raw), /^Order confirmation #\d{3} — Ichiban Sushi$/);
   assert.match(raw, /To: guest@example\.com/);
   const html = mailBody(raw);
-  assert.ok(html.includes('Thank you for your order') && html.includes('Download receipt') && html.includes('Visa på svenska'));
+  assert.ok(html.includes('Thank you for your order') && html.includes('Receipt (PDF)') && html.includes('Visa på svenska'));
+  assert.ok(html.indexOf('Receipt (PDF)') < html.indexOf('<table'), 'the receipt button comes before the order lines');
 });
 
 test('receipt page: both languages, VAT breakdown, token required, language choice sticks', async () => {

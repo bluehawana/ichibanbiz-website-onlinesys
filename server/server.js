@@ -79,7 +79,8 @@ function hoursFrom(custom, fallback, dow) {
 function closedDay(dow) { return Array.isArray(settings.closedDays) && settings.closedDays.includes(dow); }
 function openHours(dow) { return hoursFrom(settings.openHours, HOURS, dow); }
 function orderHours(dow) { return hoursFrom(settings.orderHours, ORDER_HOURS, dow); }
-const SLOT_STEP_MIN = 15;
+const SLOT_STEP_MIN = 15;   // table bookings
+const PICKUP_STEP_MIN = 30; // pickup times: on the hour and half hour (11:30, 12:00, 12:30 …), easier to pick
 const MIN_LEAD_MIN = 40; // minimum preparation time (as on Wix: the kitchen needs 40 minutes)
 
 // table bookings: how many guests can sit at once, and how long a table is held
@@ -362,8 +363,8 @@ function slotsForDate(date, now) {
   const isToday = date.toDateString() === now.toDateString();
   const earliest = isToday ? (now.getHours() * 60 + now.getMinutes() + MIN_LEAD_MIN) : 0;
   const out = [];
-  // first slot = the window's start rounded up to a quarter; the window's end is itself a valid pickup time
-  for (let m = Math.ceil(open / SLOT_STEP_MIN) * SLOT_STEP_MIN; m <= close; m += SLOT_STEP_MIN) {
+  // first slot = the window's start rounded up to a half hour; the last slot is at or before the window's end
+  for (let m = Math.ceil(open / PICKUP_STEP_MIN) * PICKUP_STEP_MIN; m <= close; m += PICKUP_STEP_MIN) {
     if (m >= earliest) out.push(fmt2(Math.floor(m / 60)) + ':' + fmt2(m % 60));
   }
   return out;
@@ -917,6 +918,8 @@ function receiptHtml(o) {
       <p><b>${en ? 'Order' : 'Beställning'} #${pad3(o.number)}</b> — ${o.serviceType === 'dinein'
         ? (en ? `table for ${o.guests}, arrival` : `bord för ${o.guests}, ankomst`)
         : (en ? 'pickup' : 'avhämtning')} ${esc(o.pickup.date)} ${en ? 'at' : 'kl'} ${esc(o.pickup.time)}</p>
+      <!-- the receipt is what most guests open this mail for: first thing under the order number -->
+      <p style="margin:16px 0 18px"><a href="${receiptUrl(o, o.lang)}" style="background:#8a0018;color:#fff;text-decoration:none;padding:13px 24px;border-radius:8px;display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold">${en ? 'Receipt (PDF) →' : 'Kvitto (PDF) →'}</a></p>
       ${o.serviceType === 'dinein' ? `<p style="font-size:13px;color:#666">${en ? 'Your table is reserved — the food is served shortly after you arrive.' : 'Ert bord är reserverat — maten serveras strax efter att ni kommit.'}</p>` : ''}
       <table width="100%" style="border-top:1px solid #ddd;border-bottom:1px solid #ddd;margin:12px 0;font-size:14px">${rows}</table>
       <table width="100%" style="font-size:14px">
@@ -926,7 +929,6 @@ function receiptHtml(o) {
       </table>
       <p style="font-size:13px;color:#666">${o.paid ? (en ? 'Paid online.' : 'Betald online.') : (en ? 'Payment at pickup (card/Swish).' : 'Betalas vid avhämtning (kort/Swish).')}
       ${en ? 'Order status' : 'Beställningsstatus'}: <a href="${BASE_URL}/order?id=${o.id}&token=${o.token}" style="color:#8a0018">${BASE_URL}/order</a></p>
-      <p style="margin:18px 0"><a href="${receiptUrl(o, o.lang)}" style="background:#8a0018;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:14px">${en ? 'Download receipt' : 'Ladda ner kvitto'}</a></p>
       <p style="font-size:13px;color:#666">${en ? `Föredrar du svenska? <a href="${receiptUrl(o, 'sv')}" style="color:#8a0018">Visa på svenska</a>` : `Prefer English? <a href="${receiptUrl(o, 'en')}" style="color:#8a0018">View this in English</a>`}</p>
       <p style="font-size:12px;color:#999">${en ? 'Questions about your order? Reply to this email or call 031-83 17 86. Welcome back!' : 'Frågor om din beställning? Svara på det här mejlet eller ring 031-83 17 86. Välkommen åter!'} いらっしゃいませ</p>
     </div>
@@ -1090,7 +1092,7 @@ const ctx = {
   loadJson, saveJson, sendJson, readBody, readJsonBody, sanitizeStr, parseCookies, isAdmin, adminSession, isAppClient, rateLimited, loginLocked, loginFailed, RATE_MAX, clientIp, hmac, timingEqual,
   pad3, fmt2, isoDate, esc: esc2, logEvent, broadcast, on, emit, services, htmlFilters, serveStatic, MIME,
   sendMail, mailer, notifyEmail, sendSms, smsConfigured: Boolean(ELKS_USER && ELKS_PASS), stripeRequest, returnOrigin,
-  ONLINE_PAYMENT, SWISH_ENABLED, vatRateFor, vatIn, MIN_LEAD_MIN, SLOT_STEP_MIN,
+  ONLINE_PAYMENT, SWISH_ENABLED, vatRateFor, vatIn, MIN_LEAD_MIN, SLOT_STEP_MIN, PICKUP_STEP_MIN,
   get orders() { return orders; }, get reservations() { return reservations; }, get settings() { return settings; }, get closures() { return closures; },
   saveOrders() { saveJson('orders.json', orders); }, saveReservations() { saveJson('reservations.json', reservations); }, saveSettings() { saveJson('settings.json', settings); },
   get MENU() { return MENU; }, ITEM_INDEX, ov, publicMenu, publicAdminOrder, publicCustomerOrder, nextOrderNumber, markOrderPaid, cancelLinkedReservation,

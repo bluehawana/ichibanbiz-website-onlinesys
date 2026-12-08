@@ -345,15 +345,15 @@ section.block.tight { padding: 3rem 0; }
 
 /* cart panel */
 .cart {
-  position: sticky; top: 120px;
-  /* the checkout form makes the panel taller than the window: let it scroll itself, or the
-     pickup time and the pay button below the fold can never be reached */
-  max-height: calc(100vh - 120px - 1rem); overflow-y: auto; overscroll-behavior: contain;
+  /* sticky while it fits; when the checkout form makes it taller than the window, order.js sets
+     --cart-top negative so the panel scrolls with the page until its bottom shows, then sticks.
+     One scroll for the whole page — no scroll box inside the panel. */
+  position: sticky; top: var(--cart-top, 120px);
   background: var(--bg-raise); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 1.4rem; box-shadow: var(--shadow);
 }
 .cart h3 { margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; }
-.cart-lines { display: grid; gap: 0.55rem; max-height: 320px; overflow-y: auto; }
+.cart-lines { display: grid; gap: 0.55rem; }
 .cart-line { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; font-size: 0.93rem; align-items: baseline; }
 .cart-line .q { color: var(--aka-ink); font-weight: 600; white-space: nowrap; }
 .cart-line .opt { display: block; color: var(--ink-faint); font-size: 0.8rem; }
@@ -428,7 +428,7 @@ section.block.tight { padding: 3rem 0; }
 .slot-days { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; }
 .slot-days button { padding: 0.45rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-card); color: var(--ink-dim); }
 .slot-days button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
-.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 0.45rem; max-height: 190px; overflow-y: auto; }
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 0.4rem; }
 .slot-grid button { padding: 0.5rem 0.2rem; border-radius: 9px; border: 1px solid var(--line); background: var(--bg-card); color: var(--ink); font-variant-numeric: tabular-nums; }
 .slot-grid button.active { background: var(--aka); border-color: var(--aka); color: #fff; font-weight: 600; }
 /* fully booked / passed times: crossed out, like the old Wix picker */
