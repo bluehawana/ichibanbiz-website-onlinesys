@@ -128,16 +128,19 @@
     const lines = o.lines.map((l) => `<div class="t-line"><span>${l.qty} x ${esc(l.name)}${l.option ? ' / ' + esc(l.option) : ''}</span><span>${l.lineTotal} kr</span></div>`).join('');
     const rate = o.vatRate != null ? o.vatRate : (o.serviceType === 'dinein' ? 12 : 6);
     const vat = o.vat != null ? o.vat : Math.round((o.total - (o.tip || 0)) * rate / (100 + rate));
+    // a receipt only for an order that is paid and stands; otherwise an order slip that says it is no receipt, without VAT
+    const valid = o.paid && !o.refunded && o.status !== 'cancelled';
     return `<div class="ticket">
       <div style="text-align:center;font-weight:bold;font-size:14pt">ICHIBAN SUSHI</div>
       <div class="t-sub">Sodra Vagen 91, Goteborg<br>${esc(new Date(o.createdAt).toLocaleString('sv-SE'))}</div>
       <div class="t-num">#${pad3(o.number)}</div>
+      ${valid ? '' : `<div style="text-align:center;font-weight:bold;border:2px solid #000;padding:1mm;margin:1mm 0">${o.refunded ? 'ATERBETALD' : o.status === 'cancelled' ? 'AVBRUTEN' : 'EJ BETALD'} - EJ KVITTO</div>`}
       <hr>${lines}<hr>
       ${o.discount ? `<div class="t-line"><span>${esc(o.discount.label)}</span><span>-${o.discount.amount} kr</span></div>` : ''}
       ${o.tip ? `<div class="t-line"><span>Dricks</span><span>${o.tip} kr</span></div>` : ''}
       <div class="t-line" style="font-weight:bold"><span>Summa</span><span>${o.total} kr</span></div>
-      <div class="t-line"><span>varav moms ${rate}%</span><span>${vat} kr</span></div>
-      <div class="t-line"><span>${o.paid ? 'BETALD' : 'EJ BETALD'}</span><span>${esc(W.sv['pm.' + o.paymentMethod] || o.paymentMethod)}</span></div>
+      ${valid ? `<div class="t-line"><span>varav moms ${rate}%</span><span>${vat} kr</span></div>` : ''}
+      <div class="t-line"><span>${valid ? 'BETALD' : o.refunded ? 'ATERBETALD' : o.status === 'cancelled' ? 'AVBRUTEN' : 'EJ BETALD'}</span><span>${esc(W.sv['pm.' + o.paymentMethod] || o.paymentMethod)}</span></div>
       ${o.customer && o.customer.name && o.customer.name !== 'Kassa' ? `<div class="t-cust">${esc(o.customer.name)}${o.customer.phone ? ' - ' + esc(o.customer.phone) : ''}</div>` : ''}
       <div class="t-sub" style="margin-top:3mm">Tack och valkommen ater!</div>
     </div>`;
