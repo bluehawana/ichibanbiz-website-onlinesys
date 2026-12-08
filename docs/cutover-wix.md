@@ -12,6 +12,9 @@ nginx in front, reached through the Cloudflare tunnel `c8189f29-1b02-4364-a7fd-c
 - Nightly backups of `data/`: on the disk at 03:41 and to Cloudflare R2 at 03:52.
 - 301s from the old Wix addresses (`/menu`, `/bokning`, …) are in `server/modules/seo.js`.
 
+- Cloudflare → ichiban.biz → Caching → Browser Cache TTL = **Respect Existing Headers** (changed 2026-12-08 from
+  4 hours, which overrode the server's `no-cache` and kept old CSS/JS in browsers for hours after a deploy).
+
 ## Stripe webhooks (state on 2026-12-08)
 
 | Destination | State |
