@@ -64,7 +64,27 @@ module.exports = function init(ctx) {
 </body></html>`;
   }
 
+  // A receipt is proof of a payment that stands. It exists only for an order that is paid and neither refunded nor
+  // cancelled; the state is checked every time the page is opened, so a receipt link from an old mail stops giving
+  // a receipt the moment the order is refunded. Otherwise: a notice with no amounts, no VAT, no company numbers,
+  // and nothing to print. (A receipt for money that was paid back could be used for expenses or VAT.)
+  const receiptState = (o) => (o.refunded ? 'refunded' : o.status === 'cancelled' ? 'cancelled' : !o.paid ? 'unpaid' : 'ok');
+  function noReceipt(o, lang, state) {
+    const en = lang === 'en';
+    const text = {
+      refunded: en ? 'This order was refunded. The money has been paid back, so there is no receipt.' : 'Beställningen är återbetald. Pengarna har betalats tillbaka, så det finns inget kvitto.',
+      cancelled: en ? 'This order was cancelled. Nothing was charged, so there is no receipt.' : 'Beställningen är avbruten. Inget har debiterats, så det finns inget kvitto.',
+      unpaid: en ? 'This order is not paid yet. The receipt is available here as soon as it is paid.' : 'Beställningen är inte betald ännu. Kvittot finns här så snart den är betald.',
+    }[state];
+    return `<!doctype html><html lang="${en ? 'en' : 'sv'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>${en ? 'No receipt' : 'Inget kvitto'} — Ichiban Sushi</title>
+<style>body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#1d1a16;background:#f3efe8;margin:0;padding:48px 16px;line-height:1.5}.box{background:#fff;max-width:520px;margin:0 auto;padding:32px;border-radius:10px;border-top:5px solid #8a0018}h1{font-size:22px;margin:0 0 10px}a{color:#8a0018}@media print{body{display:none}}</style></head><body>
+<div class="box"><h1>${en ? 'No receipt for order' : 'Inget kvitto för beställning'} #${pad3(o.number)}</h1><p>${text}</p>
+<p><a href="/order?id=${encodeURIComponent(o.id)}&token=${encodeURIComponent(o.token)}">${en ? 'Order status' : 'Beställningsstatus'}</a> · ${en ? 'Questions? Call' : 'Frågor? Ring'} 031-83 17 86</p></div></body></html>`;
+  }
+
   return {
+    receiptState,
     async route(req, res, url, p) {
       if (p !== '/kvitto' || req.method !== 'GET') return false;
       const o = ctx.orders.find((x) => x.id === url.searchParams.get('id'));
@@ -76,6 +96,8 @@ module.exports = function init(ctx) {
       const want = url.searchParams.get('lang');
       if ((want === 'en' || want === 'sv') && o.lang !== want) { o.lang = want; ctx.saveOrders(); } // the customer's choice sticks for later emails
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      const state = receiptState(o);
+      if (state !== 'ok') { res.end(noReceipt(o, want === 'en' || want === 'sv' ? want : (o.lang || 'sv'), state)); return true; }
       res.end(page(o, want === 'en' || want === 'sv' ? want : (o.lang || 'sv')));
       return true;
     },

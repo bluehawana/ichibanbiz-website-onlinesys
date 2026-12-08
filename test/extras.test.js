@@ -113,17 +113,28 @@ test('English customers get the English confirmation', async () => {
   assert.match(subjectOf(raw), /^Order confirmation #\d{3} — Ichiban Sushi$/);
   assert.match(raw, /To: guest@example\.com/);
   const html = mailBody(raw);
-  assert.ok(html.includes('Thank you for your order') && html.includes('Receipt (PDF)') && html.includes('Visa på svenska'));
-  assert.ok(html.indexOf('Receipt (PDF)') < html.indexOf('<table'), 'the receipt button comes before the order lines');
+  assert.ok(html.includes('Thank you for your order') && html.includes('Visa på svenska'));
+  assert.ok(!html.includes('Receipt (PDF)') && html.includes('Not paid yet'), 'no receipt button while the order is unpaid');
 });
 
 test('receipt page: both languages, VAT breakdown, token required, language choice sticks', async () => {
   const o = await (await order({ serviceType: 'dinein', guests: 2, lang: 'sv' })).json();
   assert.equal((await fetch(`${B}/kvitto?id=${o.id}&token=wrong`)).status, 404);
   const sv = await (await fetch(`${B}/kvitto?id=${o.id}&token=${o.token}`)).text();
-  assert.ok(sv.includes('Kvitto #') && sv.includes('12 %') && sv.includes('servering'));
+  // not paid yet: no receipt, nothing to print, no amounts or company numbers
+  assert.ok(sv.includes('Inget kvitto') && sv.includes('inte betald') && !sv.includes('Kvitto #') && !sv.includes('Org.nr') && !sv.includes('window.print') && !sv.includes('Momssats'));
+  assert.equal((await admin(`/api/admin/orders/${o.id}/pay`, { method: 'cash' })).status, 200);
+  const paid = await (await fetch(`${B}/kvitto?id=${o.id}&token=${o.token}`)).text();
+  assert.ok(paid.includes('Kvitto #') && paid.includes('12 %') && paid.includes('servering'));
   const en = await (await fetch(`${B}/kvitto?id=${o.id}&token=${o.token}&lang=en`)).text();
   assert.ok(en.includes('Receipt #') && en.includes('served in the restaurant') && en.includes('Download / print (PDF)'));
+  // cancelled afterwards: the same link stops giving a receipt
+  const o2 = await (await order({ lang: 'sv' })).json();
+  await admin(`/api/admin/orders/${o2.id}/pay`, { method: 'cash' });
+  assert.ok((await (await fetch(`${B}/kvitto?id=${o2.id}&token=${o2.token}`)).text()).includes('Kvitto #'));
+  await admin(`/api/admin/orders/${o2.id}/status`, { status: 'cancelled' });
+  const gone = await (await fetch(`${B}/kvitto?id=${o2.id}&token=${o2.token}`)).text();
+  assert.ok(gone.includes('Inget kvitto') && gone.includes('avbruten') && !gone.includes('Kvitto #') && !gone.includes('window.print') && !gone.includes(' kr'));
   // the "ready" email now goes out in English
   await admin(`/api/admin/orders/${o.id}/status`, { status: 'accepted' });
   await admin(`/api/admin/orders/${o.id}/status`, { status: 'ready' });

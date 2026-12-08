@@ -926,7 +926,9 @@ function receiptHtml(o) {
         ? (en ? `table for ${o.guests}, arrival` : `bord för ${o.guests}, ankomst`)
         : (en ? 'pickup' : 'avhämtning')} ${esc(o.pickup.date)} ${en ? 'at' : 'kl'} ${esc(o.pickup.time)}</p>
       <!-- the receipt is what most guests open this mail for: first thing under the order number -->
-      <p style="margin:16px 0 18px"><a href="${receiptUrl(o, o.lang)}" style="background:#8a0018;color:#fff;text-decoration:none;padding:13px 24px;border-radius:8px;display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold">${en ? 'Receipt (PDF) →' : 'Kvitto (PDF) →'}</a></p>
+      ${o.paid && !o.refunded && o.status !== 'cancelled'
+        ? `<p style="margin:16px 0 18px"><a href="${receiptUrl(o, o.lang)}" style="background:#8a0018;color:#fff;text-decoration:none;padding:13px 24px;border-radius:8px;display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold">${en ? 'Receipt (PDF) →' : 'Kvitto (PDF) →'}</a></p>`
+        : `<p style="font-size:13px;color:#666;margin:12px 0">${en ? `Not paid yet: the <a href="${receiptUrl(o, o.lang)}" style="color:#8a0018">receipt</a> is available once the order is paid.` : `Inte betald ännu: <a href="${receiptUrl(o, o.lang)}" style="color:#8a0018">kvittot</a> finns när beställningen är betald.`}</p>`}
       ${o.serviceType === 'dinein' ? `<p style="font-size:13px;color:#666">${en ? 'Your table is reserved — the food is served shortly after you arrive.' : 'Ert bord är reserverat — maten serveras strax efter att ni kommit.'}</p>` : ''}
       <table width="100%" style="border-top:1px solid #ddd;border-bottom:1px solid #ddd;margin:12px 0;font-size:14px">${rows}</table>
       <table width="100%" style="font-size:14px">
