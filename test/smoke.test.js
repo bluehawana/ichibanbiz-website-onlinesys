@@ -18,6 +18,7 @@ const PORT = 3910 + Math.floor(Math.random() * 50);
 const MOCK_SWISH_PORT = PORT + 100;
 const B = `http://localhost:${PORT}`;
 const WEBHOOK_SECRET = 'whsec_citest_' + crypto.randomBytes(8).toString('hex');
+const WEBHOOK_SECRET_2 = 'whsec_citest2_' + crypto.randomBytes(8).toString('hex'); // a second Stripe destination
 let server;
 let tmpData;
 
@@ -86,7 +87,7 @@ before(async () => {
       RATE_LIMIT_MAX: '1000',
       BASE_URL: B,
       STRIPE_SECRET_KEY: '',           // offline: pay-at-pickup only
-      STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+      STRIPE_WEBHOOK_SECRET: `${WEBHOOK_SECRET}, ${WEBHOOK_SECRET_2}`,
       REVIEW_URL: 'https://example.com/review',
       RESEND_API_KEY: '', ELKS_API_USER: '', ELKS_API_PASSWORD: '',
       SWISH_PAYEE_ALIAS: '1231111111',
@@ -185,6 +186,11 @@ test('stripe webhook: bad signature rejected, good signature accepted', async ()
   assert.equal(good.status, 200);
   const st = await (await fetch(`${B}/api/orders/${orderRef.id}?token=${orderRef.token}`)).json();
   assert.equal(st.paid, true, 'webhook marked order paid');
+  // the second destination's secret verifies too (demo + www.ichiban.biz reach the same server)
+  const expired = JSON.stringify({ type: 'ping.second_destination', data: { object: {} } });
+  const sig2 = crypto.createHmac('sha256', WEBHOOK_SECRET_2).update(t + '.' + expired).digest('hex');
+  const second = await fetch(B + '/api/stripe/webhook', { method: 'POST', headers: { 'stripe-signature': `t=${t},v1=${sig2}` }, body: expired });
+  assert.equal(second.status, 200);
 });
 
 // ---------------------------------------------------------------- bookings

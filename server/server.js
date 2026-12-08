@@ -40,7 +40,9 @@ const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET = process.env.SECRET || crypto.createHash('sha256').update('ichiban:' + ADMIN_PIN).digest('hex');
 const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || '';   // sk_live_... / sk_test_...
-const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || ''; // whsec_...
+// whsec_... — several may be given, comma-separated, so two Stripe destinations that reach this one
+// server (demo.bluehawana.com and www.ichiban.biz during the move off Wix) both verify.
+const STRIPE_WEBHOOK_SECRETS = (process.env.STRIPE_WEBHOOK_SECRET || '').split(',').map((x) => x.trim()).filter(Boolean);
 const ONLINE_PAYMENT = Boolean(STRIPE_SECRET_KEY);
 
 // Swish Handel (merchant payment requests): requires an agreement via the bank
@@ -548,9 +550,11 @@ function verifyStripeSignature(rawBody, sigHeader) {
   }
   if (!parts.t || !parts.v1) return false;
   if (Math.abs(Date.now() / 1000 - Number(parts.t)) > 600) return false; // 10 min tolerance
-  const expected = crypto.createHmac('sha256', STRIPE_WEBHOOK_SECRET).update(`${parts.t}.${rawBody}`).digest('hex');
-  return parts.v1.some((sig) => {
-    try { return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)); } catch { return false; }
+  return STRIPE_WEBHOOK_SECRETS.some((secret) => {
+    const expected = crypto.createHmac('sha256', secret).update(`${parts.t}.${rawBody}`).digest('hex');
+    return parts.v1.some((sig) => {
+      try { return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)); } catch { return false; }
+    });
   });
 }
 
@@ -1227,7 +1231,7 @@ const server = http.createServer(async (req, res) => {
     // Stripe webhook: raw body needed for signature verification
     if (p === '/api/stripe/webhook' && req.method === 'POST') {
       const raw = await readBody(req, 512 * 1024);
-      if (!STRIPE_WEBHOOK_SECRET || !verifyStripeSignature(raw, req.headers['stripe-signature'])) {
+      if (!STRIPE_WEBHOOK_SECRETS.length || !verifyStripeSignature(raw, req.headers['stripe-signature'])) {
         return sendJson(res, 400, { error: 'bad signature' });
       }
       let event;
