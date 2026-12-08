@@ -1,0 +1,23 @@
+#!/bin/bash
+# Forced command for the Oracle standby's key (authorized_keys: command="/usr/local/sbin/ichiban-standby",restrict).
+# The standby can only do these things on Prepaid — nothing else, no shell.
+set -euo pipefail
+health() { curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:8088/api/config || echo 000; }
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  pull)    tar -C /opt -cz --exclude=ichiban/.git ichiban ;;                       # code + data + .env, to stdout
+  pull-data) tar -C /opt/ichiban -cz data ;;                                        # just the data, every minute
+  version) git -C /opt/ichiban rev-parse --short HEAD ;;
+  dropins) tar -C /etc/systemd/system -cz ichiban.service ichiban.service.d ;;      # the service and its settings
+  health)  health ;;
+  restart) systemctl restart ichiban; sleep 4; health ;;
+  stop)    systemctl stop ichiban; echo stopped ;;
+  start)   systemctl start ichiban; sleep 4; health ;;
+  push-data)                                                                       # Oracle's newer data, back after a failover
+    if systemctl is-active -q ichiban; then echo "refused: ichiban is running — stop it first"; exit 1; fi
+    rm -rf /opt/ichiban/data.incoming; mkdir -p /opt/ichiban/data.incoming
+    tar -xz -C /opt/ichiban/data.incoming
+    [ -s /opt/ichiban/data.incoming/orders.json ] || { echo "refused: no orders.json in what was sent"; exit 1; }
+    ts=$(date +%Y%m%d-%H%M%S); mv /opt/ichiban/data "/opt/ichiban/data.before-failback-$ts"; mv /opt/ichiban/data.incoming /opt/ichiban/data
+    chown -R ichiban:ichiban /opt/ichiban/data; echo "data replaced (old kept in data.before-failback-$ts)" ;;
+  *) echo "denied: ${SSH_ORIGINAL_COMMAND:-}"; exit 1 ;;
+esac

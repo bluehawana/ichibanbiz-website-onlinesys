@@ -148,9 +148,11 @@ async function functional() {
     }
   }
 
-  // 4. dine-in order-ahead: order + table in one go (arrival time must be a bookable time)
+  // 4. dine-in order-ahead: order + table in one go. Like the website and the app, the arrival time is a pickup time
+  //    (every 30 min) that also has a free table (booking grid, every 15 min).
   const dslots = (await req('GET', `/api/booking-slots?date=${bdate}&guests=2`)).json.slots || [];
-  const dfree = dslots.filter((s) => s.available); const dtime = (dfree[Math.floor(dfree.length / 2)] || dfree[0] || {}).time;
+  const pday = ((await req('GET', '/api/pickup-slots')).json.days || []).find((d) => d.date === bdate);
+  const dfree = dslots.filter((s) => s.available && pday && pday.slots.includes(s.time)); const dtime = (dfree[Math.floor(dfree.length / 2)] || dfree[0] || {}).time;
   r = await req('POST', '/api/orders', { body: orderBody(5, { serviceType: 'dinein', guests: 2, pickupDate: bdate, pickupTime: dtime }), ip: '10.1.0.5' });
   // the public order response doesn't expose the table link — check the kitchen side instead
   const dResv = r.status === 201 ? (await req('GET', '/api/admin/reservations', { cookie })).json.reservations.find((x) => x.name === `${TAG} kund 5` && x.date === bdate && x.time === dtime) : null;

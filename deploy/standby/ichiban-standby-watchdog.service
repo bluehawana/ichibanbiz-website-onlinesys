@@ -1,0 +1,5 @@
+[Unit]
+Description=Ichiban standby watchdog
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/standby-watchdog.sh
