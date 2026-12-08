@@ -346,6 +346,9 @@ section.block.tight { padding: 3rem 0; }
 /* cart panel */
 .cart {
   position: sticky; top: 120px;
+  /* the checkout form makes the panel taller than the window: let it scroll itself, or the
+     pickup time and the pay button below the fold can never be reached */
+  max-height: calc(100vh - 120px - 1rem); overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg-raise); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 1.4rem; box-shadow: var(--shadow);
 }
