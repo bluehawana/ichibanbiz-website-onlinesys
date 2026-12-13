@@ -6,8 +6,8 @@
 //   ORDER_CALL_TO                      the phone that rings, e.g. +4631831786 (empty = no calls)
 //   ORDER_CALL_FROM                    the caller: a 46elks number, or the number the account was opened with
 //   ORDER_SMS_TO                       a mobile that gets a text if the order is still not accepted (empty = no text)
-// The order rings once when it reaches the kitchen. If nobody has accepted it after two minutes, one text message
-// goes to ORDER_SMS_TO. No second call.
+// The tablet's own alarm comes first. If the order is still not accepted after one minute, the phone rings once.
+// If it is still not accepted two minutes after that, one text message goes to ORDER_SMS_TO. No second call.
 // Orders the staff typed in themselves do not ring. ELKS_API_URL exists only so the tests can point at a stand-in.
 module.exports = function init(ctx) {
   const { https, http, env, BASE_URL } = ctx;
@@ -15,6 +15,7 @@ module.exports = function init(ctx) {
   const e164 = (n) => String(n || '').replace(/[^\d+]/g, '').replace(/^00/, '+').replace(/^0/, '+46');
   const TO = e164(env.ORDER_CALL_TO), FROM = e164(env.ORDER_CALL_FROM), SMS_TO = e164(env.ORDER_SMS_TO);
   const API = new URL(env.ELKS_API_URL || 'https://api.46elks.com/a1/calls');
+  const DELAY_MS = parseInt(env.ORDER_CALL_DELAY_MS || '60000', 10);
   const AGAIN_MS = parseInt(env.ORDER_CALL_AGAIN_MS || '120000', 10);
   const MIN_GAP_MS = parseInt(env.ORDER_CALL_GAP_MS || '45000', 10); // the phone is still ringing from the last one
   const on = Boolean(USER && PASS && TO && FROM);
@@ -38,15 +39,18 @@ module.exports = function init(ctx) {
   if (on) {
     ctx.on('kitchen:order', (o) => {
       if (!o || !o.number || o.source === 'manual' || o.source === 'pos') return; // typed in by the staff themselves
-      call(o, 'new order');
-      const t = setTimeout(() => {
-        const now = ctx.orders.find((x) => x.id === o.id);
-        if (now && now.status === 'new' && SMS_TO) {
+      const waiting = () => { const now = ctx.orders.find((x) => x.id === o.id); return now && now.status === 'new' ? now : null; };
+      const later = (ms, fn) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); };
+      later(DELAY_MS, () => {
+        if (!waiting()) return; // accepted on the tablet in time: no call, no cost
+        call(o, 'not accepted yet');
+        later(AGAIN_MS, () => {
+          const now = waiting();
+          if (!now || !SMS_TO) return;
           ctx.sendSms(SMS_TO, `新订单 #${ctx.pad3(now.number)} 还没接单，请在平板上接单。Ny order #${ctx.pad3(now.number)} väntar, acceptera på surfplattan.`);
           console.log(`SMS   #${ctx.pad3(now.number)} still not accepted -> ${SMS_TO}`);
-        }
-      }, AGAIN_MS);
-      if (t.unref) t.unref();
+        });
+      });
     });
   }
   return { orderCall: { on, to: on ? TO : '', sms: on ? SMS_TO : '' } };

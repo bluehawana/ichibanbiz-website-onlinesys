@@ -33,7 +33,7 @@ before(async () => {
   server = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], {
     env: { ...process.env, PORT: String(PORT), DATA_DIR: tmpData, ADMIN_PIN: PIN, SECRET: 'c'.repeat(24), RATE_LIMIT_MAX: '1000', BASE_URL: B,
       ELKS_API_URL: `http://localhost:${ELKS_PORT}/a1/calls`, ELKS_SMS_URL: `http://localhost:${ELKS_PORT}/a1/sms`, ORDER_SMS_TO: '072-000 00 00', ELKS_API_USER: 'u1', ELKS_API_PASSWORD: 'p1', ORDER_CALL_TO: '031-83 17 86', ORDER_CALL_FROM: '+46700000000',
-      ORDER_CALL_AGAIN_MS: '400', ORDER_CALL_GAP_MS: '100',
+      ORDER_CALL_DELAY_MS: '300', ORDER_CALL_AGAIN_MS: '400', ORDER_CALL_GAP_MS: '100',
       STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', RESEND_API_KEY: '', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', NOTIFY_EMAIL: '', SWISH_PAYEE_ALIAS: '', GOOGLE_CLIENT_ID: '', FACEBOOK_APP_ID: '' },
     stdio: 'ignore',
   });
@@ -47,7 +47,9 @@ after(() => { server.kill(); elks.close(); fs.rmSync(tmpData, { recursive: true,
 test('a guest order rings the restaurant once; still not accepted: one text to the mobile, no second call', async () => {
   const r = await order('Ring Test');
   assert.equal(r.status, 201);
-  await wait(250);
+  await wait(150);
+  assert.equal(calls.length, 0, 'the tablet alarm gets the first minute');
+  await wait(300);
   assert.equal(calls.length, 1);
   const c = calls[0];
   assert.equal(c.to, '+4631831786'); assert.equal(c.from, '+46700000000');
@@ -72,4 +74,14 @@ test('an order the staff typed in themselves does not ring', async () => {
   const t0 = texts.length;
   await wait(700);
   assert.equal(calls.length, before); assert.equal(texts.length, t0);
+});
+
+test('an order accepted on the tablet in time costs no call and no text', async () => {
+  const login = await (await fetch(B + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client': 'app' }, body: JSON.stringify({ pin: PIN }) })).json();
+  const c0 = calls.length, t0 = texts.length;
+  const o = await (await order('Quick Accept')).json();
+  const a = await fetch(`${B}/api/admin/orders/${o.id}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client': 'app', 'X-Session': login.session }, body: JSON.stringify({ status: 'accepted' }) });
+  assert.equal(a.status, 200);
+  await wait(900);
+  assert.equal(calls.length, c0); assert.equal(texts.length, t0);
 });
