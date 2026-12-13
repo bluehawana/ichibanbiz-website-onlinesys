@@ -54,28 +54,6 @@
     </div>
   </section>
 
-  <!-- ============ VÄLKOMMEN: hälsning på den nya hemsidan + appen (knapparna går rakt till gästappen i butikerna) ============ -->
-  <section class="block tight welcome-block" id="valkommen">
-    <div class="wrap">
-      <div class="welcome">
-        <div>
-          <p class="kicker">Välkommen</p>
-          <h2>Välkommen till vår nya hemsida</h2>
-          <p class="welcome-text" data-i18n="welcome.text">Kära gäst — tack för att du hittat hit! Nu beställer du avhämtning, bokar bord och köper presentkort direkt hos oss. Med vår app går det ännu smidigare: beställ i förväg och se dina beställningar och din bonus, hemma eller hos oss i restaurangen.</p>
-        </div>
-        <div class="welcome-app">
-          <img src="/assets/img/site/logo-192.png" alt="" width="64" height="64" loading="lazy">
-          <p class="welcome-app-title">Ladda ner vår app</p>
-          <div class="store-btns">
-            <a class="store-btn" href="https://apps.apple.com/se/app/ichibangbg/id6840530861" target="_blank" rel="noopener"><small>Ladda ner i</small><b>App Store</b></a>
-            <a class="store-btn" href="https://play.google.com/store/apps/details?id=biz.ichiban.app" target="_blank" rel="noopener"><small>Ladda ner på</small><b>Google Play</b></a>
-          </div>
-          <p class="welcome-note" data-i18n="welcome.note">Gratis för iPhone och Android. I App Store heter appen ”Ichibangbg”.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- ============ BESÖKARE: för gäster från Liseberg-hotellet och arenan ============ -->
   <section class="block tight visit-block">
     <div class="wrap">
@@ -233,6 +211,28 @@
 
 </main>
 
+<!-- ============ VÄLKOMMEN: flytande hälsning på den nya hemsidan + appen. Visas tills gästen stänger den, sedan aldrig mer
+     (site.js, localStorage). Knapparna går rakt till gästappen i butikerna. Utan JavaScript visas den inte. ============ -->
+<div class="welcome-pop" id="welcome-pop" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>
+      <div class="welcome">
+        <button type="button" class="welcome-close" id="welcome-close" aria-label="Stäng">×</button>
+        <div>
+          <p class="kicker">Välkommen</p>
+          <h2 id="welcome-title">Välkommen till vår nya hemsida</h2>
+          <p class="welcome-text" data-i18n="welcome.text">Kära gäst — tack för att du hittat hit! Nu beställer du avhämtning, bokar bord och köper presentkort direkt hos oss. Med vår app går det ännu smidigare: beställ i förväg och se dina beställningar och din bonus, hemma eller hos oss i restaurangen.</p>
+        </div>
+        <div class="welcome-app">
+          <img src="/assets/img/site/logo-192.png" alt="" width="64" height="64" loading="lazy">
+          <p class="welcome-app-title">📱 Ladda ner vår app</p>
+          <div class="store-btns">
+            <a class="store-btn" href="https://apps.apple.com/se/app/ichibangbg/id6840530861" target="_blank" rel="noopener" aria-label="Ladda ner i App Store"><svg class="store-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><small>Ladda ner i</small><b>App Store</b></span></a>
+            <a class="store-btn" href="https://play.google.com/store/apps/details?id=biz.ichiban.app" target="_blank" rel="noopener" aria-label="Ladda ner på Google Play"><svg class="store-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#00a0ff" d="M3 1.5v21L13 12z"/><path fill="#32d96b" d="M3 1.5 13 12l3.8-2.67z"/><path fill="#ff3d47" d="M3 22.5 13 12l3.8 2.67z"/><path fill="#ffd400" d="M16.8 9.33 21.5 12l-4.7 2.67L13 12z"/></svg><span><small>Ladda ner på</small><b>Google Play</b></span></a>
+          </div>
+          <p class="welcome-note" data-i18n="welcome.note">Gratis för iPhone och Android. I App Store heter appen ”Ichibangbg”.</p>
+        </div>
+      </div>
+</div>
+
 <footer class="site-foot">
   <div class="wrap">
     <div class="cols">
@@ -251,6 +251,7 @@
           <li><a href="/boka">Boka bord</a></li>
           <li><a href="/om">Om oss</a></li>
           <li><a href="/integritet">Integritetspolicy</a></li>
+          <li>Vår app: <a href="https://apps.apple.com/se/app/ichibangbg/id6840530861" target="_blank" rel="noopener">App Store</a> · <a href="https://play.google.com/store/apps/details?id=biz.ichiban.app" target="_blank" rel="noopener">Google Play</a></li>
         </ul>
       </div>
       <div>

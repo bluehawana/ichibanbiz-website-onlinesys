@@ -187,7 +187,7 @@
     'Idag': 'Today', 'Imorgon': 'Tomorrow',
     // welcome card on the home page
     'Välkommen': 'Welcome', 'Välkommen till vår nya hemsida': 'Welcome to our new website',
-    'Ladda ner vår app': 'Get our app', 'Ladda ner i': 'Download on the', 'Ladda ner på': 'Get it on',
+    '📱 Ladda ner vår app': '📱 Get our app', 'Ladda ner i': 'Download on the', 'Vår app:': 'Our app:', 'Ladda ner på': 'Get it on',
   };
 
   // long prose paragraphs keyed by data-i18n

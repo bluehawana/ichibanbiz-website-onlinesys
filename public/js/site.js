@@ -292,3 +292,24 @@
   fetch('/api/liseberg').then((r) => r.json()).then((d) => { if (d && d.ok) { lb = d; render(); } }).catch(() => {});
   if (window.I18N) window.I18N.onChange(render);
 })();
+
+// Welcome greeting (new website + the app): floats over the start page until the guest closes it with ×, Esc, a click
+// beside it or by going to a store. After that it never comes back in this browser; the app links stay in the footer.
+(function () {
+  const pop = document.getElementById('welcome-pop');
+  if (!pop) return;
+  const KEY = 'ichiban-welcome-closed';
+  let closed = false;
+  try { closed = Boolean(localStorage.getItem(KEY)); } catch {}
+  if (closed) return;
+  const close = () => { pop.hidden = true; document.removeEventListener('keydown', onKey); try { localStorage.setItem(KEY, new Date().toISOString()); } catch {} };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const btn = document.getElementById('welcome-close');
+  btn.addEventListener('click', close);
+  pop.addEventListener('click', (e) => { if (e.target === pop || e.target.closest('.store-btn')) close(); });
+  document.addEventListener('keydown', onKey);
+  const label = () => btn.setAttribute('aria-label', window.I18N && window.I18N.lang === 'en' ? 'Close' : 'Stäng');
+  label(); if (window.I18N) window.I18N.onChange(label);
+  pop.hidden = false;
+  btn.focus({ preventScroll: true });
+})();

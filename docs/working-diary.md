@@ -927,3 +927,12 @@ red days it sells the website's menu.
 - **Checked:** 126 server tests; the card on a local instance at desktop width (keys blanked); the six logins on the
   live server. **Not checked:** the card at phone width in a real browser; the store buttons clicked from the page.
 - **Plan:** the buyer gave up; the official move of www to our server is planned for Monday.
+
+## 2026-12-13 (cont.) — The welcome greeting floats, with store badges, and stays closed
+
+- **Start page:** the welcome card is now a floating greeting over the page (`#welcome-pop`), with the Apple and Google
+  Play marks on the two buttons. Closed with ×, Esc, a click beside it or by going to a store, it never comes back in
+  that browser (`localStorage` `ichiban-welcome-closed`). The app links stay in the footer. Not shown without JavaScript.
+- **Checked** (headless Chrome, local instance, keys blanked): shown on the first visit at 1280 and 390 px, fits the
+  phone width, gone after × and after a reload, English texts, Esc. 126 server tests.
+- **Not checked:** on a real iPhone or Android phone; the store buttons clicked from the page.

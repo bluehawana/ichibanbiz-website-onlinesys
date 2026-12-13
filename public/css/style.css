@@ -502,19 +502,28 @@ section.block.tight { padding: 3rem 0; }
 .visit-list li { display: flex; gap: 0.8rem; }
 .visit-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; }
 
-/* welcome card on the home page: greeting on the left, the app and its two store buttons on the right */
-.welcome { border: 1px solid rgba(226,177,60,0.35); background: var(--bg-raise); border-radius: 6px; padding: 1.8rem; display: grid; grid-template-columns: 1.5fr 1fr; gap: 2rem; align-items: center; }
+/* welcome greeting on the home page: floats over the page until the guest closes it (then never again, see site.js).
+   Greeting on the left, the app and its two store buttons on the right. */
+.welcome-pop { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,0.72); backdrop-filter: blur(3px); animation: welcome-in 0.25s ease-out; }
+.welcome-pop[hidden] { display: none; }
+.welcome-pop .welcome { position: relative; width: 100%; max-width: 900px; max-height: calc(100dvh - 2rem); overflow-y: auto; box-shadow: 0 30px 80px -10px #000; }
+.welcome-close { position: absolute; top: 0.5rem; right: 0.5rem; width: 2.8rem; height: 2.8rem; border: 0; border-radius: 50%; background: rgba(240,234,224,0.1); color: var(--ink); font-size: 1.9rem; line-height: 1; cursor: pointer; }
+.welcome-close:hover { background: rgba(240,234,224,0.22); }
+@keyframes welcome-in { from { opacity: 0; } to { opacity: 1; } }
+.welcome { border: 2px solid var(--gold); background: linear-gradient(135deg, #2a0810, var(--bg-raise) 55%); border-radius: 6px; padding: 1.8rem; display: grid; grid-template-columns: 1.5fr 1fr; gap: 2rem; align-items: center; }
 .welcome h2 { margin: 0.2rem 0 0.8rem; }
 .welcome-text { color: var(--ink-dim); margin: 0; max-width: 58ch; }
 .welcome-app { display: grid; gap: 0.8rem; justify-items: center; text-align: center; border-left: 1px solid var(--line); padding-left: 2rem; }
 .welcome-app img { border-radius: 14px; }
-.welcome-app-title { margin: 0; color: var(--ink); font-weight: 600; font-size: 1.1rem; }
+.welcome-app-title { margin: 0; color: var(--gold); font-weight: 700; font-size: 1.35rem; }
 .welcome-note { margin: 0; color: var(--ink-faint); font-size: 0.88rem; }
-.store-btns { display: flex; gap: 0.7rem; flex-wrap: wrap; justify-content: center; }
-.store-btn { display: grid; min-width: 9.5rem; padding: 0.55rem 1.1rem; border-radius: 10px; background: #000; border: 1px solid rgba(240,234,224,0.45); color: #fff; text-decoration: none; text-align: left; line-height: 1.2; }
-.store-btn small { font-size: 0.72rem; color: rgba(255,255,255,0.8); }
-.store-btn b { font-size: 1.15rem; font-weight: 600; }
-.store-btn:hover { border-color: var(--gold); }
+.store-btns { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
+.store-btn { display: flex; align-items: center; gap: 0.7rem; min-width: 11.5rem; padding: 0.65rem 1.2rem 0.65rem 1rem; border-radius: 12px; background: #000; border: 1.5px solid #a6a6a6; color: #fff; text-decoration: none; text-align: left; line-height: 1.15; box-shadow: var(--shadow); transition: transform 0.12s, border-color 0.12s; }
+.store-ico { width: 2rem; height: 2rem; flex: none; }
+.store-btn span { display: grid; }
+.store-btn small { font-size: 0.74rem; color: #fff; }
+.store-btn b { font-size: 1.32rem; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.store-btn:hover { border-color: #fff; transform: translateY(-2px); }
 .store-btn:active { transform: scale(0.97); }
 @media (max-width: 760px) {
   .welcome { grid-template-columns: 1fr; gap: 1.4rem; padding: 1.3rem; }
