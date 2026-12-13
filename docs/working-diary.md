@@ -913,3 +913,17 @@ red days it sells the website's menu.
   keys for a throwaway instance.
 - **Plan:** deposit Fri 11 Dec; move to our server before the Wix plan ends 17 Dec; the buyer chooses Wix or our system
   (yearly fee: website and three apps) before 1 Feb 2027.
+
+## 2026-12-13 — Welcome card with the app on the start page; the server starts again; shared staff codes
+
+- **Start page** (`public/index.html`, `style.css`, `i18n.js`): a welcome card under the hero ("Välkommen till vår nya
+  hemsida", Swedish and English) with two buttons that open the customer app's own store pages (App Store
+  `id6840530861`, Google Play `biz.ichiban.app`). No APK file on the site.
+- **Server did not start:** `server/modules/register.js` (cash register core, not in use) is a library, not a module,
+  and the module loader crashed on it; CI failed on f8bce93, so nothing was deployed. Moved to `server/lib/register.js`.
+- **Staff logins (live data, no code change):** the owner set fixed codes for the shared Kassa, Admin and Ägare
+  accounts, without the forced change at first login; a separate Ägare account for Yan. The owner's code opens every
+  role. A reset after three wrong codes was asked for and not built (the fixed codes would open everything).
+- **Checked:** 126 server tests; the card on a local instance at desktop width (keys blanked); the six logins on the
+  live server. **Not checked:** the card at phone width in a real browser; the store buttons clicked from the page.
+- **Plan:** the buyer gave up; the official move of www to our server is planned for Monday.

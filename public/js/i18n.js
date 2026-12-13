@@ -185,10 +185,15 @@
     'Meddelande till köket (valfritt)': 'Message to the kitchen (optional)',
     'Meddelande (valfritt)': 'Message (optional)',
     'Idag': 'Today', 'Imorgon': 'Tomorrow',
+    // welcome card on the home page
+    'Välkommen': 'Welcome', 'Välkommen till vår nya hemsida': 'Welcome to our new website',
+    'Ladda ner vår app': 'Get our app', 'Ladda ner i': 'Download on the', 'Ladda ner på': 'Get it on',
   };
 
   // long prose paragraphs keyed by data-i18n
   const PROSE = {
+    'welcome.text': 'Dear guest — thank you for finding your way here! You now order pickup, book a table and buy gift cards directly with us. Our app makes it even easier: order ahead and see your orders and your bonus, at home or with us in the restaurant.',
+    'welcome.note': 'Free for iPhone and Android. In the App Store the app is called “Ichibangbg”.',
     'hero.lead': 'Our ingredients are carefully selected quality products. Sushi, poké bowls, bibimbap and dumplings — dine with us or take away.',
     'order.lead': 'Add dishes, choose a pickup time and pay when you collect — or pay online by card. Earliest pickup is 40 minutes after ordering.',
     'order.paynote': 'Show your order number at the counter. Pay in the restaurant by card or Swish — or online if you chose card payment.',

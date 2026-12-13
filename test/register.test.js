@@ -1,11 +1,11 @@
 'use strict';
-// The cash register core (server/modules/register.js) against SKVFS 2021:17 — run with: node --test test/*.test.js
+// The cash register core (server/lib/register.js) against SKVFS 2021:17 — run with: node --test test/*.test.js
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createRegister, noControl, vatOf } = require('../server/modules/register');
+const { createRegister, noControl, vatOf } = require('../server/lib/register');
 
 const company = () => ({ name: 'Ichiban Sushi', orgNr: '556000-0000', address: 'Södra Vägen 91, 412 63 Göteborg' });
 function control() { // a stand-in for the certified control system: says yes and gives a code, until told otherwise
