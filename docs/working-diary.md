@@ -946,3 +946,20 @@ red days it sells the website's menu.
   after the floating greeting has been closed.
 - **Checked** (local instance, keys blanked): the link on ten pages; the menu on one row at 870–1280 px; `/app` at
   1280 and 390 px; 126 server tests (`/app` added to the smoke test). **Not checked:** on a real phone.
+
+## 2026-12-13 (later) — First test from the restaurant: alarm, phone call, app version, owner email
+
+- **What the test showed (log):** order #001 placed 12:25:43, paid 12:28:22 (the time was spent on Stripe's payment page,
+  the server answered at once), accepted 33 s after payment, refunded by Ägare. No errors.
+- **Old app in the restaurant:** the App Store has Ichiban Personal 1.0 (no Kök login, no printing, no repeating alarm);
+  1.1.0 is only on TestFlight. Not yet sent to App Store review.
+- **Louder alarm (app, build 1.1.0 (8)):** the app's own alarm sound (`assets/alarm.wav`) loops until the order is
+  accepted, also with the ring switch on silent (`expo-audio`, no background audio mode); push uses the same sound
+  (`alarm.wav`, Android channel `alarm`).
+- **Phone call (server, `modules/ordercall.js`):** a new guest order calls `ORDER_CALL_TO` through 46elks and plays
+  `public/assets/audio/order-call.wav` (Chinese, then Swedish); once more after two minutes if not accepted. Off until
+  `ELKS_API_USER`, `ELKS_API_PASSWORD`, `ORDER_CALL_TO`, `ORDER_CALL_FROM` are in `.env`. No 46elks account yet.
+- **Owner email:** the new-order mail is sent to info@ichiban.biz (log: sent). It is sent from the Gmail account that
+  info@ichiban.biz is probably forwarded to, and Gmail does not show a forwarded copy of its own message in the inbox.
+  Not confirmed; not fixed.
+- **Checked:** 128 server tests; app type-check. **Not checked:** the alarm on a device; a real call.
