@@ -37,7 +37,8 @@ module.exports = function init(ctx) {
     req.setTimeout(10000, () => req.destroy(new Error('push timeout')));
     req.end(body);
   }
-  const staffMessage = (title, body, data) => tokens.map((t) => ({ to: t.token, title, body, data, sound: 'default', priority: 'high', channelId: 'orders' }));
+  // the staff app carries its own loud alarm (alarm.wav, Android channel "alarm"); an older app that lacks it plays the phone's own sound
+  const staffMessage = (title, body, data) => tokens.map((t) => ({ to: t.token, title, body, data, sound: 'alarm.wav', priority: 'high', channelId: 'alarm', interruptionLevel: 'time-sensitive' }));
 
   // ---- staff: a new order or booking in the kitchen
   ctx.on('kitchen:order', (o) => {

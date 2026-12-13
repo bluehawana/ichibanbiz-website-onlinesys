@@ -59,7 +59,7 @@ test('a staff device is told about every new order and booking', async () => {
   assert.equal(o.status, 201);
   const num = String((await o.json()).order.number).padStart(3, '0');
   const m = await waitFor((x) => x.to === 'ExponentPushToken[staffPhone0000001]' && x.title.includes(`#${num}`));
-  assert.ok(m, 'the staff phone got the new order'); assert.equal(m.channelId, 'orders'); assert.match(m.body, /2× Edamame/);
+  assert.ok(m, 'the staff phone got the new order'); assert.equal(m.channelId, 'alarm'); assert.equal(m.sound, 'alarm.wav'); assert.match(m.body, /2× Edamame/);
   await fetch(B + '/api/reservations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Bo Bokare', phone: '0701234567', guests: 4, date: PICK.date, time: '18:00' }) });
   assert.ok(await waitFor((x) => x.title === 'Ny bokning — 4 personer'));
   // the device that has gone away is dropped after Expo says so; signing out removes the phone

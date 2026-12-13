@@ -1,0 +1,48 @@
+'use strict';
+// A phone call to the restaurant for every new order, so nobody has to watch a screen.
+// The call plays a recorded message (Chinese, then Swedish): "there is a new order, accept it on the tablet".
+// Through 46elks (https://46elks.com/docs/make-call), the same account as the text messages.
+//   ELKS_API_USER, ELKS_API_PASSWORD   the 46elks account
+//   ORDER_CALL_TO                      the phone that rings, e.g. +4631831786 (empty = no calls)
+//   ORDER_CALL_FROM                    the caller: a 46elks number, or the number the account was opened with
+// The order rings once when it reaches the kitchen and once more if nobody has accepted it after two minutes.
+// Orders the staff typed in themselves do not ring. ELKS_API_URL exists only so the tests can point at a stand-in.
+module.exports = function init(ctx) {
+  const { https, http, env, BASE_URL } = ctx;
+  const USER = env.ELKS_API_USER || '', PASS = env.ELKS_API_PASSWORD || '';
+  const e164 = (n) => String(n || '').replace(/[^\d+]/g, '').replace(/^00/, '+').replace(/^0/, '+46');
+  const TO = e164(env.ORDER_CALL_TO), FROM = e164(env.ORDER_CALL_FROM);
+  const API = new URL(env.ELKS_API_URL || 'https://api.46elks.com/a1/calls');
+  const AGAIN_MS = parseInt(env.ORDER_CALL_AGAIN_MS || '120000', 10);
+  const MIN_GAP_MS = parseInt(env.ORDER_CALL_GAP_MS || '45000', 10); // the phone is still ringing from the last one
+  const on = Boolean(USER && PASS && TO && FROM);
+  let last = 0;
+
+  function call(o, why) {
+    if (Date.now() - last < MIN_GAP_MS) return;
+    last = Date.now();
+    const body = new URLSearchParams({ from: FROM, to: TO, timeout: '30', voice_start: JSON.stringify({ play: `${BASE_URL}/assets/audio/order-call.wav` }) }).toString();
+    const mod = API.protocol === 'http:' ? http : https;
+    const req = mod.request({ hostname: API.hostname, port: API.port || undefined, path: API.pathname, method: 'POST',
+      headers: { Authorization: 'Basic ' + Buffer.from(USER + ':' + PASS).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) } }, (res) => {
+      let d = ''; res.on('data', (c) => (d += c));
+      res.on('end', () => (res.statusCode < 300 ? console.log(`CALL  #${ctx.pad3(o.number)} -> ${TO} (${why})`) : console.error(`call failed: ${res.statusCode} ${d.slice(0, 200)}`)));
+    });
+    req.on('error', (e) => console.error('call failed:', e.message));
+    req.setTimeout(10000, () => req.destroy(new Error('call timeout')));
+    req.end(body);
+  }
+
+  if (on) {
+    ctx.on('kitchen:order', (o) => {
+      if (!o || !o.number || o.source === 'manual' || o.source === 'pos') return; // typed in by the staff themselves
+      call(o, 'new order');
+      const t = setTimeout(() => {
+        const now = ctx.orders.find((x) => x.id === o.id);
+        if (now && now.status === 'new') call(now, 'still not accepted');
+      }, AGAIN_MS);
+      if (t.unref) t.unref();
+    });
+  }
+  return { orderCall: { on, to: on ? TO : '' } };
+};
