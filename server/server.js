@@ -957,10 +957,16 @@ function sendSms(to, text) {
   if (!ELKS_USER || !ELKS_PASS) return;
   const msisdn = to.replace(/[^\d+]/g, '').replace(/^0/, '+46');
   const body = new URLSearchParams({ from: 'Ichiban', to: msisdn, message: text }).toString();
-  httpsJson('api.46elks.com', '/a1/sms', {
+  const api = new URL(process.env.ELKS_SMS_URL || 'https://api.46elks.com/a1/sms'); // ELKS_SMS_URL: only for the tests
+  const req = (api.protocol === 'http:' ? http : https).request({ hostname: api.hostname, port: api.port || undefined, path: api.pathname, method: 'POST', headers: {
     Authorization: 'Basic ' + Buffer.from(ELKS_USER + ':' + ELKS_PASS).toString('base64'),
-    'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body),
-  }, body).then(() => console.log('SMS sent to ' + msisdn)).catch((e) => console.error('sms failed:', e.message));
+    'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) } }, (res) => {
+    let d = ''; res.on('data', (c) => (d += c));
+    res.on('end', () => (res.statusCode < 300 ? console.log('SMS sent to ' + msisdn) : console.error(`sms failed: ${res.statusCode} ${d.slice(0, 200)}`)));
+  });
+  req.on('error', (e) => console.error('sms failed:', e.message));
+  req.setTimeout(10000, () => req.destroy(new Error('sms timeout')));
+  req.end(body);
 }
 
 // how many guests are already seated in the window overlapping [startMin, startMin+duration)

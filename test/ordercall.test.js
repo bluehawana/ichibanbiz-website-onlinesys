@@ -1,5 +1,6 @@
 'use strict';
-// The phone call for a new order: an order from a guest rings the restaurant's phone through 46elks,
+// The phone call for a new order: an order from a guest rings the restaurant's phone once through 46elks,
+// and a text goes to the cashier's mobile if nobody accepts it;
 // an order the staff typed in does not, and without a number nothing is called.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -14,11 +15,11 @@ const ELKS_PORT = PORT + 100;
 const B = `http://localhost:${PORT}`;
 const PIN = '640218';
 let server, tmpData, PICK;
-const calls = [];
+const calls = [], texts = [];
 const elks = http.createServer((req, res) => {
   let body = ''; req.on('data', (c) => (body += c));
   req.on('end', () => {
-    calls.push({ auth: req.headers.authorization, ...Object.fromEntries(new URLSearchParams(body)) });
+    (req.url.endsWith('/sms') ? texts : calls).push({ auth: req.headers.authorization, ...Object.fromEntries(new URLSearchParams(body)) });
     res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ id: 'c1', state: 'ongoing' }));
   });
 });
@@ -31,7 +32,7 @@ before(async () => {
   await new Promise((r) => elks.listen(ELKS_PORT, r));
   server = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], {
     env: { ...process.env, PORT: String(PORT), DATA_DIR: tmpData, ADMIN_PIN: PIN, SECRET: 'c'.repeat(24), RATE_LIMIT_MAX: '1000', BASE_URL: B,
-      ELKS_API_URL: `http://localhost:${ELKS_PORT}/a1/calls`, ELKS_API_USER: 'u1', ELKS_API_PASSWORD: 'p1', ORDER_CALL_TO: '031-83 17 86', ORDER_CALL_FROM: '+46700000000',
+      ELKS_API_URL: `http://localhost:${ELKS_PORT}/a1/calls`, ELKS_SMS_URL: `http://localhost:${ELKS_PORT}/a1/sms`, ORDER_SMS_TO: '072-000 00 00', ELKS_API_USER: 'u1', ELKS_API_PASSWORD: 'p1', ORDER_CALL_TO: '031-83 17 86', ORDER_CALL_FROM: '+46700000000',
       ORDER_CALL_AGAIN_MS: '400', ORDER_CALL_GAP_MS: '100',
       STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', RESEND_API_KEY: '', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', NOTIFY_EMAIL: '', SWISH_PAYEE_ALIAS: '', GOOGLE_CLIENT_ID: '', FACEBOOK_APP_ID: '' },
     stdio: 'ignore',
@@ -43,7 +44,7 @@ before(async () => {
 });
 after(() => { server.kill(); elks.close(); fs.rmSync(tmpData, { recursive: true, force: true }); });
 
-test('a guest order rings the restaurant, and rings once more while nobody accepts it', async () => {
+test('a guest order rings the restaurant once; still not accepted: one text to the mobile, no second call', async () => {
   const r = await order('Ring Test');
   assert.equal(r.status, 201);
   await wait(250);
@@ -54,10 +55,13 @@ test('a guest order rings the restaurant, and rings once more while nobody accep
   assert.deepEqual(JSON.parse(c.voice_start), { play: `${B}/assets/audio/order-call.wav` });
   const audio = await fetch(JSON.parse(c.voice_start).play);
   assert.equal(audio.status, 200, 'the message 46elks will fetch is really there');
+  assert.equal(texts.length, 0);
   await wait(500);
-  assert.equal(calls.length, 2, 'still waiting after the set time: one more call');
-  await wait(600);
-  assert.equal(calls.length, 2, 'and no more than that');
+  assert.equal(calls.length, 1, 'no second call');
+  assert.equal(texts.length, 1);
+  assert.equal(texts[0].to, '+46720000000'); assert.match(texts[0].message, /#\d{3}/);
+  await wait(500);
+  assert.equal(texts.length, 1, 'and only one text');
 });
 
 test('an order the staff typed in themselves does not ring', async () => {
@@ -65,6 +69,7 @@ test('an order the staff typed in themselves does not ring', async () => {
   const before = calls.length;
   const o = await fetch(B + '/api/admin/orders/manual', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client': 'app', 'X-Session': login.session }, body: JSON.stringify({ source: 'manual', items: [{ id: 'edamame', qty: 1 }], paymentMethod: 'pickup', name: 'Staff' }) });
   assert.equal(o.status, 201);
+  const t0 = texts.length;
   await wait(700);
-  assert.equal(calls.length, before);
+  assert.equal(calls.length, before); assert.equal(texts.length, t0);
 });

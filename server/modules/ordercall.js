@@ -5,13 +5,15 @@
 //   ELKS_API_USER, ELKS_API_PASSWORD   the 46elks account
 //   ORDER_CALL_TO                      the phone that rings, e.g. +4631831786 (empty = no calls)
 //   ORDER_CALL_FROM                    the caller: a 46elks number, or the number the account was opened with
-// The order rings once when it reaches the kitchen and once more if nobody has accepted it after two minutes.
+//   ORDER_SMS_TO                       a mobile that gets a text if the order is still not accepted (empty = no text)
+// The order rings once when it reaches the kitchen. If nobody has accepted it after two minutes, one text message
+// goes to ORDER_SMS_TO. No second call.
 // Orders the staff typed in themselves do not ring. ELKS_API_URL exists only so the tests can point at a stand-in.
 module.exports = function init(ctx) {
   const { https, http, env, BASE_URL } = ctx;
   const USER = env.ELKS_API_USER || '', PASS = env.ELKS_API_PASSWORD || '';
   const e164 = (n) => String(n || '').replace(/[^\d+]/g, '').replace(/^00/, '+').replace(/^0/, '+46');
-  const TO = e164(env.ORDER_CALL_TO), FROM = e164(env.ORDER_CALL_FROM);
+  const TO = e164(env.ORDER_CALL_TO), FROM = e164(env.ORDER_CALL_FROM), SMS_TO = e164(env.ORDER_SMS_TO);
   const API = new URL(env.ELKS_API_URL || 'https://api.46elks.com/a1/calls');
   const AGAIN_MS = parseInt(env.ORDER_CALL_AGAIN_MS || '120000', 10);
   const MIN_GAP_MS = parseInt(env.ORDER_CALL_GAP_MS || '45000', 10); // the phone is still ringing from the last one
@@ -39,10 +41,13 @@ module.exports = function init(ctx) {
       call(o, 'new order');
       const t = setTimeout(() => {
         const now = ctx.orders.find((x) => x.id === o.id);
-        if (now && now.status === 'new') call(now, 'still not accepted');
+        if (now && now.status === 'new' && SMS_TO) {
+          ctx.sendSms(SMS_TO, `新订单 #${ctx.pad3(now.number)} 还没接单，请在平板上接单。Ny order #${ctx.pad3(now.number)} väntar, acceptera på surfplattan.`);
+          console.log(`SMS   #${ctx.pad3(now.number)} still not accepted -> ${SMS_TO}`);
+        }
       }, AGAIN_MS);
       if (t.unref) t.unref();
     });
   }
-  return { orderCall: { on, to: on ? TO : '' } };
+  return { orderCall: { on, to: on ? TO : '', sms: on ? SMS_TO : '' } };
 };
