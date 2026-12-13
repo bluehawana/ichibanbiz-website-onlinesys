@@ -6,7 +6,7 @@ module.exports = function init(ctx) {
   const { esc } = ctx;
   const BASE = ctx.BASE_URL;
   // indexable pages: path -> change frequency / priority
-  const PAGES = { '/': ['weekly', '1.0'], '/meny': ['weekly', '0.9'], '/bestall': ['weekly', '0.9'], '/boka': ['monthly', '0.8'], '/om': ['monthly', '0.6'], '/kontakt': ['monthly', '0.6'], '/presentkort': ['monthly', '0.5'], '/integritet': ['yearly', '0.2'] };
+  const PAGES = { '/': ['weekly', '1.0'], '/meny': ['weekly', '0.9'], '/bestall': ['weekly', '0.9'], '/boka': ['monthly', '0.8'], '/om': ['monthly', '0.6'], '/kontakt': ['monthly', '0.6'], '/app': ['monthly', '0.6'], '/presentkort': ['monthly', '0.5'], '/integritet': ['yearly', '0.2'] };
   const NOINDEX = ['/order', '/display', '/konto', '/kvitto'];
   // Wix page addresses -> ours. 301 so search results and old links keep working after the move.
   const REDIRECTS = { '/menu': '/meny', '/bokning': '/boka', '/tamed': '/bestall', '/eathere': '/bestall', '/experiences': '/', '/about': '/om', '/home': '/', '/contact': '/kontakt', '/book-online': '/boka', '/order-online': '/bestall', '/online-ordering': '/bestall', '/reservations': '/boka', '/privacy-policy': '/integritet' };
@@ -62,6 +62,8 @@ module.exports = function init(ctx) {
     if (head.length) html = html.replace('</head>', head.join('\n') + '\n</head>');
     // shared links to the newer pages
     if (!/href="\/kontakt"/.test(html.split('<main')[0])) html = html.replace(/(<a href="\/om"[^>]*>Om oss<\/a>)/, `$1\n      <a href="/kontakt"${page === '/kontakt' ? ' aria-current="page"' : ''}>Kontakt</a>`);
+    // the page about the app sits between "Om oss" and "Kontakt" on every page
+    if (!/href="\/app"/.test(html.split('<main')[0])) html = html.replace(/(<a href="\/om"[^>]*>Om oss<\/a>)/, `$1\n      <a href="/app"${page === '/app' ? ' aria-current="page"' : ''}>Appen</a>`);
     if (!/href="\/presentkort"/.test(html)) html = html.replace(/<a href="\/integritet">Integritetspolicy<\/a>/, '<a href="/presentkort">Presentkort</a> · <a href="/konto">Mitt konto</a> · <a href="/kontakt">Kontakt</a> · <a href="/integritet">Integritetspolicy</a>');
     return html;
   });

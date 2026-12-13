@@ -117,7 +117,7 @@ const post = (p, body) => fetch(B + p, { method: 'POST', headers: { 'Content-Typ
 
 // ---------------------------------------------------------------- static + config
 test('homepage and key pages respond', async () => {
-  for (const p of ['/', '/meny', '/bestall', '/boka', '/om', '/integritet', '/admin']) {
+  for (const p of ['/', '/meny', '/bestall', '/boka', '/om', '/app', '/integritet', '/admin']) {
     const r = await fetch(B + p);
     assert.equal(r.status, 200, p);
   }

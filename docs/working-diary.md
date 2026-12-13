@@ -936,3 +936,13 @@ red days it sells the website's menu.
 - **Checked** (headless Chrome, local instance, keys blanked): shown on the first visit at 1280 and 390 px, fits the
   phone width, gone after × and after a reload, English texts, Esc. 126 server tests.
 - **Not checked:** on a real iPhone or Android phone; the store buttons clicked from the page.
+
+## 2026-12-13 (cont. 2) — A page for the app, "Appen" in the menu
+
+- **New page `/app`** (`public/app.html`): the customer app with the same two store buttons and three short cards
+  (order ahead, your orders, your bonus), Swedish and English. In the sitemap.
+- **Menu:** "Appen" between "Om oss" and "Kontakt" on every page, added by the shared filter in
+  `server/modules/seo.js` like "Kontakt". The start page's footer links to `/app`. So the app is still easy to find
+  after the floating greeting has been closed.
+- **Checked** (local instance, keys blanked): the link on ten pages; the menu on one row at 870–1280 px; `/app` at
+  1280 and 390 px; 126 server tests (`/app` added to the smoke test). **Not checked:** on a real phone.

@@ -185,13 +185,20 @@
     'Meddelande till köket (valfritt)': 'Message to the kitchen (optional)',
     'Meddelande (valfritt)': 'Message (optional)',
     'Idag': 'Today', 'Imorgon': 'Tomorrow',
+    // the page about the app (/app)
+    'Appen': 'App', 'Appen — Ichiban Sushi Göteborg': 'The app — Ichiban Sushi Gothenburg', 'Ichiban Sushi i mobilen': 'Ichiban Sushi on your phone',
+    'Dina beställningar': 'Your orders', 'Din bonus': 'Your bonus', 'Eller beställ här på hemsidan →': 'Or order here on the website →',
     // welcome card on the home page
     'Välkommen': 'Welcome', 'Välkommen till vår nya hemsida': 'Welcome to our new website',
-    '📱 Ladda ner vår app': '📱 Get our app', 'Ladda ner i': 'Download on the', 'Vår app:': 'Our app:', 'Ladda ner på': 'Get it on',
+    '📱 Ladda ner vår app': '📱 Get our app', 'Ladda ner i': 'Download on the', 'Appen — App Store · Google Play': 'The app — App Store · Google Play', 'Ladda ner på': 'Get it on',
   };
 
   // long prose paragraphs keyed by data-i18n
   const PROSE = {
+    'app.lead': 'Get our app and ordering is even easier — at home, on your way here or with us in the restaurant.',
+    'app.f1': 'Choose your dishes, take away or eat here, and pay right on your phone. Your food is freshly made when you arrive.',
+    'app.f2': 'See your order and your earlier purchases in one place.',
+    'app.f3': 'Follow your bonus in the app and use it at checkout.',
     'welcome.text': 'Dear guest — thank you for finding your way here! You now order pickup, book a table and buy gift cards directly with us. Our app makes it even easier: order ahead and see your orders and your bonus, at home or with us in the restaurant.',
     'welcome.note': 'Free for iPhone and Android. In the App Store the app is called “Ichibangbg”.',
     'hero.lead': 'Our ingredients are carefully selected quality products. Sushi, poké bowls, bibimbap and dumplings — dine with us or take away.',
