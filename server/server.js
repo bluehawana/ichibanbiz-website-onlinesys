@@ -82,6 +82,7 @@ function orderHours(dow) { return hoursFrom(settings.orderHours, ORDER_HOURS, do
 const SLOT_STEP_MIN = 15;   // table bookings
 const PICKUP_STEP_MIN = 30; // pickup times: on the hour and half hour (11:30, 12:00, 12:30 …), easier to pick
 const MIN_LEAD_MIN = 40; // minimum preparation time (as on Wix: the kitchen needs 40 minutes)
+const MIN_PREP_AFTER_PAY_MIN = 30; // the kitchen always gets 30 minutes from the moment the payment is in
 
 // table bookings: how many guests can sit at once, and how long a table is held
 const MAX_CONCURRENT_GUESTS = parseInt(process.env.MAX_CONCURRENT_GUESTS || '40', 10);
@@ -793,6 +794,20 @@ function cancelLinkedReservation(order) {
   }
 }
 
+// A customer may pick a time and then take a while to pay (the payment page stays open 35 minutes). If that leaves
+// the kitchen less than MIN_PREP_AFTER_PAY_MIN, the pickup time moves to the next slot that does; the confirmation
+// and the kitchen both show the new time. Only for orders placed online for today, never for the till or the kiosk.
+function ensurePrepTime(o, now) {
+  if (o.source !== 'online' || !o.pickup || !/^\d\d:\d\d$/.test(o.pickup.time || '') || o.pickup.date !== isoDate(now)) return false;
+  const chosen = Number(o.pickup.time.slice(0, 2)) * 60 + Number(o.pickup.time.slice(3));
+  const earliest = now.getHours() * 60 + now.getMinutes() + MIN_PREP_AFTER_PAY_MIN;
+  if (chosen >= earliest) return false;
+  const m = Math.ceil(earliest / PICKUP_STEP_MIN) * PICKUP_STEP_MIN;
+  if (m > orderHours(now.getDay())[1]) return false; // never past the last pickup time of the day
+  o.pickup = { ...o.pickup, time: fmt2(Math.floor(m / 60)) + ':' + fmt2(m % 60), movedFrom: o.pickup.time };
+  return true;
+}
+
 function markOrderPaid(orderId, paymentIntent, swishRef) {
   const o = orders.find((x) => x.id === orderId);
   if (!o || o.paid) return;
@@ -800,6 +815,7 @@ function markOrderPaid(orderId, paymentIntent, swishRef) {
   if (paymentIntent) o.paymentIntent = paymentIntent; // needed for refunds (stripe)
   if (swishRef) o.swishPaymentRef = swishRef;         // needed for refunds (swish)
   if (o.status === 'pending_payment') o.status = 'new';
+  ensurePrepTime(o, new Date());
   logEvent(o, 'paid');
   o.updatedAt = new Date().toISOString();
   saveJson('orders.json', orders);
