@@ -45,7 +45,34 @@ module.exports = function init(ctx) {
     if (!o || !o.number) return;
     const lines = (o.lines || []).map((l) => `${l.qty}× ${l.name}`).join(', ').slice(0, 120);
     send(staffMessage(`Ny beställning #${pad3(o.number)} — ${o.total} kr`, `${o.serviceType === 'dinein' ? 'Äta här' : 'Avhämtning'} ${o.pickup ? o.pickup.time : ''} · ${lines}`, { type: 'order', id: o.id }));
+    remind(o);
   });
+  // An order nobody has accepted keeps buzzing the staff phones: one more push every REPEAT_MS until it is accepted
+  // (or cancelled), at most REPEAT_MAX times. Quiet outside working hours: an order placed at night for tomorrow
+  // starts reminding an hour before the kitchen opens. Not for orders the staff typed in themselves.
+  const REPEAT_MS = parseInt(env.PUSH_REPEAT_MS || '120000', 10), REPEAT_MAX = parseInt(env.PUSH_REPEAT_MAX || '30', 10);
+  function workingNow() {
+    const now = new Date(), h = ctx.orderHours(now.getDay());
+    if (!h || ctx.closureFor(ctx.isoDate(now)) || ctx.closedDay(now.getDay())) return false;
+    const m = now.getHours() * 60 + now.getMinutes();
+    return m >= h[0] - 60 && m <= h[1] + 30;
+  }
+  function remind(o) {
+    if (!REPEAT_MS || o.source === 'manual' || o.source === 'pos') return;
+    let sent = 0; const started = Date.now();
+    const tick = () => {
+      const now = ctx.orders.find((x) => x.id === o.id);
+      if (!now || now.status !== 'new' || sent >= REPEAT_MAX || Date.now() - started > 36 * 3600000) return;
+      if (workingNow()) {
+        sent++;
+        const mins = Math.round((Date.now() - started) / 60000);
+        send(staffMessage(`⏰ #${pad3(now.number)} väntar på att accepteras`, `新订单还没接单 · Order ${now.pickup ? now.pickup.time : ''} · väntat ${mins} min`, { type: 'order', id: now.id, reminder: sent }));
+        console.log(`PUSH  #${pad3(now.number)} reminder ${sent} (not accepted after ${mins} min)`);
+      }
+      const t = setTimeout(tick, REPEAT_MS); if (t.unref) t.unref();
+    };
+    const t = setTimeout(tick, REPEAT_MS); if (t.unref) t.unref();
+  }
   ctx.on('kitchen:reservation', (r) => {
     if (!r || !r.date) return;
     send(staffMessage(`Ny bokning — ${r.guests} personer`, `${r.date} kl ${r.time} · ${r.name || ''}`, { type: 'reservation', id: r.id }));
