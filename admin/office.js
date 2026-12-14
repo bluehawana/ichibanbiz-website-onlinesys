@@ -584,7 +584,65 @@
     }));
   }
 
+  // ================================================================ 0. Översikt: how everything is going right now
+  const HW = {
+    sv: { tab: 'Översikt', now: 'Just nu', waiting: 'Väntar på att accepteras', cooking: 'Lagas', ready: 'Klara att hämta', waitedMin: 'äldsta har väntat {n} min', today: 'Idag', sales: 'Försäljning', orders: 'Ordrar', avg: 'Snittorder',
+      vsY: 'igår {v}', vsW: 'samma dag förra veckan {v}', online: 'Betalt online', atRest: 'I restaurangen', refunds: 'Återbetalt', cancelled: 'Avbrutna', week: 'Senaste 7 dagarna', top: 'Mest sålt idag', none: 'Inget sålt ännu idag.',
+      bookings: 'Bokningar idag', guests: 'gäster', toConfirm: '{n} bokning(ar) väntar på svar', noBookings: 'Inga bokningar idag.', inbox: 'Olästa meddelanden', status: 'Läge',
+      open: 'Onlinebeställning är öppen', paused: 'Onlinebeställning är PAUSAD', closed: 'Stängt idag', mailOk: 'Mejl fungerar, ordrar skickas till {e}', mailOff: 'Mejl är inte inkopplat', payOk: 'Kortbetalning online är på', payOff: 'Kortbetalning online är AV',
+      src: 'Varifrån ordrarna kom', 'src.online': 'Hemsidan / appen', 'src.kiosk': 'Självbetjäning', 'src.pos': 'Kassan', 'src.manual': 'Telefon', see: 'Visa', updated: 'Uppdaterad {t}' },
+    en: { tab: 'Overview', now: 'Right now', waiting: 'Waiting to be accepted', cooking: 'Being made', ready: 'Ready for pickup', waitedMin: 'oldest has waited {n} min', today: 'Today', sales: 'Sales', orders: 'Orders', avg: 'Average order',
+      vsY: 'yesterday {v}', vsW: 'same day last week {v}', online: 'Paid online', atRest: 'In the restaurant', refunds: 'Refunded', cancelled: 'Cancelled', week: 'Last 7 days', top: 'Best sellers today', none: 'Nothing sold yet today.',
+      bookings: 'Bookings today', guests: 'guests', toConfirm: '{n} booking(s) waiting for an answer', noBookings: 'No bookings today.', inbox: 'Unread messages', status: 'Status',
+      open: 'Online ordering is open', paused: 'Online ordering is PAUSED', closed: 'Closed today', mailOk: 'Email works, orders go to {e}', mailOff: 'Email is not connected', payOk: 'Online card payment is on', payOff: 'Online card payment is OFF',
+      src: 'Where the orders came from', 'src.online': 'Website / app', 'src.kiosk': 'Self-service', 'src.pos': 'Till', 'src.manual': 'Phone', see: 'Show', updated: 'Updated {t}' },
+    zh: { tab: '总览', now: '现在', waiting: '等待接单', cooking: '制作中', ready: '可以取餐', waitedMin: '最早的已等 {n} 分钟', today: '今天', sales: '营业额', orders: '订单', avg: '平均每单',
+      vsY: '昨天 {v}', vsW: '上周同一天 {v}', online: '网上已付', atRest: '店内', refunds: '已退款', cancelled: '已取消', week: '最近7天', top: '今天卖得最多', none: '今天还没有卖出。',
+      bookings: '今天订位', guests: '位客人', toConfirm: '{n} 个订位等待回复', noBookings: '今天没有订位。', inbox: '未读消息', status: '状态',
+      open: '网上点餐已开放', paused: '网上点餐已暂停', closed: '今天休息', mailOk: '邮件正常，订单发到 {e}', mailOff: '邮件未接通', payOk: '网上刷卡已开', payOff: '网上刷卡已关',
+      src: '订单来源', 'src.online': '网站 / 手机App', 'src.kiosk': '自助点餐', 'src.pos': '收银台', 'src.manual': '电话', see: '查看', updated: '更新于 {t}' },
+  };
+  const h = (k, v) => { let x = (HW[A.lang] || HW.sv)[k] || HW.sv[k] || k; for (const n in (v || {})) x = x.replace('{' + n + '}', v[n]); return x; };
+  let homeTimer = null;
+  function renderHome(el) {
+    el.dataset.screen = 'home'; el.onchange = null;
+    el.innerHTML = '<p class="empty">…</p>';
+    const load = async () => {
+      let d, unread = 0;
+      try { d = await A.api('/api/admin/overview'); } catch { return; }
+      try { const r = await fetch('/api/admin/messages'); if (r.ok) unread = (await r.json()).unread || 0; } catch { /* no inbox for this role */ }
+      if (!guard(el, 'home')) { clearInterval(homeTimer); homeTimer = null; return; }
+      const big = (label, val, sub, go, alert) => `<div class="k-stat"${go ? ` data-go="${go}" style="cursor:pointer${alert ? ';border-color:#c0392b;border-width:2px' : ''}"` : ''}><b>${val}</b><span>${esc(label)}</span>${sub ? `<span style="display:block">${esc(sub)}</span>` : ''}</div>`;
+      const dayLbl = (x) => new Date(x + 'T12:00').toLocaleDateString(A.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+      const T = d.today, L = d.live, B = d.bookings, O = d.ordering, S = d.system;
+      const dot = (ok, text) => `<div style="margin:0.25rem 0">${ok ? '🟢' : '🔴'} ${esc(text)}</div>`;
+      el.innerHTML = `<div class="k-wrap">
+        <div class="card"><div class="k-h">${h('now')}</div><div class="k-stats">
+          ${big(h('waiting'), L.waiting, L.waiting ? h('waitedMin', { n: L.oldestWaitingMin }) : '', 'orders', L.waiting > 0)}${big(h('cooking'), L.cooking, '', 'orders')}${big(h('ready'), L.ready, '', 'orders')}
+          ${big(h('bookings'), B.count, B.count ? `${B.guests} ${h('guests')}` : '', 'bookings')}${big(h('inbox'), unread, '', 'inbox', unread > 0)}</div>
+          ${B.toConfirm ? `<p class="o-note" data-go="bookings" style="cursor:pointer">⚠ ${esc(h('toConfirm', { n: B.toConfirm }))}</p>` : ''}</div>
+        <div class="card"><div class="k-h">${h('today')} · ${esc(dayLbl(T.date))}</div><div class="k-stats">
+          ${big(h('sales'), K.kr(T.revenue), `${h('vsY', { v: K.kr(d.yesterday.revenue) })} · ${h('vsW', { v: K.kr(d.lastWeek.revenue) })}`, 'reports')}
+          ${big(h('orders'), T.orders, `${h('vsY', { v: d.yesterday.orders })} · ${h('vsW', { v: d.lastWeek.orders })}`, 'reports')}${big(h('avg'), K.kr(T.average))}
+          ${big(h('online'), K.kr(T.paidOnline.revenue), String(T.paidOnline.count))}${big(h('atRest'), K.kr(T.atRestaurant.revenue), String(T.atRestaurant.count))}
+          ${T.refunds.count ? big(h('refunds'), K.kr(T.refunds.amount), String(T.refunds.count)) : ''}${T.cancelled ? big(h('cancelled'), T.cancelled) : ''}</div></div>
+        <div class="card"><div class="k-h">${h('week')}</div>${K.bars(d.week.map((x) => ({ label: dayLbl(x.date), value: x.revenue, text: `${x.orders} · ${K.kr(x.revenue)}` })))}</div>
+        <div class="card"><div class="k-h">${h('top')}</div>${T.topItems.length ? K.bars(T.topItems.map((i) => ({ label: i.name, value: i.qty, text: `${i.qty} st · ${K.kr(i.revenue)}` }))) : `<p class="empty">${h('none')}</p>`}
+          ${T.bySource.length ? `<div class="k-h" style="margin-top:1rem">${h('src')}</div>${K.bars(T.bySource.map((x) => ({ label: h('src.' + x.key), value: x.revenue, text: `${x.count} · ${K.kr(x.revenue)}` })))}` : ''}</div>
+        <div class="card"><div class="k-h">${h('bookings')}</div>${B.next.length ? `<table class="k-table"><tbody>${B.next.map((r) => `<tr><td><b>${esc(r.time)}</b></td><td>${esc(r.name || '')}</td><td class="num">${r.guests} ${h('guests')}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">${h('noBookings')}</p>`}</div>
+        <div class="card"><div class="k-h">${h('status')}</div>
+          ${O.closedToday ? dot(false, h('closed') + (O.closureMessage ? ' · ' + O.closureMessage : '')) : dot(!O.paused, O.paused ? h('paused') : h('open'))}
+          ${dot(S.onlinePayment, S.onlinePayment ? h('payOk') : h('payOff'))}${dot(S.mail && S.ownerInbox, S.mail && S.ownerInbox ? h('mailOk', { e: S.ownerInbox }) : h('mailOff'))}
+          <p class="o-note">${esc(h('updated', { t: new Date().toLocaleTimeString(A.locale, { hour: '2-digit', minute: '2-digit' }) }))}</p></div>
+      </div>`;
+    };
+    el.onclick = (e) => { const g = e.target.closest('[data-go]'); if (g) { const b = document.getElementById('tab-' + g.dataset.go); if (b && !b.hidden) b.click(); } };
+    load();
+    clearInterval(homeTimer); homeTimer = setInterval(load, 20000);
+  }
+
   // ---------------------------------------------------------------- tabs
+  A.registerTab({ id: 'home', first: true, label: { sv: HW.sv.tab, en: HW.en.tab, zh: HW.zh.tab }, render: renderHome });
   A.registerTab({ id: 'till', label: { sv: 'Kassa', en: 'Till', zh: '收银' }, render: renderTill });
   A.registerTab({ id: 'calendar', label: { sv: 'Kalender', en: 'Calendar', zh: '日历' }, render: renderCalendar });
   A.registerTab({ id: 'reports', label: { sv: 'Rapporter', en: 'Reports', zh: '报表' }, render: renderReports });

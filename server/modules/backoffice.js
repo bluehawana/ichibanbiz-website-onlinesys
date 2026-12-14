@@ -336,7 +336,7 @@ ${inv.note ? `<p>${nl(inv.note)}</p>` : ''}
     if (!p.startsWith('/api/admin/')) return false;
     const GET = req.method === 'GET', POST = req.method === 'POST', DELETE = req.method === 'DELETE';
     const mine = p === '/api/admin/orders/manual' || /^\/api\/admin\/orders\/[a-f0-9-]+\/pay$/.test(p)
-      || /^\/api\/admin\/(calendar|stats|export|staff|timeclock|timecards|payroll|invoices)(\/|$)/.test(p);
+      || /^\/api\/admin\/(calendar|stats|overview|export|staff|timeclock|timecards|payroll|invoices)(\/|$)/.test(p);
     if (!mine) return false;
     if (!isAdmin(req)) { sendJson(res, 401, { error: 'unauthorized' }); return true; }
     const bad = (msg, code = 400) => { sendJson(res, code, { error: msg }); return true; };
@@ -376,6 +376,29 @@ ${inv.note ? `<p>${nl(inv.note)}</p>` : ''}
         .map((r) => ({ id: r.id, name: r.name, phone: r.phone, guests: r.guests, time: r.time, status: r.status, note: r.note || '' }));
       const c = ctx.closureFor(date);
       return ok({ date, orders, bookings, closed: Boolean(c), closureMessage: c ? c.message || '' : '' });
+    }
+
+    // ---- overview: how the restaurant is doing right now, on one screen (the first thing admin and owner see)
+    if (p === '/api/admin/overview' && GET) {
+      const day = (back) => { const d = new Date(); d.setDate(d.getDate() - back); return isoDate(d); };
+      const today = day(0);
+      const brief = (d) => { const x = stats(d, d); return { date: d, revenue: x.revenue, orders: x.orders, average: x.average }; };
+      const t = stats(today, today);
+      const week = []; for (let i = 6; i >= 0; i--) week.push(brief(day(i)));
+      const open = ctx.orders.filter((o) => counted(o) && ['new', 'accepted', 'ready'].includes(o.status));
+      const bookings = ctx.reservations.filter((r) => r.date === today && r.status !== 'cancelled').sort((a, b) => a.time.localeCompare(b.time));
+      const closure = ctx.closureFor(today);
+      return ok({
+        today: { date: today, revenue: t.revenue, orders: t.orders, average: t.average, refunds: t.refunds, cancelled: t.cancelled,
+          paidOnline: t.paidOnline, atRestaurant: t.atRestaurant, bySource: t.bySource, byService: t.byService, topItems: t.topItems.slice(0, 5) },
+        yesterday: brief(day(1)), lastWeek: brief(day(7)), week,
+        live: { waiting: open.filter((o) => o.status === 'new').length, cooking: open.filter((o) => o.status === 'accepted').length, ready: open.filter((o) => o.status === 'ready').length,
+          oldestWaitingMin: open.filter((o) => o.status === 'new').reduce((m, o) => Math.max(m, Math.round((Date.now() - new Date(o.updatedAt || o.createdAt)) / 60000)), 0) },
+        bookings: { count: bookings.length, guests: bookings.reduce((n, r) => n + (r.guests || 0), 0), toConfirm: ctx.reservations.filter((r) => r.status === 'new' && r.date >= today).length,
+          next: bookings.slice(0, 6).map((r) => ({ time: r.time, guests: r.guests, name: r.name, status: r.status })) },
+        ordering: { paused: Boolean(ctx.settings.orderingPaused), closedToday: Boolean(closure), closureMessage: closure ? closure.message || '' : '' },
+        system: { mail: Boolean(ctx.mailer.configured), ownerInbox: ctx.notifyEmail(), onlinePayment: Boolean(ctx.ONLINE_PAYMENT) },
+      });
     }
 
     // ---- reports

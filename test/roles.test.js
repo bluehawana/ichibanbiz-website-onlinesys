@@ -62,7 +62,7 @@ test('each code logs in as its own role, never above it; a clock-only code does 
   assert.equal((await (await req('/api/admin/me', { cookie: down.cookie })).json()).role, 'kassa');
   assert.equal((await login(CODES.clockOnly)).r.status, 401);
   const me = await (await req('/api/admin/me', { cookie: owner })).json();
-  assert.equal(me.role, 'owner'); assert.ok(me.tabs.includes('staff') && me.tabs.includes('settings'));
+  assert.equal(me.role, 'owner'); assert.ok(me.tabs.includes('staff') && me.tabs.includes('settings')); assert.equal(me.tabs[0], 'home', 'owner and admin start on the overview');
 });
 
 test('the till can take, make and hand out orders, and nothing else', async () => {

@@ -146,6 +146,19 @@ test('calendar counts orders and bookings per day', async () => {
   assert.equal((await api('/api/admin/calendar/day?date=nope')).status, 400);
 });
 
+// ---------------------------------------------------------------- overview
+test('overview: today, the last seven days, what is waiting right now, and the state of ordering', async () => {
+  const o = await get('/api/admin/overview');
+  assert.equal(o.today.date, TODAY);
+  assert.equal(o.today.orders, 2); assert.equal(o.today.revenue, tillOrder.total + phoneOrder.total);
+  assert.equal(o.week.length, 7); assert.equal(o.week[6].date, TODAY); assert.equal(o.week[6].revenue, o.today.revenue);
+  assert.equal(o.yesterday.orders, 0); assert.equal(o.lastWeek.orders, 0);
+  assert.equal(typeof o.live.waiting, 'number'); assert.equal(o.live.waiting + o.live.cooking + o.live.ready >= 1, true);
+  assert.equal(o.ordering.paused, false); assert.equal(o.ordering.closedToday, false);
+  assert.ok(o.today.topItems.length >= 1 && o.today.topItems.length <= 5);
+  assert.equal(typeof o.bookings.count, 'number');
+});
+
 // ---------------------------------------------------------------- reports
 test('stats: revenue, VAT, top items; cancelled orders excluded', async () => {
   const s = await get(`/api/admin/stats?from=${TODAY}&to=${TODAY}`);

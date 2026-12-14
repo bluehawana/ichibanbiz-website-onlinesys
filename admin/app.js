@@ -711,7 +711,7 @@
     TABS.forEach((x) => $('tab-' + x).classList.toggle('active', x === id));
     if (extraTabs[id]) { $('list').innerHTML = ''; extraTabs[id].render($('list')); } else render();
   }
-  TABS.forEach((id) => $('tab-' + id).addEventListener('click', () => selectTab(id)));
+  TABS.forEach((id) => $('tab-' + id).addEventListener('click', () => { picked = true; selectTab(id); }));
 
   // ---------------- module tabs (admin/*.js files register their own screens) ----------------
   // IchibanAdmin.registerTab({ id, label: { sv, en, zh }, render(container) })
@@ -722,10 +722,40 @@
     const b = document.createElement('button');
     b.id = 'tab-' + def.id;
     b.innerHTML = `<span data-tablabel="${esc(def.id)}">${esc(labelOf(def))}</span><span class="badge" id="badge-${esc(def.id)}" hidden></span>`;
-    document.querySelector('.tabs').appendChild(b);
-    TABS.push(def.id);
-    b.addEventListener('click', () => selectTab(def.id));
+    const bar = document.querySelector('.tabs');
+    if (def.first) { bar.insertBefore(b, bar.firstChild); TABS.unshift(def.id); } else { bar.appendChild(b); TABS.push(def.id); }
+    b.addEventListener('click', () => { picked = true; selectTab(def.id); });
+    if (me) { b.hidden = !(me.tabs || []).includes(def.id); startTab(); }
+    arrangeNav();
   }
+  // The menu in groups, in one fixed order whatever order the screens were registered in.
+  // A group's heading shows only on a wide screen (the left column) and only when the person has a section in it.
+  const NAV = [
+    { ids: ['home'] },
+    { label: { sv: 'Försäljning', en: 'Sales', zh: '销售' }, ids: ['orders', 'history', 'till', 'invoices', 'reports'] },
+    { label: { sv: 'Bord', en: 'Tables', zh: '订位' }, ids: ['bookings', 'calendar'] },
+    { label: { sv: 'Meny', en: 'Menu', zh: '菜单' }, ids: ['menu', 'offers'] },
+    { label: { sv: 'Kunder', en: 'Customers', zh: '顾客' }, ids: ['customers', 'inbox', 'campaigns'] },
+    { label: { sv: 'Restaurangen', en: 'The restaurant', zh: '餐厅' }, ids: ['hours', 'staff', 'kiosk', 'settings'] },
+  ];
+  function arrangeNav() {
+    const bar = document.querySelector('.tabs'); if (!bar) return;
+    bar.querySelectorAll('.navgroup').forEach((x) => x.remove());
+    const placed = new Set();
+    for (const g of NAV) {
+      const btns = g.ids.map((id) => $('tab-' + id)).filter(Boolean);
+      if (!btns.length) continue;
+      if (g.label) { const hd = document.createElement('div'); hd.className = 'navgroup'; hd.textContent = g.label[lang] || g.label.sv; hd.hidden = btns.every((b) => b.hidden); bar.appendChild(hd); }
+      btns.forEach((b) => { bar.appendChild(b); placed.add(b); });
+    }
+    [...bar.querySelectorAll('button')].filter((b) => !placed.has(b)).forEach((b) => bar.appendChild(b)); // a screen this list does not know yet
+    const hdr = document.querySelector('#app > header'); if (hdr) document.documentElement.style.setProperty('--hh', hdr.offsetHeight + 'px');
+  }
+  langSubs.push(arrangeNav);
+  window.addEventListener('resize', arrangeNav);
+  // admin and owner land on the overview; whoever has picked a tab themselves stays where they are
+  let picked = false;
+  function startTab() { if (!picked && me && (me.tabs || []).includes('home') && extraTabs.home && tab !== 'home') selectTab('home'); }
   langSubs.push(() => document.querySelectorAll('[data-tablabel]').forEach((el) => { const d = extraTabs[el.dataset.tablabel]; if (d) el.textContent = labelOf(d); }));
   function printHtml(html) { const area = $('print-area'); if (!area) return; area.innerHTML = html; window.print(); }
   function setBadge(id, n) { const el = $('badge-' + id); if (el) { el.textContent = n; el.hidden = !n; } }
@@ -763,6 +793,7 @@
     $('whoami').hidden = false;
     $('whoami-text').innerHTML = `<b>${esc(me.name)}</b> · ${esc(roleLabel(me.role))}` + (me.ownCode ? ` · <a href="/personal?code=1" style="color:inherit">${esc({ sv: 'Byt kod', en: 'Change code', zh: '修改密码' }[lang] || 'Byt kod')}</a>` : '');
     if (!allowed.has(tab)) selectTab(TABS.find((id) => allowed.has(id)) || 'orders');
+    startTab(); arrangeNav();
   }
   const roleLabel = (r) => ({ sv: { kok: 'Kök', kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' }, en: { kok: 'Kitchen', kassa: 'Till', admin: 'Admin', owner: 'Owner' }, zh: { kok: '厨房', kassa: '收银', admin: '管理', owner: '老板' } }[lang] || {})[r] || r;
   $('logout-btn').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {}); location.href = '/personal'; });

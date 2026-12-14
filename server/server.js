@@ -259,7 +259,7 @@ function parseCookies(req) {
 // The owner's master PIN (ADMIN_PIN) always logs in as owner. The server enforces the role on every request.
 const ROLES = ['kok', 'kassa', 'admin', 'owner']; // lowest first: a code opens its own role and the ones below
 const ROLE_LABEL = { kok: 'Kök', kassa: 'Kassa', admin: 'Admin', owner: 'Ägare' };
-const ALL_TABS = ['orders', 'bookings', 'hours', 'history', 'menu', 'till', 'calendar', 'reports', 'staff', 'invoices', 'customers', 'inbox', 'campaigns', 'offers', 'settings', 'kiosk'];
+const ALL_TABS = ['home', 'orders', 'bookings', 'hours', 'history', 'menu', 'till', 'calendar', 'reports', 'staff', 'invoices', 'customers', 'inbox', 'campaigns', 'offers', 'settings', 'kiosk'];
 const ROLE_TABS = {
   kok: ['kitchen'],
   kassa: ['orders', 'bookings', 'history', 'menu', 'till', 'calendar'],
