@@ -166,7 +166,7 @@
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
     // the loud order alarm is a sound file; the first tap on the page is what lets the browser play it later
-    if (!siren) { siren = new Audio('/assets/audio/alarm.wav?v=3'); siren.loop = true; siren.volume = 1; siren.play().then(() => { if (!sirenOn) siren.pause(); }).catch(() => {}); }
+    if (!siren) { siren = new Audio('/assets/audio/alarm.wav?v=4'); siren.loop = true; siren.volume = 1; siren.play().then(() => { if (!sirenOn) siren.pause(); }).catch(() => {}); }
     return audioCtx.state === 'running' || audioCtx.state === 'suspended';
   }
   // A new order: the same loud alarm as in the staff app, again and again until the order is accepted.
