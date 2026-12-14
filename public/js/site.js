@@ -238,6 +238,24 @@
   // WMO weather codes, folded into the few that matter for a walk to dinner
   const sky = (c) => c === 0 ? ['☀️', 'Klart', 'Clear'] : c <= 2 ? ['⛅', 'Lätt molnigt', 'Partly cloudy'] : c <= 48 ? ['☁️', 'Mulet', 'Cloudy']
     : (c <= 67 || (c >= 80 && c <= 82)) ? ['🌧️', 'Regn', 'Rain'] : (c <= 77 || c === 85 || c === 86) ? ['❄️', 'Snö', 'Snow'] : ['⛈️', 'Åska', 'Thunder'];
+  // The tip must agree with the sky shown above it: what falls now comes first, then what is on its way in the next
+  // hours (snow, not rain, when it is freezing), then the temperature. Returns [Swedish, English].
+  function weatherTip(w) {
+    const c = w.code, t = w.temp;
+    const snowing = (c >= 71 && c <= 77) || c === 85 || c === 86;
+    const raining = (c >= 51 && c <= 67) || (c >= 80 && c <= 82);
+    if (c >= 95) return ['Åska i luften — beställ i förväg, så står maten klar när du kommer.', 'Thunder about — order ahead and your food is ready when you arrive.'];
+    if (snowing) return ['Det snöar — klä dig varmt och gå försiktigt. Vår varma misosoppa väntar.', 'It is snowing — dress warmly and mind the ice. Our hot miso soup is waiting.'];
+    if (raining) return ['Det regnar — ta med paraply, eller beställ i förväg och hämta på vägen.', 'It is raining — bring an umbrella, or order ahead and pick up on your way.'];
+    if (w.rain >= 50) return t <= 1
+      ? ['Snö på väg de närmaste timmarna — klä dig varmt. Våra varmrätter värmer.', 'Snow on the way in the next few hours — dress warmly. Our hot dishes will warm you up.']
+      : ['Regn på väg de närmaste timmarna — ta med paraply, eller beställ och hämta på vägen.', 'Rain on the way in the next few hours — bring an umbrella, or order ahead and pick up on your way.'];
+    if (t <= 0) return ['Minusgrader men uppehåll — klä dig varmt. Våra varmrätter värmer.', 'Below zero but dry — dress warmly. Our hot dishes will warm you up.'];
+    if (t <= 5) return ['Kyligt men uppehåll — våra varmrätter värmer.', 'Chilly but dry — our hot dishes will warm you up.'];
+    if (c <= 2 && t >= 20) return ['Sol och värme — en perfekt dag för sushi.', 'Sunny and warm — a perfect day for sushi.'];
+    if (c <= 2) return ['Fint väder — en skön promenad hit.', 'Lovely weather — a nice walk here.'];
+    return ['Mulet men uppehåll de närmaste timmarna — en fin promenad hit.', 'Cloudy but dry for the next few hours — a nice walk here.'];
+  }
   let w = null;
   function render() {
     if (!w) return;
@@ -246,10 +264,7 @@
     document.getElementById('visit-icon').textContent = icon;
     document.getElementById('visit-temp').textContent = w.temp + '°';
     document.getElementById('visit-sky').textContent = en ? eng : sv;
-    document.getElementById('visit-hint').textContent = (en ? 'Gothenburg now · ' : 'Göteborg just nu · ')
-      + (w.rain >= 50 ? (en ? 'Rain on the way — bring an umbrella, or order ahead and pick up on your way.' : 'Regn på väg — ta med paraply, eller beställ och hämta på vägen.')
-        : w.temp <= 5 ? (en ? 'Chilly out — our hot dishes will warm you up.' : 'Kyligt ute — våra varmrätter värmer.')
-        : (en ? 'Dry for the next few hours — a nice walk here.' : 'Uppehåll de närmaste timmarna — en fin promenad hit.'));
+    document.getElementById('visit-hint').textContent = (en ? 'Gothenburg now · ' : 'Göteborg just nu · ') + weatherTip(w)[en ? 1 : 0];
     box.hidden = false;
   }
   fetch(URL).then((r) => r.json()).then((d) => {
