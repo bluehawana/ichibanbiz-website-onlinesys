@@ -1,0 +1,5 @@
+# ichiban.biz DNS records pointing at Wix, as they were on 2026-12-08 before the test switch.
+# Put these back to return to Wix (Cloudflare → ichiban.biz → DNS → Records).
+ichiban.biz      A      185.230.63.107        DNS only (grey cloud)   TTL 1 hr
+www.ichiban.biz  CNAME  pointing.wixdns.net   DNS only (grey cloud)   TTL 1 hr
+# Not touched: MX (Cloudflare email routing), SPF/DKIM/DMARC TXT, Wix mail CNAMEs, send.* (Resend), order.* (tunnel)

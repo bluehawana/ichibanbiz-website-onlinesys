@@ -963,3 +963,18 @@ red days it sells the website's menu.
   info@ichiban.biz is probably forwarded to, and Gmail does not show a forwarded copy of its own message in the inbox.
   Not confirmed; not fixed.
 - **Checked:** 128 server tests; app type-check. **Not checked:** the alarm on a device; a real call.
+
+## 2026-12-14 — www.ichiban.biz moved from Wix to our server
+
+- **Alarm:** the order alarm is a marimba ringtone, looping until the order is accepted (web admin and Ichiban Personal
+  1.1.0 (9), in TestFlight for the group "stuff"). Heard at the restaurant; "friendlier" asked for and given.
+- **Admin:** an Overview page first for admin and owner, the menu as a grouped column on the left.
+- **The switch, 15:29–15:33 Swedish time:** `cloudflared tunnel --origincert /root/.cloudflared/cert-ichiban.pem route dns
+  --overwrite-dns <tunnel> www.ichiban.biz` and the same for `ichiban.biz`; drop-in `baseurl.conf` with
+  `BASE_URL=https://www.ichiban.biz` (the demo one is kept as `/root/demo-baseurl.conf.bak-2026-12-14`);
+  `scripts/stripe-webhook-cutover.sh --apply` (demo destination moved to www, the dead bare-domain one deleted).
+- **Proof:** order #003 (Kimchi, 49 kr) placed on www, paid with Stripe, webhook received, both mails sent, accepted in the app.
+- **Not done:** the www callback addresses for Google and Facebook sign-in (Google: the project owner hongyanab@gmail.com
+  must be signed in; Meta: the developer account asks for a verification first). The apps' next builds use www
+  (ichiban-apps 1710fe4); installed builds use demo.bluehawana.com, the same server.
+- **Undo until 17 Dec:** `docs/dns-wix-records-2026-12-08.txt`.
