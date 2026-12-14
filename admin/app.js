@@ -165,13 +165,23 @@
       try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return false; }
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
+    // the loud order alarm is a sound file; the first tap on the page is what lets the browser play it later
+    if (!siren) { siren = new Audio('/assets/audio/alarm.wav'); siren.loop = true; siren.volume = 1; siren.play().then(() => { if (!sirenOn) siren.pause(); }).catch(() => {}); }
     return audioCtx.state === 'running' || audioCtx.state === 'suspended';
+  }
+  // A new order: the same loud alarm as in the staff app, again and again until the order is accepted.
+  let siren = null, sirenOn = false;
+  function setSiren(on) {
+    sirenOn = on;
+    if (!siren) return;
+    if (on) { if (siren.paused) { siren.currentTime = 0; siren.play().catch(() => {}); } } else if (!siren.paused) siren.pause();
   }
   // orders ring a bright two-tone chime; table bookings a lower three-note "beep beep beep"
   function beepBurst() {
     if (!audioCtx || audioCtx.state !== 'running') return;
     const t0 = audioCtx.currentTime;
     const newOrders = ordersList.some((o) => o.status === 'new');
+    if (newOrders && siren) return; // the siren is ringing for the order
     const tones = newOrders ? [880, 1320] : [523, 659, 784];
     for (let i = 0; i < 3; i++) {
       const t = t0 + i * 0.45;
@@ -180,7 +190,7 @@
         const g = audioCtx.createGain();
         o.type = 'square'; o.frequency.value = f;
         g.gain.setValueAtTime(0.0001, t + j * 0.14);
-        g.gain.exponentialRampToValueAtTime(0.28, t + j * 0.14 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.6, t + j * 0.14 + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t + j * 0.14 + 0.13);
         o.connect(g).connect(audioCtx.destination);
         o.start(t + j * 0.14); o.stop(t + j * 0.14 + 0.16);
@@ -197,6 +207,7 @@
     } else if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; }
     const newOrders = ordersList.some((o) => o.status === 'new');
     const newBookings = bookings.some((b) => b.status === 'new');
+    setSiren(newOrders && hasUnacked());
     document.title = newOrders ? t('doc.order') : newBookings ? t('doc.booking') : t('doc.idle');
   }
   function notify(title, body) {

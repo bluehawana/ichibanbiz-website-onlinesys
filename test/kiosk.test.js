@@ -200,7 +200,8 @@ test('the app on the tablet opens to run the auto cashier: a started screen swit
 });
 
 test('lunch: inside the window lunch dishes cost the lunch price and come with one drink; outside it the menu prices apply', async () => {
-  const menu0 = await (await req('/api/kiosk/menu', { cookie: pass })).json();
+  // the menu price from the website, which never shows lunch prices: the auto cashier's own menu already does when the test runs at lunchtime
+  const menu0 = await (await req('/api/menu')).json();
   const regular = menu0.categories.flatMap((c) => c.items).find((i) => i.id === 'yakitori').price;
   // the lunch prices start as they stand in the cash register; this test begins from none, with the drink included
   const start = (await (await req('/api/admin/kiosk', { cookie: adm })).json()).lunch;
