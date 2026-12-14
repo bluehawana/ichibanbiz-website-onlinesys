@@ -5,7 +5,8 @@
 
   --notes    adds a line a month about Japanese food culture (for the "Japan" edition)
   --onepage  the whole year on one A4 page instead of thirteen
-<photo-dir> may hold captions.json: {"01": "Fushimi Inari, Kyoto", …} printed on each photo.
+<photo-dir> may hold captions.json: {"01": "Fushimi Inari, Kyoto", …} printed on each photo;
+its "_pos" entry, {"06": "50% 0%"}, says which part of a photo to keep when it is cropped (CSS background-position).
   "Google Chrome" --headless --no-pdf-header-footer --print-to-pdf=<out.pdf> <out.html>
 
 <photo-dir> holds cover.jpg and 01.jpg … 12.jpg (the restaurant's own photos). Swedish public holidays
@@ -142,7 +143,7 @@ def one_page(y, photo, red, eve, cap):
 <div class="foot"><span><b>Ichiban Sushi</b> · Södra Vägen 91, Göteborg · 031-83 17 86</span><span>www.ichiban.biz</span></div></section>'''
 
 
-def month_page(y, m, photo, red, eve, other, notes=False, cap=''):
+def month_page(y, m, photo, red, eve, other, notes=False, cap='', pos='center'):
     cal = calendar.Calendar(firstweekday=0)
     rows = []
     for week in cal.monthdatescalendar(y, m):
@@ -159,7 +160,7 @@ def month_page(y, m, photo, red, eve, other, notes=False, cap=''):
         rows.append('<tr>' + ''.join(cells) + '</tr>')
     head = '<tr><th class="wk"></th>' + ''.join(f'<th class="{"sun" if i == 6 else ""}">{d}</th>' for i, d in enumerate(DAYS)) + '</tr>'
     note = f'''<div class="note"><div><div class="kanji">{CULTURE[m - 1][1]}</div><div class="jp">{CULTURE[m - 1][0]}</div></div><div><h2>{html.escape(CULTURE[m - 1][2])}</h2><p>{html.escape(CULTURE[m - 1][3])}</p></div></div>''' if notes else ''
-    return f'''<section class="page{" notes" if notes else ""}"><div class="photo" style="background-image:url('{photo}')">{cap}</div>
+    return f'''<section class="page{" notes" if notes else ""}"><div class="photo" style="background-image:url('{photo}');background-position:{pos}">{cap}</div>
 <div class="head"><h1>{MONTHS[m - 1]}</h1><div class="yr">{y}</div></div>
 <table>{head}{''.join(rows)}</table>
 {note}
@@ -182,7 +183,7 @@ def main():
         pages = [f'''<section class="page cover"><div class="photo" style="background-image:url('{uri('cover.jpg')}')"></div><div class="shade"></div>
 <div class="txt"><div class="big">{y}</div><div class="wish">Gott Nytt År önskar Ichiban Sushi</div>
 <div class="sub">Södra Vägen 91, Göteborg · www.ichiban.biz</div></div></section>''']
-        pages += [month_page(y, m, uri(f'{m:02d}.jpg'), red, eve, other, notes, cap(f'{m:02d}')) for m in range(1, 13)]
+        pages += [month_page(y, m, uri(f'{m:02d}.jpg'), red, eve, other, notes, cap(f'{m:02d}'), (caps.get('_pos') or {}).get(f'{m:02d}', 'center')) for m in range(1, 13)]
     out.write_text(f'<!doctype html><html lang="sv"><meta charset="utf-8"><title>Ichiban Sushi — kalender {y}</title><style>{CSS}</style>{"".join(pages)}</html>', encoding='utf-8')
 
 
