@@ -129,6 +129,13 @@
       const res = await fetch(`/api/booking-slots?date=${encodeURIComponent(dateEl.value)}&guests=${encodeURIComponent(guestsEl.value)}`);
       const data = await res.json();
       if (!res.ok) throw 0;
+      if (data.paused) {
+        const en = window.I18N && window.I18N.lang === 'en';
+        const p = document.createElement('p'); p.className = 'muted'; p.style.gridColumn = '1/-1';
+        p.textContent = (en && data.message_en) || data.message || tt('Vi tar tyvärr inte emot bokningar online just nu — ring oss gärna.');
+        slotsEl.innerHTML = ''; slotsEl.appendChild(p);
+        return;
+      }
       if (data.closed) {
         slotsEl.innerHTML = `<p class="muted" style="grid-column:1/-1">${tt('Vi håller stängt den dagen — välj ett annat datum.')}</p>`;
         return;

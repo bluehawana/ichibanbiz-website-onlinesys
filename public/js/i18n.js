@@ -130,6 +130,7 @@
     'Öppna i Google Maps →': 'Open in Google Maps →',
     'Vi håller stängt den dagen — välj ett annat datum.': 'We are closed that day — please pick another date.',
     'Vi håller stängt den dagen.': 'We are closed that day.',
+    'Vi tar tyvärr inte emot bokningar online just nu — ring oss gärna.': 'We are not taking online bookings right now — please call us.',
     'Slut': 'Sold out',
     'Mån–tor': 'Mon–Thu', 'Fredag': 'Friday', 'Lördag': 'Saturday', 'Söndag': 'Sunday',
     'E-post': 'Email', 'Sidor': 'Pages',

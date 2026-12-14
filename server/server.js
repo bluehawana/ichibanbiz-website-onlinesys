@@ -1190,6 +1190,8 @@ const server = http.createServer(async (req, res) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return sendJson(res, 400, { error: 'bad date' });
       const slots = bookingSlots(date, guests);
       if (!slots) return sendJson(res, 400, { error: 'bad date' });
+      // the admin's one switch pauses online orders and table bookings alike
+      if (settings.orderingPaused) return sendJson(res, 200, { date, guests, slots: [], closed: false, paused: true, message: settings.pauseMessage || '', message_en: settings.pauseMessage_en || '' });
       return sendJson(res, 200, { date, guests, slots, closed: Boolean(closureFor(date)) });
     }
     if (p === '/api/pickup-slots' && req.method === 'GET') return sendJson(res, 200, { days: pickupSlots(), minLeadMin: MIN_LEAD_MIN });
@@ -1325,6 +1327,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/reservations' && req.method === 'POST') {
       if (rateLimited(req, RATE_MAX)) return sendJson(res, 429, { error: 'För många försök — vänta en stund.' });
+      if (settings.orderingPaused) return sendJson(res, 503, { error: settings.pauseMessage || 'Vi tar tyvärr inte emot bokningar online just nu — ring oss gärna.' });
       const body = await readJsonBody(req);
       try {
         const r = createReservation(body);

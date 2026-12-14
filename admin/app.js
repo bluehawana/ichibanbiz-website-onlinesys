@@ -24,7 +24,7 @@
       'doc.order': '🔔 NY BESTÄLLNING — Ichiban Kök', 'doc.booking': '🔔 NY BOKNING — Ichiban Kök', 'doc.idle': 'Ichiban Kök — beställningar',
       'hot.kitchen': 'Varmkök',
       'btn.print': '🖨 Skriv ut', 'auto.print': 'Autoutskrift', 'card.pickupWord': 'Hämtas',
-      'pause.title': 'Onlinebeställningar', 'tab.menu': 'Meny', 'menu.search': 'Sök rätt…', 'menu.inStock': 'I lager', 'menu.soldOut': 'Slut', 'menu.show': 'Visa', 'menu.hide': 'Dölj', 'pause.on': 'Tar emot beställningar', 'pause.off': 'Pausad — inga onlinebeställningar', 'pause.btnPause': 'Pausa beställningar', 'pause.btnResume': 'Återuppta', 'pause.msg': 'Meddelande till kunderna (valfritt)', 'pause.ph': 't.ex. Vi har mycket att göra — öppnar för beställningar igen snart!',
+      'pause.title': 'Onlinebeställningar och bordsbokning', 'tab.menu': 'Meny', 'menu.search': 'Sök rätt…', 'menu.inStock': 'I lager', 'menu.soldOut': 'Slut', 'menu.show': 'Visa', 'menu.hide': 'Dölj', 'pause.on': 'Tar emot beställningar och bokningar', 'pause.off': 'Stängt online — inga beställningar eller bokningar', 'pause.btnPause': 'Stäng online nu', 'pause.btnResume': 'Öppna igen', 'pause.msg': 'Meddelande till kunderna (valfritt)', 'pause.ph': 't.ex. Vi har mycket att göra — öppnar för beställningar igen snart!',
       'tab.history': 'Historik', 'hist.search': 'Sök nummer, namn, telefon…', 'hist.all': 'Alla', 'hist.none': 'Inga ordrar hittades.',
       'd.placed': 'Lagd', 'd.items': 'Varor', 'd.payment': 'Betalning', 'd.subtotal': 'Delsumma', 'd.vat': 'varav moms ({r} %)', 'd.discount': 'Rabatt', 'd.fee': 'Serviceavgift', 'd.tip': 'Dricks', 'd.gift': 'Presentkort', 'd.bonus': 'Använd bonus', 'd.due': 'Kvar att betala', 'pm.giftcard': 'Presentkort / bonus', 'pm.cash': 'Kontant', 'pm.card': 'Kort (terminal)', 'pm.swish-manual': 'Swish i kassan', 'src.pos': 'Kassa', 'src.manual': 'Telefonorder', 'btn.wa': 'WhatsApp', 'd.total': 'Totalt', 'd.paidAmt': 'Betalt belopp', 'd.paidWith': 'Betalt med', 'd.ref': 'Betalnings-ID', 'd.unpaidNote': 'Betalas vid avhämtning', 'd.contact': 'Kontakt', 'd.delivery': 'Leverans', 'd.address': 'Adress', 'd.activity': 'Orderhändelser', 'd.guests': 'gäster', 'd.eathere': 'Ät här', 'd.pickup': 'Avhämtning',
       'pm.online': 'Kort · Apple Pay · Google Pay', 'pm.swish': 'Swish', 'pm.pickup': 'I restaurangen',
@@ -33,7 +33,7 @@
       'h.title': 'Stäng restaurangen', 'h.desc': 'En dag eller en period. Inga beställningar eller bokningar tas emot de dagarna, och kunderna får ett meddelande på hemsidan.',
       'h.from': 'Från', 'h.to': 'Till', 'h.msg': 'Meddelande till kunderna (svenska)', 'h.msgEn': 'Message in English (optional)',
       'h.ph': 't.ex. Semesterstängt – vi ses igen den 12 augusti!', 'h.phEn': 'e.g. Closed for holidays – back on 12 August!',
-      'h.add': 'Lägg till stängning', 'h.planned': 'Planerade stängningar', 'h.none': 'Inga planerade stängningar. Ordinarie öppettider gäller.',
+      'h.quick': 'Snabbval, helgdagar', 'h.add': 'Lägg till stängning', 'h.planned': 'Planerade stängningar', 'h.none': 'Inga planerade stängningar. Ordinarie öppettider gäller.',
       'h.closed': 'Stängt {r}', 'h.remove': 'Ta bort', 'h.confirm': 'Ta bort stängningen och öppna som vanligt?', 'err': 'Något gick fel.',
     },
     en: {
@@ -51,7 +51,7 @@
       'doc.order': '🔔 NEW ORDER — Ichiban Kitchen', 'doc.booking': '🔔 NEW BOOKING — Ichiban Kitchen', 'doc.idle': 'Ichiban Kitchen — orders',
       'hot.kitchen': 'Hot kitchen',
       'btn.print': '🖨 Print', 'auto.print': 'Auto-print', 'card.pickupWord': 'Pickup',
-      'pause.title': 'Online orders', 'tab.menu': 'Menu', 'menu.search': 'Search dish…', 'menu.inStock': 'In stock', 'menu.soldOut': 'Sold out', 'menu.show': 'Show', 'menu.hide': 'Hide', 'pause.on': 'Accepting orders', 'pause.off': 'Paused — no online orders', 'pause.btnPause': 'Pause orders', 'pause.btnResume': 'Resume', 'pause.msg': 'Message to customers (optional)', 'pause.ph': 'e.g. We are very busy — back to taking orders soon!',
+      'pause.title': 'Online orders and table bookings', 'tab.menu': 'Menu', 'menu.search': 'Search dish…', 'menu.inStock': 'In stock', 'menu.soldOut': 'Sold out', 'menu.show': 'Show', 'menu.hide': 'Hide', 'pause.on': 'Accepting orders and bookings', 'pause.off': 'Closed online — no orders or bookings', 'pause.btnPause': 'Close online now', 'pause.btnResume': 'Open again', 'pause.msg': 'Message to customers (optional)', 'pause.ph': 'e.g. We are very busy — back to taking orders soon!',
       'tab.history': 'History', 'hist.search': 'Search number, name, phone…', 'hist.all': 'All', 'hist.none': 'No orders found.',
       'd.placed': 'Placed', 'd.items': 'Items', 'd.payment': 'Payment', 'd.subtotal': 'Subtotal', 'd.vat': 'incl. VAT ({r}%)', 'd.discount': 'Discount', 'd.fee': 'Service fee', 'd.tip': 'Tip', 'd.gift': 'Gift card', 'd.bonus': 'Bonus used', 'd.due': 'Left to pay', 'pm.giftcard': 'Gift card / bonus', 'pm.cash': 'Cash', 'pm.card': 'Card (terminal)', 'pm.swish-manual': 'Swish at the counter', 'src.pos': 'Till', 'src.manual': 'Phone order', 'btn.wa': 'WhatsApp', 'd.total': 'Total', 'd.paidAmt': 'Amount paid', 'd.paidWith': 'Paid with', 'd.ref': 'Payment ID', 'd.unpaidNote': 'Pays at pickup', 'd.contact': 'Contact', 'd.delivery': 'Delivery', 'd.address': 'Address', 'd.activity': 'Order activity', 'd.guests': 'guests', 'd.eathere': 'Eat here', 'd.pickup': 'Pickup',
       'pm.online': 'Card · Apple Pay · Google Pay', 'pm.swish': 'Swish', 'pm.pickup': 'In the restaurant',
@@ -60,7 +60,7 @@
       'h.title': 'Close the restaurant', 'h.desc': 'One day or a period. No orders or bookings are taken on those days, and customers see a notice on the website.',
       'h.from': 'From', 'h.to': 'To', 'h.msg': 'Message to customers (Swedish)', 'h.msgEn': 'Message in English (optional)',
       'h.ph': 'e.g. Semesterstängt – vi ses igen den 12 augusti!', 'h.phEn': 'e.g. Closed for holidays – back on 12 August!',
-      'h.add': 'Add closure', 'h.planned': 'Planned closures', 'h.none': 'No planned closures. Regular hours apply.',
+      'h.quick': 'Quick picks, holidays', 'h.add': 'Add closure', 'h.planned': 'Planned closures', 'h.none': 'No planned closures. Regular hours apply.',
       'h.closed': 'Closed {r}', 'h.remove': 'Remove', 'h.confirm': 'Remove this closure and open as usual?', 'err': 'Something went wrong.',
     },
     zh: {
@@ -78,7 +78,7 @@
       'doc.order': '🔔 新订单 — Ichiban 厨房', 'doc.booking': '🔔 新预订 — Ichiban 厨房', 'doc.idle': 'Ichiban 厨房 — 订单',
       'hot.kitchen': '热厨',
       'btn.print': '🖨 打印', 'auto.print': '自动打印', 'card.pickupWord': '取餐',
-      'pause.title': '在线订单', 'tab.menu': '菜单', 'menu.search': '搜索菜品…', 'menu.inStock': '有货', 'menu.soldOut': '售罄', 'menu.show': '显示', 'menu.hide': '隐藏', 'pause.on': '正在接单', 'pause.off': '已暂停 — 不接在线订单', 'pause.btnPause': '暂停接单', 'pause.btnResume': '恢复接单', 'pause.msg': '给顾客的信息（可选）', 'pause.ph': '例如：我们很忙 — 稍后恢复接单！',
+      'pause.title': '在线订单和订位', 'tab.menu': '菜单', 'menu.search': '搜索菜品…', 'menu.inStock': '有货', 'menu.soldOut': '售罄', 'menu.show': '显示', 'menu.hide': '隐藏', 'pause.on': '正在接单和订位', 'pause.off': '已关闭 — 不接在线订单和订位', 'pause.btnPause': '立即关闭在线', 'pause.btnResume': '重新开放', 'pause.msg': '给顾客的信息（可选）', 'pause.ph': '例如：我们很忙 — 稍后恢复接单！',
       'tab.history': '历史', 'hist.search': '搜索编号、姓名、电话…', 'hist.all': '全部', 'hist.none': '未找到订单。',
       'd.placed': '下单', 'd.items': '商品', 'd.payment': '付款', 'd.subtotal': '小计', 'd.vat': '含增值税 ({r}%)', 'd.discount': '折扣', 'd.fee': '服务费', 'd.tip': '小费', 'd.gift': '礼品卡', 'd.bonus': '已用积分', 'd.due': '待付', 'pm.giftcard': '礼品卡 / 积分', 'pm.cash': '现金', 'pm.card': '刷卡 (POS机)', 'pm.swish-manual': '柜台 Swish', 'src.pos': '收银', 'src.manual': '电话订单', 'btn.wa': 'WhatsApp', 'd.total': '合计', 'd.paidAmt': '已付金额', 'd.paidWith': '付款方式', 'd.ref': '付款编号', 'd.unpaidNote': '取餐时付款', 'd.contact': '联系', 'd.delivery': '取餐方式', 'd.address': '地址', 'd.activity': '订单记录', 'd.guests': '人', 'd.eathere': '堂食', 'd.pickup': '取餐',
       'pm.online': '银行卡 · Apple Pay · Google Pay', 'pm.swish': 'Swish', 'pm.pickup': '在餐厅',
@@ -87,7 +87,7 @@
       'h.title': '关闭餐厅', 'h.desc': '一天或一段时间。这些日子不接受订单和预订，顾客会在网站上看到通知。',
       'h.from': '开始', 'h.to': '结束', 'h.msg': '给顾客的信息（瑞典语）', 'h.msgEn': '英文信息（可选）',
       'h.ph': '例如 Semesterstängt – vi ses igen den 12 augusti!', 'h.phEn': '例如 Closed for holidays – back on 12 August!',
-      'h.add': '添加停业', 'h.planned': '计划停业', 'h.none': '没有计划停业。按正常营业时间。',
+      'h.quick': '快速选择节假日', 'h.add': '添加停业', 'h.planned': '计划停业', 'h.none': '没有计划停业。按正常营业时间。',
       'h.closed': '停业 {r}', 'h.remove': '删除', 'h.confirm': '删除此停业并正常营业？', 'err': '出错了。',
     },
   };
@@ -309,6 +309,35 @@
   // ---------------- opening hours: closed days ----------------
   let closures = [];
   const fmtDay = (iso) => new Date(iso + 'T12:00').toLocaleDateString(LOCALE[lang], { weekday: 'short', day: 'numeric', month: 'short' });
+  // The next occurrence of the Swedish holidays a restaurant usually closes for: one tap fills in the dates and a
+  // ready message in Swedish and English, which the admin can still change before adding.
+  function holidayPicks() {
+    const p2 = (n) => String(n).padStart(2, '0');
+    const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    const easter = (y) => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451); return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1); };
+    const midsummerEve = (y) => { const d = new Date(y, 5, 19); return add(d, (5 - d.getDay() + 7) % 7); };
+    const day = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
+    const span = (a, b) => (iso(a) === iso(b) ? day(a) : `${day(a)}–${day(b)}`);
+    const defs = [
+      ['Jul', 'i jul', 'for Christmas', (y) => [new Date(y, 11, 24), new Date(y, 11, 25)]],
+      ['Nyårsafton', 'på nyårsafton', "on New Year's Eve", (y) => [new Date(y, 11, 31), new Date(y, 11, 31)]],
+      ['Nyårsdagen', 'på nyårsdagen', "on New Year's Day", (y) => [new Date(y, 0, 1), new Date(y, 0, 1)]],
+      ['Påsk', 'i påsk', 'for Easter', (y) => [add(easter(y), -2), add(easter(y), 1)]],
+      ['Första maj', 'första maj', 'on 1 May', (y) => [new Date(y, 4, 1), new Date(y, 4, 1)]],
+      ['Nationaldagen', 'på nationaldagen', 'on the National Day', (y) => [new Date(y, 5, 6), new Date(y, 5, 6)]],
+      ['Midsommar', 'i midsommar', 'for Midsummer', (y) => [midsummerEve(y), add(midsummerEve(y), 1)]],
+    ];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return defs.map(([name, sv, en, f]) => {
+      let [a, b] = f(today.getFullYear());
+      if (b < today) [a, b] = f(today.getFullYear() + 1);
+      const back = add(b, 1);
+      return { label: `${name} ${span(a, b)}`, from: iso(a), to: iso(b), start: a,
+        sv: `Vi har stängt ${sv}, ${span(a, b)}. Välkommen åter från den ${day(back)}!`,
+        en: `We are closed ${en}, ${span(a, b)}. Welcome back from ${day(back)}!` };
+    }).sort((x, y) => x.start - y.start);
+  }
   function closureRange(c) { return c.from === c.to ? fmtDay(c.from) : `${fmtDay(c.from)} – ${fmtDay(c.to)}`; }
   function renderHours() {
     const today = new Date().toISOString().slice(0, 10);
@@ -329,6 +358,8 @@
       <div class="card">
         <div class="num" style="font-size:1.15rem;margin-bottom:0.6rem">${t('h.title')}</div>
         <p class="meta" style="margin-bottom:0.8rem">${t('h.desc')}</p>
+        <div class="meta" style="margin-bottom:0.4rem">${t('h.quick')}</div>
+        <div id="cl-quick" style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.9rem">${holidayPicks().map((h, i) => `<button type="button" data-pick="${i}" style="padding:0.45rem 0.75rem;border-radius:999px;border:1px solid var(--line, #ccc);background:transparent;color:inherit;font:inherit;font-size:0.9rem">${esc(h.label)}</button>`).join('')}</div>
         <form class="hours-form" id="closure-form">
           <div class="two">
             <label>${t('h.from')}<input type="date" id="cl-from" min="${today}" required></label>
@@ -343,6 +374,11 @@
       <div class="num" style="font-size:1rem;margin-top:0.4rem">${t('h.planned')}</div>
       ${listHtml}`;
     if (window.IchibanAdmin && window.IchibanAdmin.renderWeeklyHours) window.IchibanAdmin.renderWeeklyHours($('weekly-hours')); // weekday hours + closed weekdays (settings.js)
+    list.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const h = holidayPicks()[Number(b.dataset.pick)];
+      $('cl-from').value = h.from; $('cl-to').value = h.to; $('cl-msg').value = h.sv; $('cl-msg-en').value = h.en;
+      $('cl-msg').focus();
+    }));
     $('closure-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('cl-err').textContent = '';
