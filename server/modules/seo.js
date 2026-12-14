@@ -64,6 +64,8 @@ module.exports = function init(ctx) {
     if (!/href="\/kontakt"/.test(html.split('<main')[0])) html = html.replace(/(<a href="\/om"[^>]*>Om oss<\/a>)/, `$1\n      <a href="/kontakt"${page === '/kontakt' ? ' aria-current="page"' : ''}>Kontakt</a>`);
     // the page about the app sits between "Om oss" and "Kontakt" on every page
     if (!/href="\/app"/.test(html.split('<main')[0])) html = html.replace(/(<a href="\/om"[^>]*>Om oss<\/a>)/, `$1\n      <a href="/app"${page === '/app' ? ' aria-current="page"' : ''}>Appen</a>`);
+    // seasonal: the Christmas gift (printable calendar) at the far right of the menu, until the end of January
+    if (Date.now() < Date.parse('2027-02-01') && !/href="\/kalender"/.test(html.split('<main')[0])) html = html.replace(/(<a class="cta" href="\/bestall"[^>]*>[^<]*<\/a>)/, `$1\n      <a href="/kalender"${page === '/kalender' ? ' aria-current="page"' : ''}>🎁 Julklapp</a>`);
     if (!/href="\/presentkort"/.test(html)) html = html.replace(/<a href="\/integritet">Integritetspolicy<\/a>/, '<a href="/presentkort">Presentkort</a> · <a href="/konto">Mitt konto</a> · <a href="/kontakt">Kontakt</a> · <a href="/integritet">Integritetspolicy</a>');
     return html;
   });

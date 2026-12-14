@@ -187,6 +187,7 @@
     'Meddelande (valfritt)': 'Message (optional)',
     'Idag': 'Today', 'Imorgon': 'Tomorrow',
     // the page about the app (/app)
+    '🎁 Julklapp': '🎁 Gift', 'En liten julklapp från oss': 'A small Christmas gift from us', 'Kalender 2027': 'Calendar 2027',
     'Appen': 'App', 'Appen — Ichiban Sushi Göteborg': 'The app — Ichiban Sushi Gothenburg', 'Ichiban Sushi i mobilen': 'Ichiban Sushi on your phone',
     'Dina beställningar': 'Your orders', 'Din bonus': 'Your bonus', 'Eller beställ här på hemsidan →': 'Or order here on the website →',
     // welcome card on the home page
