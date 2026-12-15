@@ -678,6 +678,18 @@ function payable(o) { return o.due != null ? o.due : o.total; }
 
 function payAtRestaurantAllowed() { return !!settings.payAtRestaurant || !(ONLINE_PAYMENT || SWISH_ENABLED); }
 
+// People the restaurant does not take online orders from: DATA_DIR/blocklist.json, [{ name, email, phone, note }].
+// The file is read at every order, so a change takes effect at once. A match on the e-mail, the phone number
+// (its last nine digits) or the full name is enough. The list holds personal data and is never in the repository.
+function blockedCustomer(body) {
+  const list = loadJson('blocklist.json', []);
+  if (!Array.isArray(list) || !list.length) return null;
+  const norm = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9@.]+/g, ' ').trim();
+  const tel = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 7 ? d.slice(-9) : ''; };
+  const name = norm(body && body.name), email = norm(body && body.email), phone = tel(body && body.phone);
+  return list.find((b) => b && ((b.email && norm(b.email) === email) || (tel(b.phone) && tel(b.phone) === phone) || (b.name && norm(b.name) === name))) || null;
+}
+
 function createOrder(body, req) {
   const name = sanitizeStr(body.name, 80);
   const phone = sanitizeStr(body.phone, 30).replace(/[^\d+\s()-]/g, '');
@@ -1212,6 +1224,10 @@ const server = http.createServer(async (req, res) => {
       if (rateLimited(req, RATE_MAX)) return sendJson(res, 429, { error: 'För många försök — vänta en stund.' });
       if (settings.orderingPaused) return sendJson(res, 503, { error: settings.pauseMessage || 'Vi tar tyvärr inte emot beställningar just nu — ring oss på 031-83 17 86.' });
       const body = await readJsonBody(req);
+      if (blockedCustomer(body)) {
+        console.log('ORDER refused: the customer is on the block list');
+        return sendJson(res, 403, { error: 'Vi kan tyvärr inte ta emot den här beställningen online.' });
+      }
       try {
         const order = createOrder(body, req);
         let payUrl = null;

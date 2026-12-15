@@ -380,3 +380,13 @@ test('web orders are paid online when a payment method exists; without one, pay-
   assert.equal((await post(`/api/orders/${o.id}/pay?token=${o.token}`, {})).status, 503);
   assert.equal((await post(`/api/orders/${o.id}/pay?token=nope`, {})).status, 404);
 });
+
+test('a customer on the block list cannot order online, by e-mail, phone or name; everyone else can', async () => {
+  fs.writeFileSync(path.join(tmpData, 'blocklist.json'), JSON.stringify([{ name: 'Spärrad Kund', email: 'sparrad@example.com', phone: '070-999 88 77' }]));
+  assert.equal((await order({ email: 'Sparrad@Example.com' })).status, 403);
+  assert.equal((await order({ phone: '+46 70 999 88 77' })).status, 403);
+  assert.equal((await order({ name: 'sparrad  KUND' })).status, 403);
+  const ok = await order({});
+  assert.ok(ok.status === 201 || ok.status === 200, 'other customers order as usual');
+  fs.rmSync(path.join(tmpData, 'blocklist.json'));
+});
