@@ -60,7 +60,6 @@ module.exports = function init(ctx) {
     'kombo-dumplings-yakiniku': 135, 'kombo-dumplings-yakitori': 135, 'kombo-veg-dumplings-sushi': 135,
     'california-roll': 115, 'vegetarisk-roll': 115, laxmaki: 115, 'new-york-roll': 119, 'boston-roll': 119, 'classic-laxmaki': 119,
     // on the lunch menu at the menu's own price
-    'nigiri-val-6': 99, 'nigiri-val-8': 129, 'nigiri-val-10': 159, 'nigiri-val-12': 179, 'nigiri-val-15': 210,
     'nigiri-10-lax-avokado': 149, 'nigiri-12-lax-avokado': 169, 'flamberad-8': 139, 'flamberad-10': 169,
   };
   const LUNCH_WHOLE = ['nigiri-styckvis', 'dryck', 'extra']; // sold at lunch as they are: single nigiri, drinks, sauces
