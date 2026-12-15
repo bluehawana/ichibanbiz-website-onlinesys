@@ -146,7 +146,7 @@
     const current = closures.find((c) => c.from <= today && today <= c.to);
     if (current && todayEl) todayEl.textContent = en ? 'Closed today' : 'Stängt idag';
 
-    const c = current || closures.find((c) => c.from <= soon);
+    const c = current || closures.find((c) => (c.noticeFrom ? c.noticeFrom <= today : c.from <= soon)); // its own first day of notice, when it has one
     if (!c) return;
     let seen = false;
     try { seen = sessionStorage.getItem('closure-seen-' + c.id) === '1'; } catch {}

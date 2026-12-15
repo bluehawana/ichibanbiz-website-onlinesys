@@ -116,7 +116,8 @@ function upcomingClosures() {
   const t = isoDate(new Date());
   return closures.filter((c) => c.to >= t).sort((a, b) => a.from.localeCompare(b.from));
 }
-function publicClosure(c) { return { id: c.id, from: c.from, to: c.to, message: c.message, message_en: c.message_en }; }
+// noticeFrom (optional): the first day the website announces the closure; without it, three weeks ahead
+function publicClosure(c) { return { id: c.id, from: c.from, to: c.to, message: c.message, message_en: c.message_en, ...(c.noticeFrom ? { noticeFrom: c.noticeFrom } : {}) }; }
 
 // 3-digit daily ticket number for the pickup board (101, 102, ...). Resets each
 // day — the reset falls in the small hours (server TZ) when the restaurant is
