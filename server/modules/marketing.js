@@ -262,14 +262,26 @@ module.exports = function init(ctx) {
       return `<p style="margin:0 0 14px">${html}</p>`;
     }).join('');
   }
-  function campaignHtml(subject, plain, sub) {
+  function campaignHtml(subject, plain, sub, letter) {
     const en = sub && sub.lang === 'en';
     const link = sub && sub.token ? `${BASE_URL}/unsubscribe?t=${sub.token}` : `${BASE_URL}/unsubscribe`;
     const footer = `${esc(ADDRESS)}<br>${en
       ? `You receive this because you subscribed to news from Ichiban Sushi. <a href="${link}" style="color:#888">Unsubscribe</a>`
       : `Du får det här mejlet eftersom du prenumererar på nyheter från Ichiban Sushi. <a href="${link}" style="color:#888">Avsluta prenumerationen</a>`}`;
+    // A designed letter: the mail IS the letter, as one picture from our own site, with the text as its description
+    // (shown where pictures are switched off, read aloud by screen readers) and the links as real buttons under it.
+    if (letter) {
+      const urls = [...new Set(text(plain, 8000).match(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g) || [])].slice(0, 3);
+      const label = (u) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+      return `<div style="max-width:620px;margin:0 auto;font-family:Georgia,serif;color:#26211a;background:#f6f2ea">
+      <a href="${BASE_URL}/"><img src="${BASE_URL}${letter}" alt="${esc(text(plain, 8000))}" width="620" style="display:block;width:100%;max-width:620px;height:auto;border:0;font-family:Georgia,serif;font-size:16px;line-height:1.5;color:#26211a"></a>
+      <div style="text-align:center;padding:18px 10px 8px">${urls.map((u) => `<a href="${u}" style="display:inline-block;margin:0 5px 10px;padding:11px 20px;border-radius:24px;background:#8a0018;color:#fff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-size:14px;letter-spacing:.04em">${esc(label(u))}</a>`).join('')}</div>
+      <div style="padding:10px 16px 18px;font-size:12px;color:#888;line-height:1.5;text-align:center">${footer}</div>
+    </div>`;
+    }
     return layout(`<h2 style="margin:0 0 14px;font-size:21px">${esc(subject)}</h2>${bodyToHtml(plain)}`, footer);
   }
+  const letterOk = (v) => (typeof v === 'string' && /^\/assets\/img\/mail\/[\w.-]+\.(jpg|png)$/.test(v) ? v : '');
   const MAIL_OFF = 'E-post är inte inställd på servern ännu — lägg in SMTP- eller Resend-uppgifter först.';
   const CAMPAIGN_DELAY_MS = Math.max(0, parseInt(ctx.env.CAMPAIGN_DELAY_MS || '400', 10) || 0);
   let sending = false;
@@ -277,7 +289,7 @@ module.exports = function init(ctx) {
     sending = true;
     try {
       for (const s of activeSubscribers()) {
-        const sent = await ctx.sendMail({ to: s.email, subject: c.subject, html: campaignHtml(c.subject, plain, s) });
+        const sent = await ctx.sendMail({ to: s.email, subject: c.subject, html: campaignHtml(c.subject, plain, s, c.letter) });
         if (sent) c.sent++; else c.failed++;
         saveCampaigns();
         if (CAMPAIGN_DELAY_MS) await new Promise((r) => setTimeout(r, CAMPAIGN_DELAY_MS));
@@ -845,7 +857,7 @@ module.exports = function init(ctx) {
     }
     if (p === '/api/admin/campaigns/preview' && M === 'POST') {
       const b = await body(req, res); if (!b) return true;
-      return ok(res, { html: campaignHtml(sanitizeStr(b.subject, 150) || '…', b.body, null) });
+      return ok(res, { html: campaignHtml(sanitizeStr(b.subject, 150) || '…', b.body, null, letterOk(b.letter)) });
     }
     if ((p === '/api/admin/campaigns/test' || p === '/api/admin/campaigns/send') && M === 'POST') {
       const b = await body(req, res); if (!b) return true;
@@ -857,13 +869,13 @@ module.exports = function init(ctx) {
       if (p.endsWith('/test')) {
         const to = normEmail(b.to) || ctx.notifyEmail();
         if (!emailOk(normEmail(to))) return bad(res, 'Ange en e-postadress att testa till.');
-        const sent = await ctx.sendMail({ to, subject: '[TEST] ' + subject, html: campaignHtml(subject, plain, null) });
+        const sent = await ctx.sendMail({ to, subject: '[TEST] ' + subject, html: campaignHtml(subject, plain, null, letterOk(b.letter)) });
         return sent ? ok(res, { ok: true, to }) : bad(res, 'Mejlet kunde inte skickas: ' + (ctx.sendMail.lastError || 'okänt fel'), 502);
       }
       if (sending) return bad(res, 'Ett utskick pågår redan — vänta tills det är klart.', 409);
       const n = activeSubscribers().length;
       if (!n) return bad(res, 'Det finns inga prenumeranter ännu.');
-      const c = { id: crypto.randomUUID(), subject, body: plain, html: campaignHtml(subject, plain, null), createdAt: nowIso(), sentAt: null, status: 'sending', recipients: n, sent: 0, failed: 0 };
+      const c = { id: crypto.randomUUID(), subject, body: plain, ...(letterOk(b.letter) ? { letter: letterOk(b.letter) } : {}), html: campaignHtml(subject, plain, null, letterOk(b.letter)), createdAt: nowIso(), sentAt: null, status: 'sending', recipients: n, sent: 0, failed: 0 };
       campaigns.push(c);
       saveCampaigns();
       runCampaign(c, plain).catch((e) => { console.error('campaign failed:', e.message); c.status = 'failed'; saveCampaigns(); });
