@@ -37,6 +37,10 @@
     // filled in so no page shows Swedish in English mode
     'Ichiban Sushi Göteborg — sushi, poké bowls, bibimbap & dumplings': 'Ichiban Sushi Gothenburg — sushi, poké bowls, bibimbap & dumplings',
     'Meny — Ichiban Sushi Göteborg': 'Menu — Ichiban Sushi Gothenburg',
+    'Ichiban Sushi Göteborg — sushi nära Liseberg, poké bowls & bibimbap': 'Ichiban Sushi Gothenburg — sushi near Liseberg, poké bowls & bibimbap',
+    'Meny — sushi, poké bowls & varmrätter | Ichiban Sushi Göteborg': 'Menu — sushi, poké bowls & hot dishes | Ichiban Sushi Gothenburg',
+    'Beställ sushi online — avhämtning i Göteborg | Ichiban Sushi': 'Order sushi online — pickup in Gothenburg | Ichiban Sushi',
+    'Boka bord — sushirestaurang nära Liseberg | Ichiban Sushi Göteborg': 'Book a table — sushi restaurant near Liseberg | Ichiban Sushi Gothenburg',
     'Beställ avhämtning — Ichiban Sushi Göteborg': 'Order pickup — Ichiban Sushi Gothenburg',
     'Boka bord — Ichiban Sushi Göteborg': 'Book a table — Ichiban Sushi Gothenburg',
     'Om oss — Ichiban Sushi Göteborg': 'About us — Ichiban Sushi Gothenburg',
