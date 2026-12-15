@@ -75,7 +75,9 @@ module.exports = function init(ctx) {
   }
   ctx.on('kitchen:reservation', (r) => {
     if (!r || !r.date) return;
-    send(staffMessage(`Ny bokning — ${r.guests} personer`, `${r.date} kl ${r.time} · ${r.name || ''}`, { type: 'reservation', id: r.id }));
+    // a booking has its own soft chime (booking.wav, Android channel "booking") on the apps that carry it; an older app keeps the order alarm
+    send(staffMessage(`Ny bokning — ${r.guests} personer`, `${r.date} kl ${r.time} · ${r.name || ''}`, { type: 'reservation', id: r.id })
+      .map((m, i) => (tokens[i].chime ? { ...m, sound: 'booking.wav', channelId: 'booking', interruptionLevel: 'active' } : m)));
   });
   // ---- customer: their own order moves on
   ctx.on('order:status', (o) => {
@@ -97,7 +99,7 @@ module.exports = function init(ctx) {
       const token = String(b.token || '');
       if (!TOKEN_RE.test(token)) return sendJson(res, 400, { error: 'Ogiltig push-token.' }), true;
       tokens = tokens.filter((t) => t.token !== token);
-      if (b.remove !== true) tokens.push({ token, sid: who.sid, role: who.role, name: who.name, platform: b.platform === 'ios' ? 'ios' : b.platform === 'android' ? 'android' : '', updatedAt: new Date().toISOString() });
+      if (b.remove !== true) tokens.push({ token, sid: who.sid, role: who.role, name: who.name, platform: b.platform === 'ios' ? 'ios' : b.platform === 'android' ? 'android' : '', chime: b.chime === true, updatedAt: new Date().toISOString() });
       tokens = tokens.slice(-200);
       save();
       return sendJson(res, 200, { ok: true, devices: tokens.length }), true;

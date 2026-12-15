@@ -61,7 +61,14 @@ test('a staff device is told about every new order and booking', async () => {
   const m = await waitFor((x) => x.to === 'ExponentPushToken[staffPhone0000001]' && x.title.includes(`#${num}`));
   assert.ok(m, 'the staff phone got the new order'); assert.equal(m.channelId, 'alarm'); assert.equal(m.sound, 'alarm.wav'); assert.match(m.body, /2× Edamame/);
   await fetch(B + '/api/reservations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Bo Bokare', phone: '0701234567', guests: 4, date: PICK.date, time: '18:00' }) });
-  assert.ok(await waitFor((x) => x.title === 'Ny bokning — 4 personer'));
+  const old = await waitFor((x) => x.title === 'Ny bokning — 4 personer' && x.to === 'ExponentPushToken[staffPhone0000001]');
+  assert.ok(old); assert.equal(old.sound, 'alarm.wav', 'an app without the booking chime keeps the sound it has');
+  // an app that carries the booking chime says so when it registers, and gets bookings with the soft chime; orders keep the alarm
+  await app('/api/admin/push-token', { method: 'POST', body: { token: 'ExponentPushToken[kassaPhone0000001]', platform: 'ios', chime: true } });
+  await fetch(B + '/api/reservations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Bo Bokare', phone: '0701234567', guests: 6, date: PICK.date, time: '18:30' }) });
+  const soft = await waitFor((x) => x.title === 'Ny bokning — 6 personer' && x.to === 'ExponentPushToken[kassaPhone0000001]');
+  assert.ok(soft); assert.equal(soft.sound, 'booking.wav'); assert.equal(soft.channelId, 'booking');
+  await app('/api/admin/push-token', { method: 'POST', body: { token: 'ExponentPushToken[kassaPhone0000001]', remove: true } });
   // the device that has gone away is dropped after Expo says so; signing out removes the phone
   await new Promise((r) => setTimeout(r, 150));
   const list = JSON.parse(fs.readFileSync(path.join(tmpData, 'push-tokens.json'), 'utf8'));
