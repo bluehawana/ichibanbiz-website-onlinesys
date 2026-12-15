@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const PORT = 5400 + Math.floor(Math.random() * 40);
+const PORT = 6000 + Math.floor(Math.random() * 40);
 const B = `http://localhost:${PORT}`;
 const REVIEW_EMAIL = 'review@example.com', REVIEW_CODE = '418263';
 let server, tmpData;

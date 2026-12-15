@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 
-const PORT = 5400 + Math.floor(Math.random() * 40);
+const PORT = 6100 + Math.floor(Math.random() * 40);
 const ELKS_PORT = PORT + 100;
 const B = `http://localhost:${PORT}`;
 const PIN = '640218';
