@@ -978,3 +978,17 @@ red days it sells the website's menu.
   must be signed in; Meta: the developer account asks for a verification first). The apps' next builds use www
   (ichiban-apps 1710fe4); installed builds use demo.bluehawana.com, the same server.
 - **Undo until 17 Dec:** `docs/dns-wix-records-2026-12-08.txt`.
+
+## 2026-12-15 — After the move: Search Console verified again, the open points checked
+
+- **Search Console** (the restaurant's Google account): the property `https://www.ichiban.biz/` had lost its
+  verification with Wix. A `google-site-verification` tag is now in the head of `public/index.html` (keep it), the
+  property is verified by HTML tag, and `sitemap.xml` was submitted again (9 pages found).
+- **Google Business Profile:** already right, nothing changed: website `https://www.ichiban.biz/`, menu `/meny`. The
+  "Reservations" link still goes to Wix's old `/bokning?...`, which our server sends on to `/boka`.
+- **Google sign-in:** Google accepts the www callback address (the sign-in page opens, no redirect error).
+- **Order #003 (49 kr):** already refunded and cancelled on the server.
+- **Not done:** Facebook sign-in. The Meta developer console needs the owner's own Facebook login (and Meta's
+  developer verification); the www callback address is to be added under Facebook Login → Settings. Wix: nothing to do
+  before 17 Dec.
+
