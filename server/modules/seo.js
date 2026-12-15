@@ -9,7 +9,7 @@ module.exports = function init(ctx) {
   const PAGES = { '/': ['weekly', '1.0'], '/meny': ['weekly', '0.9'], '/bestall': ['weekly', '0.9'], '/boka': ['monthly', '0.8'], '/om': ['monthly', '0.6'], '/kontakt': ['monthly', '0.6'], '/app': ['monthly', '0.6'], '/presentkort': ['monthly', '0.5'], '/integritet': ['yearly', '0.2'] };
   const NOINDEX = ['/order', '/display', '/konto', '/kvitto'];
   // Wix page addresses -> ours. 301 so search results and old links keep working after the move.
-  const REDIRECTS = { '/menu': '/meny', '/bokning': '/boka', '/tamed': '/bestall', '/eathere': '/bestall', '/experiences': '/', '/about': '/om', '/home': '/', '/contact': '/kontakt', '/book-online': '/boka', '/order-online': '/bestall', '/online-ordering': '/bestall', '/reservations': '/boka', '/book': '/boka', '/booking': '/boka', '/book-a-table': '/boka', '/privacy-policy': '/integritet' };
+  const REDIRECTS = { '/menu': '/meny', '/bokning': '/boka', '/tamed': '/bestall', '/tracker-page': '/bestall', '/eathere': '/bestall', '/experiences': '/', '/about': '/om', '/home': '/', '/contact': '/kontakt', '/book-online': '/boka', '/order-online': '/bestall', '/online-ordering': '/bestall', '/reservations': '/boka', '/book': '/boka', '/booking': '/boka', '/book-a-table': '/boka', '/privacy-policy': '/integritet' };
   const OG_IMAGE = '/assets/img/site/share.jpg'; // 1200×630, the picture shown when a link is shared
   const PHOTOS = [OG_IMAGE, '/assets/img/site/inside.jpg', '/assets/img/site/logo-192.png'];
 
