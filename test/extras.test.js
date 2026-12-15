@@ -394,7 +394,7 @@ test('a customer on the block list cannot order online, by e-mail, phone or name
 test('a campaign can go out as a designed letter: the picture is the mail, the text its description, the links buttons', async () => {
   const body = 'Hej!\n\nVi har en ny hemsida.\nhttps://www.ichiban.biz\n\nKalendern:\nhttps://www.ichiban.biz/kalender';
   const d = await (await admin('/api/admin/campaigns/preview', { subject: 'God Jul', body, letter: '/assets/img/mail/julbrev-2026-b.jpg' })).json();
-  assert.match(d.html, /<img src="[^"]+\/assets\/img\/mail\/julbrev-2026\.jpg" alt="Hej!/);
+  assert.match(d.html, /<img src="[^"]+\/assets\/img\/mail\/julbrev-2026-b\.jpg" alt="Hej!/);
   assert.match(d.html, /href="https:\/\/www\.ichiban\.biz\/kalender"[^>]*>ichiban\.biz\/kalender</);
   assert.match(d.html, /unsubscribe/);
   const plain = await (await admin('/api/admin/campaigns/preview', { subject: 'God Jul', body, letter: 'https://evil.example/x.jpg' })).json();
