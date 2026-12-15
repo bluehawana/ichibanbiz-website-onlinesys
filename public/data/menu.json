@@ -405,7 +405,7 @@
           "desc": "",
           "price": 139,
           "tags": [],
-          "img": "egen-kombo.jpg",
+          "img": "kombo-yakiniku-sushi.jpg",
           "name_en": "Yakiniku with sushi",
           "hot": true
         },
@@ -415,7 +415,7 @@
           "desc": "",
           "price": 139,
           "tags": [],
-          "img": "egen-kombo.jpg",
+          "img": "kombo-yakitori-sushi.jpg",
           "name_en": "Yakitori with sushi",
           "hot": true
         },
@@ -425,7 +425,7 @@
           "desc": "",
           "price": 139,
           "tags": [],
-          "img": "egen-kombo.jpg",
+          "img": "kombo-dumplings-sushi.jpg",
           "name_en": "Chicken dumplings with sushi",
           "hot": true
         },
@@ -435,7 +435,7 @@
           "desc": "",
           "price": 139,
           "tags": [],
-          "img": "egen-kombo.jpg",
+          "img": "kombo-dumplings-yakiniku.jpg",
           "name_en": "Chicken dumplings with yakiniku",
           "hot": true
         },
@@ -445,7 +445,7 @@
           "desc": "",
           "price": 139,
           "tags": [],
-          "img": "egen-kombo.jpg",
+          "img": "kombo-dumplings-yakitori.jpg",
           "name_en": "Chicken dumplings with yakitori",
           "hot": true
         },
