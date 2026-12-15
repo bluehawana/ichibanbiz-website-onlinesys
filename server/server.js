@@ -1381,6 +1381,7 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req);
         const id = String(body.id || '');
         if (!ITEM_INDEX[id]) return sendJson(res, 400, { error: 'unknown item' });
+        if ('soldOut' in body) console.log(`MENU  ${id} ${body.soldOut ? 'sold out' : 'back in stock'} (${(adminSession(req) || {}).name || 'staff'})`);
         const o = { ...(menuOverrides[id] || {}) };
         if ('soldOut' in body) o.soldOut = !!body.soldOut;
         if ('hidden' in body) o.hidden = !!body.hidden;
