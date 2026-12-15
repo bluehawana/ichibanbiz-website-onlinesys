@@ -331,12 +331,32 @@ test('opening hours: the owner changes weekday hours and closes a weekday; site,
 });
 
 // ---------------------------------------------------------------- SEO
+test('English pages have their own addresses, arrive translated and are tied to the Swedish ones', async () => {
+  const r = await fetch(B + '/en/menu');
+  assert.strictEqual(r.status, 200);
+  const en = await r.text();
+  assert.match(en, /<html lang="en"/);
+  assert.match(en, /<title>Menu — /);
+  assert.match(en, /rel="canonical" href="[^"]*\/en\/menu"/);
+  assert.match(en, /hreflang="sv" href="[^"]*\/meny"/);
+  assert.match(en, /href="\/en\/order"/, 'links stay inside the English pages');
+  assert.doesNotMatch(en, />Beställ online</, 'the navigation is translated');
+  const sv = await (await fetch(B + '/meny')).text();
+  assert.match(sv, /<html lang="sv"/);
+  assert.match(sv, /hreflang="en" href="[^"]*\/en\/menu"/);
+  assert.match(sv, /href="\/bestall"/);
+  const home = await (await fetch(B + '/en')).text();
+  assert.match(home, /The best sushi near Liseberg/);
+  assert.match(await (await fetch(B + '/sitemap.xml')).text(), /\/en\/book<\/loc>/);
+  assert.strictEqual((await fetch(B + '/en/nothing')).status, 404);
+});
+
 test('robots, sitemap, structured data, canonical, old Wix addresses redirect', async () => {
   const robots = await (await fetch(B + '/robots.txt')).text();
   assert.ok(robots.includes('Disallow: /admin') && robots.includes(`Sitemap: ${B}/sitemap.xml`));
   const sm = await (await fetch(B + '/sitemap.xml')).text();
   for (const p of ['/', '/meny', '/bestall', '/boka', '/om', '/kontakt', '/presentkort']) assert.ok(sm.includes(`<loc>${B}${p}</loc>`), p);
-  assert.ok(!sm.includes('/konto<') && !sm.includes('/order<'));
+  assert.ok(!sm.includes('/konto<') && !/(?<!\/en)\/order</.test(sm)) // the customer's own order page; /en/order is the English ordering page;
   const home = await (await fetch(B + '/')).text();
   assert.ok(home.includes(`<link rel="canonical" href="${B}/">`) && home.includes('property="og:title"'));
   const ld = JSON.parse(home.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);

@@ -308,6 +308,28 @@
   if (window.I18N) window.I18N.onChange(render);
 })();
 
+// Liseberg Oceana, the water park beside Liseberg: "opens 23 January 2027" until then, "open today 14–21" from that day.
+// The hours are the regular ones Liseberg announced (press release 9 Dec 2026); the link goes to Liseberg for the rest.
+(function () {
+  const main = document.getElementById('visit-oceana-main'), sub = document.getElementById('visit-oceana-sub');
+  if (!main || !sub) return;
+  const OPENS = '2027-01-23', HOURS = [['9', '21'], ['14', '21'], ['14', '21'], ['14', '21'], ['14', '21'], ['14', '22'], ['9', '22']]; // Sunday first
+  const draw = () => {
+    const en = window.I18N && window.I18N.lang === 'en', now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const week = en ? 'Mon–Thu 14–21 · Fri 14–22 · Sat 9–22 · Sun 9–21' : 'mån–tors 14–21 · fre 14–22 · lör 9–22 · sön 9–21';
+    if (today < OPENS) {
+      main.textContent = en ? 'Liseberg Oceana opens 23 January 2027' : 'Liseberg Oceana öppnar 23 januari 2027';
+      sub.textContent = (en ? 'The new water park: ' : 'Nya vattenvärlden: ') + week;
+    } else {
+      const [a, b] = HOURS[now.getDay()];
+      main.textContent = en ? `Liseberg Oceana · open today ${a}–${b}` : `Liseberg Oceana · öppet idag ${a}–${b}`;
+      sub.textContent = (en ? 'The water park, regular hours: ' : 'Vattenvärlden, ordinarie tider: ') + week;
+    }
+  };
+  draw(); if (window.I18N) window.I18N.onChange(draw);
+})();
+
 // Welcome greeting (new website + the app): floats over the start page until the guest closes it with ×, Esc, a click
 // beside it or by going to a store. After that it never comes back in this browser; the app links stay in the footer.
 (function () {

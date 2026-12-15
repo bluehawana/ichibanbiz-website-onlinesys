@@ -107,6 +107,8 @@
     '一番 · いちばん — »DEN BÄSTA«': '一番 · いちばん — »THE BEST«',
     // the footer line (with a no-break space so "sedan 2017" stays together)
     'Kvalitet i varje bit och en känsla av att komma hem — sedan\u00a02017.': 'Quality in every piece, and a feeling of coming home — since\u00a02017.',
+    'Vegetariskt, veganskt och glutenfritt är tydligt märkt i menyn.': 'Vegetarian, vegan and gluten-free dishes are clearly marked on the menu.',
+    'Liseberg Oceana öppnar 23 januari 2027': 'Liseberg Oceana opens 23 January 2027', 'Nya vattenvärlden: mån–tors 14–21 · fre 14–22 · lör 9–22 · sön 9–21': 'The new water park: Mon–Thu 14–21 · Fri 14–22 · Sat 9–22 · Sun 9–21',
     'Besöker du Liseberg?': 'Visiting Liseberg?', 'Dölj kortet': 'Hide this card', 'Gå hit': 'Walk here', 'Beställ i förväg': 'Order ahead',
     'Spårvagn till Liseberg Södra — hållplatsen ligger precis vid oss. Liseberg och Liseberg Grand Curiosa Hotel är ett par minuters promenad bort; från Korsvägen går du hit på cirka 8 minuter.': "Tram to Liseberg Södra — the stop is right by us. Liseberg and the Liseberg Grand Curiosa Hotel are a couple of minutes' walk away; from Korsvägen it is about an 8-minute walk.",
     'Se hela menyn': 'View full menu', 'Öppet idag': 'Open today', 'Adress': 'Address', 'Telefon': 'Phone',
@@ -139,6 +141,7 @@
     'Mån–tor': 'Mon–Thu', 'Fredag': 'Friday', 'Lördag': 'Saturday', 'Söndag': 'Sunday',
     'E-post': 'Email', 'Sidor': 'Pages',
     'Spårvagn till hållplats Liseberg Södra — precis vid oss.': 'Tram to the Liseberg Södra stop — right by us.',
+    'Spårvagn till hållplats Liseberg Södra — precis vid oss, mellan Korsvägen och Mölndalsvägen.': 'Tram to the Liseberg Södra stop — right by us, between Korsvägen and Mölndalsvägen.',
     'いらっしゃいませ — Välkommen!': 'いらっしゃいませ — Welcome!',
     // menu page
     'Hela vår meny': 'Our full menu', 'Laddar menyn …': 'Loading the menu …',
@@ -220,6 +223,12 @@
   let lang = 'sv';
   // Swedish unless the visitor chose English with the SV/EN button (remembered in this browser)
   try { lang = localStorage.getItem('ichiban-lang') === 'en' ? 'en' : 'sv'; } catch {}
+  // English has its own addresses (/en, /en/menu …) that the server sends already translated, so search engines index them.
+  // Opening one of them is the same as choosing English; the SV/EN button moves between the two addresses of a page.
+  const EN_PATHS = { '/': '/en', '/meny': '/en/menu', '/bestall': '/en/order', '/boka': '/en/book', '/om': '/en/about', '/kontakt': '/en/contact', '/app': '/en/app', '/presentkort': '/en/gift-cards' };
+  const herePath = (typeof location !== 'undefined' && location.pathname.replace(/\/$/, '')) || '/';
+  const svOfHere = Object.keys(EN_PATHS).find((k) => EN_PATHS[k] === herePath);
+  if (svOfHere) { lang = 'en'; try { localStorage.setItem('ichiban-lang', 'en'); } catch {} }
   const listeners = [];
 
   function walkTextNodes(fn) {
@@ -259,6 +268,8 @@
   function setLang(l) {
     lang = l;
     try { localStorage.setItem('ichiban-lang', l); } catch {}
+    const other = l === 'en' ? EN_PATHS[herePath] : svOfHere;
+    if (other && (l === 'en') !== Boolean(svOfHere)) { location.href = other + location.search + location.hash; return; }
     apply();
   }
 
@@ -281,6 +292,7 @@
     field: (obj, name) => (lang === 'en' && obj[name + '_en']) || obj[name] || '',
     onChange: (cb) => listeners.push(cb),
     refresh: apply,
+    _dict: { STRINGS, PROSE, EN_PATHS }, // the server reads this to send the English pages already translated
   };
 
   document.addEventListener('DOMContentLoaded', () => { injectToggle(); apply(); });

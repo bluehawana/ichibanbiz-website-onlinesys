@@ -407,7 +407,7 @@ section.block.tight { padding: 3rem 0; }
 .order-item.soldout .pr { text-decoration: line-through; }
 
 /* closed-days lightbox (site.js) */
-.lightbox { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1.2rem; background: rgba(0,0,0,0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .25s; }
+.lightbox { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 1.2rem; background: rgba(0,0,0,0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .25s; }
 .lightbox.show { opacity: 1; }
 .lightbox-card { position: relative; width: min(100%, 460px); background: var(--bg-raise); border: 1px solid var(--line); border-top: 4px solid var(--aka); border-radius: var(--radius); padding: 2rem 1.8rem 1.6rem; box-shadow: var(--shadow); transform: translateY(12px); transition: transform .25s; }
 .lightbox.show .lightbox-card { transform: none; }
@@ -499,6 +499,7 @@ section.block.tight { padding: 3rem 0; }
 .visit-weather small { color: var(--ink-faint); font-size: 0.92rem; }
 .visit-icon { font-size: 2rem; line-height: 1; }
 .visit-lb { margin: 0; color: inherit; text-decoration: none; }
+.visit-lb + .visit-lb, .visit-lb + .visit-weather { padding-top: 1.1rem; }
 .visit-weather .visit-icon { margin-top: 0.15rem; }
 .visit-lb > div { flex: 1; min-width: 0; }
 .visit-lb-go { color: var(--ink-faint); font-size: 0.9rem; }
