@@ -11,7 +11,7 @@
   const L = {
     sv: {
       title: 'Ichiban Kök', 'login.hint': 'Ange PIN-kod för att se beställningar', 'login.btn': 'Logga in', 'login.err': 'Fel PIN-kod.',
-      'tab.orders': 'Beställningar', 'tab.bookings': 'Bokningar', 'tab.hours': 'Öppettider', conn: 'Anslutning',
+      'tab.orders': 'Beställningar', 'col.new': 'Nya', 'col.accepted': 'Tillagas', 'col.ready': 'Klara att hämta', 'col.done': 'Utlämnade', 'col.none': 'Inga just nu', 'tab.bookings': 'Bokningar', 'tab.hours': 'Öppettider', conn: 'Anslutning',
       'empty.orders': 'Inga beställningar ännu idag.', 'empty.bookings': 'Inga bokningar.',
       'st.new': 'NY', 'st.accepted': 'Accepterad', 'st.ready': 'Klar', 'st.done': 'Uthämtad', 'st.cancelled': 'Avbruten', 'st.refunded': 'Återbetald',
       'bst.new': 'NY', 'bst.confirmed': 'Bekräftad', 'bst.cancelled': 'Avvisad',
@@ -38,7 +38,7 @@
     },
     en: {
       title: 'Ichiban Kitchen', 'login.hint': 'Enter the PIN to see orders', 'login.btn': 'Log in', 'login.err': 'Wrong PIN.',
-      'tab.orders': 'Orders', 'tab.bookings': 'Bookings', 'tab.hours': 'Opening hours', conn: 'Connection',
+      'tab.orders': 'Orders', 'col.new': 'New', 'col.accepted': 'In progress', 'col.ready': 'Ready for pickup', 'col.done': 'Handed over', 'col.none': 'None right now', 'tab.bookings': 'Bookings', 'tab.hours': 'Opening hours', conn: 'Connection',
       'empty.orders': 'No orders yet today.', 'empty.bookings': 'No bookings.',
       'st.new': 'NEW', 'st.accepted': 'Accepted', 'st.ready': 'Ready', 'st.done': 'Picked up', 'st.cancelled': 'Cancelled', 'st.refunded': 'Refunded',
       'bst.new': 'NEW', 'bst.confirmed': 'Confirmed', 'bst.cancelled': 'Declined',
@@ -65,7 +65,7 @@
     },
     zh: {
       title: 'Ichiban 厨房', 'login.hint': '输入 PIN 码查看订单', 'login.btn': '登录', 'login.err': 'PIN 码错误。',
-      'tab.orders': '订单', 'tab.bookings': '预订', 'tab.hours': '营业时间', conn: '连接',
+      'tab.orders': '订单', 'col.new': '新订单', 'col.accepted': '制作中', 'col.ready': '待取餐', 'col.done': '已取餐', 'col.none': '暂无', 'tab.bookings': '预订', 'tab.hours': '营业时间', conn: '连接',
       'empty.orders': '今天还没有订单。', 'empty.bookings': '没有预订。',
       'st.new': '新', 'st.accepted': '已接单', 'st.ready': '已做好', 'st.done': '已取餐', 'st.cancelled': '已取消', 'st.refunded': '已退款',
       'bst.new': '新', 'bst.confirmed': '已确认', 'bst.cancelled': '已拒绝',
@@ -278,11 +278,24 @@
     if (tab === 'history') { if (!$('h-q')) renderHistory(); return; }
     if (tab === 'menu') { if (!$('m-q')) renderMenuTab(); return; }
     const list = $('list');
+    list.classList.remove('board');
     if (tab === 'orders') {
-      const active = ordersList.filter((o) => !['done', 'cancelled'].includes(o.status));
-      const rest = ordersList.filter((o) => ['done', 'cancelled'].includes(o.status)).slice(0, 10);
-      list.innerHTML = (active.length || rest.length)
-        ? active.map(orderCard).join('') + rest.map(orderCard).join('')
+      // a board like the one in Wix: what has come in, what is being made, what waits for the customer, what is handed over
+      const cols = [
+        ['new', ordersList.filter((o) => o.status === 'new')],
+        ['accepted', ordersList.filter((o) => o.status === 'accepted')],
+        ['ready', ordersList.filter((o) => o.status === 'ready')],
+        ['done', ordersList.filter((o) => ['done', 'cancelled'].includes(o.status)).slice(0, 10)],
+      ];
+      // the three working columns: the earliest pickup on top, so the next thing to do is always first
+      const due = (o) => ((o.pickup && o.pickup.date) || '') + ' ' + ((o.pickup && o.pickup.time) || '');
+      for (const c of cols.slice(0, 3)) c[1].sort((x, y) => due(x).localeCompare(due(y)));
+      const known = cols.reduce((n, c) => n + c[1].length, 0);
+      const other = ordersList.filter((o) => !['new', 'accepted', 'ready', 'done', 'cancelled'].includes(o.status));
+      cols[0][1] = cols[0][1].concat(other); // e.g. waiting for payment: shown first, never hidden
+      list.classList.add('board');
+      list.innerHTML = (known || other.length)
+        ? cols.map(([k, rows]) => `<section class="col col-${k}${rows.length ? '' : ' none'}"><h2>${t('col.' + k)}<span>${rows.length}</span></h2>${rows.length ? rows.map(orderCard).join('') : `<p class="empty">${t('col.none')}</p>`}</section>`).join('')
         : `<p class="empty">${t('empty.orders')}</p>`;
     } else {
       list.innerHTML = bookings.length ? bookings.map(bookingCard).join('') : `<p class="empty">${t('empty.bookings')}</p>`;

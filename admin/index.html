@@ -28,6 +28,16 @@
   .tabs button.active { background:var(--ink); color:var(--bg); border-color:var(--ink); }
   .tabs button .badge { background:var(--aka); color:#fff; border-radius:99px; padding:0 0.5em; margin-left:0.35em; font-size:0.85em; }
   main { padding:1.1rem; display:grid; gap:0.9rem; max-width:760px; margin:0 auto; }
+  /* orders as a board: one column per step. Narrow screens stack the columns and skip the empty ones */
+  main.board { max-width:none; margin:0; grid-template-columns:repeat(4, minmax(0, 1fr)); align-items:start; }
+  main.board > .empty { grid-column:1 / -1; }
+  .col { display:grid; gap:0.7rem; align-content:start; min-width:0; }
+  .col h2 { display:flex; justify-content:space-between; align-items:center; font-size:0.95rem; font-weight:700; padding:0.55rem 0.8rem; border-radius:10px; background:var(--raise); border:1px solid var(--line); border-top:3px solid var(--dim); position:sticky; top:var(--hh,0px); z-index:2; }
+  .col h2 span { background:var(--bg); border-radius:99px; padding:0 0.6em; font-size:0.85rem; }
+  .col-new h2 { border-top-color:var(--aka); } .col-accepted h2 { border-top-color:var(--gold); } .col-ready h2 { border-top-color:#3fa66b; }
+  .col .empty { font-size:0.85rem; padding:0.6rem 0; }
+  .col .card { padding:0.85rem; } .col .actions { flex-wrap:wrap; }
+  @media (max-width:1199px) { main.board { grid-template-columns:1fr; max-width:760px; margin:0 auto; } .col.none { display:none; } .col h2 { position:static; } }
   /* the menu: on a wide screen a column down the left with the sections in groups; on a narrow one the row of buttons */
   .tabs .navgroup { display:none; }
   @media (min-width:1000px) {
