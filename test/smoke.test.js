@@ -249,7 +249,7 @@ test('dine-in order reserves a table and links it to the order', async () => {
   assert.ok(linked, 'linked reservation exists');
   assert.equal(linked.status, 'confirmed');
   assert.equal(linked.guests, 4);
-  assert.ok(linked.note.includes('#' + ('000' + o.number).slice(-3)), 'reservation references the order (3-digit ticket)');
+  assert.ok(linked.note.includes('#' + o.number), 'reservation references the order by its number');
 
   // cancelling the order releases the table
   await fetch(`${B}/api/admin/orders/${o.id}/status`, {
@@ -424,12 +424,14 @@ test('public /display board: numbers only, correct buckets, newest-ready first, 
   assert.ok(!board.preparing.concat(board.ready).some((o) => o.n === undefined), 'every entry has a number');
 });
 
-test('order numbers are 3-digit daily tickets starting at 101', async () => {
+test('order numbers run on from 1001 and are never handed out twice', async () => {
   const menu = await (await fetch(B + '/api/menu')).json();
   const item = menu.categories[0].items[0];
-  const r = await post('/api/orders', { name: 'Ticket Test', phone: '0700000000', items: [{ id: item.id, qty: 1 }], pickupDate: PICK.date, pickupTime: PICK.time, lang: 'sv' });
-  const o = await r.json();
-  assert.ok(o.number >= 1 && o.number <= 999, 'daily ticket number is 1..999 (got ' + o.number + '); UI zero-pads to 3 digits');
+  const make = async () => (await (await post('/api/orders', { name: 'Ticket Test', phone: '0700000000', items: [{ id: item.id, qty: 1 }], pickupDate: PICK.date, pickupTime: PICK.time, lang: 'sv' })).json()).number;
+  const first = await make();
+  const second = await make();
+  assert.ok(first > 1000, 'numbers start above 1000, four digits (got ' + first + ')');
+  assert.equal(second, first + 1, 'the next order gets the next number — no restart, no repeat');
 });
 
 test('order lines carry the hot-kitchen flag (fried/grilled dishes flagged, sushi not)', async () => {

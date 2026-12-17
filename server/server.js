@@ -123,10 +123,17 @@ function publicClosure(c) { return { id: c.id, from: c.from, to: c.to, message: 
 // day — the reset falls in the small hours (server TZ) when the restaurant is
 // closed, so no order is ever mid-flight. Numbers recycle day to day, like a
 // deli counter; the order's uuid + token stay globally unique.
+// Order numbers run on and never start over: 1001, 1002, 1003 … — one number means one order, on the ticket,
+// in the history and when a customer phones about it. (Before 17 Dec 2026 every day began again at 001, so
+// several orders shared a number.) The last number is kept in its own file, so it is never handed out twice,
+// even if old orders are cleared away.
+const ORDER_NUMBER_START = 1000;
 function nextOrderNumber() {
-  const today = new Date().toISOString().slice(0, 10);
-  const todays = orders.filter(o => o.createdAt.slice(0, 10) === today);
-  return todays.length + 1; // 001, 002, ... (display is zero-padded to 3 digits)
+  const kept = loadJson('order-counter.json', {});
+  const highest = orders.reduce((m, o) => (o.number > m ? o.number : m), ORDER_NUMBER_START);
+  const n = Math.max(highest, parseInt(kept.last, 10) || 0, ORDER_NUMBER_START) + 1;
+  saveJson('order-counter.json', { last: n });
+  return n;
 }
 
 // ---------------------------------------------------------------- menu (source of truth)
