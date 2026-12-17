@@ -1488,11 +1488,17 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (p === '/api/admin/orders' && req.method === 'GET') {
-        const today = new Date(); today.setDate(today.getDate() - 2);
+        // the working view: everything from the last week, so an order that was handed over a few days ago is
+        // still there when the owner looks for it (older ones are in the history). Finished orders are capped
+        // so a busy week at the till does not make the list heavy; open orders are never cut.
+        const since = new Date(); since.setDate(since.getDate() - 7);
+        const FINISHED_MAX = 150;
+        let finished = 0;
         // pending_payment = abandoned/unfinished Stripe checkouts — kitchen never sees those
         const recent = orders
-          .filter(o => new Date(o.createdAt) > today && o.status !== 'pending_payment')
-          .map(publicAdminOrder).reverse();
+          .filter(o => new Date(o.createdAt) > since && o.status !== 'pending_payment')
+          .map(publicAdminOrder).reverse()
+          .filter(o => !['done', 'cancelled'].includes(o.status) || ++finished <= FINISHED_MAX);
         return sendJson(res, 200, { orders: recent });
       }
       // full order history with search + filter + paging (back-office view)

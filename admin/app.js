@@ -285,7 +285,7 @@
         ['new', ordersList.filter((o) => o.status === 'new')],
         ['accepted', ordersList.filter((o) => o.status === 'accepted')],
         ['ready', ordersList.filter((o) => o.status === 'ready')],
-        ['done', ordersList.filter((o) => ['done', 'cancelled'].includes(o.status)).slice(0, 10)],
+        ['done', ordersList.filter((o) => ['done', 'cancelled'].includes(o.status)).slice(0, 60)],
       ];
       // the three working columns: the earliest pickup on top, so the next thing to do is always first
       const due = (o) => ((o.pickup && o.pickup.date) || '') + ' ' + ((o.pickup && o.pickup.time) || '');
