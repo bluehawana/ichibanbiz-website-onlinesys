@@ -207,7 +207,7 @@ test('CSV exports: BOM, semicolons, one row per order', async () => {
   assert.equal(col(phoneRow, 'Totalt'), String(phoneOrder.total));
   assert.equal(col(phoneRow, 'Momssats %'), '12');
   assert.equal(col(phoneRow, 'Varav moms'), String(Math.round(phoneOrder.total * 12 / 112)));
-  const tillRow = lines.find((l) => l.split(';')[header.indexOf('Nr')] === String(tillOrder.number).padStart(3, '0'));
+  const tillRow = lines.find((l) => l.split(';')[header.indexOf('Nr')] === String(tillOrder.number).padStart(4, '0'));
   assert.equal(col(tillRow, 'Momssats %'), '6');
   assert.equal(col(tillRow, 'Varav moms'), String(Math.round((tillOrder.total - 5) * 6 / 106)));
   const items = await (await api(`/api/admin/export/items.csv?from=${TODAY}&to=${TODAY}`)).text();

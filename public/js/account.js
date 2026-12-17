@@ -171,7 +171,7 @@
       const when = new Date(o.createdAt).toLocaleDateString(isEn() ? 'en-GB' : 'sv-SE', { day: 'numeric', month: 'short', year: 'numeric' });
       const lines = o.lines.map((l) => `${l.qty} × ${esc(isEn() && l.name_en ? l.name_en : l.name)}${l.option ? ' (' + esc(l.option) + ')' : ''}`).join(', ');
       return `<div class="ord">
-        <div class="top"><span><span class="num">#${String(o.number).padStart(3, '0')}</span> · <span class="muted">${esc(when)} · ${o.serviceType === 'dinein' ? t('dinein') : t('pickup')}</span></span>
+        <div class="top"><span><span class="num">#${String(o.number).padStart(4, '0')}</span> · <span class="muted">${esc(when)} · ${o.serviceType === 'dinein' ? t('dinein') : t('pickup')}</span></span>
           <span><b>${Number(o.total)} kr</b> <span class="st ${live ? 'live' : ''}">${t('st.' + st)}</span></span></div>
         <p class="lines">${lines}</p>
         <div class="act"><button type="button" class="btn btn-primary" data-reorder="${i}">${t('reorder')}</button>

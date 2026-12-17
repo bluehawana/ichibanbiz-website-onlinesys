@@ -123,17 +123,23 @@ function publicClosure(c) { return { id: c.id, from: c.from, to: c.to, message: 
 // day — the reset falls in the small hours (server TZ) when the restaurant is
 // closed, so no order is ever mid-flight. Numbers recycle day to day, like a
 // deli counter; the order's uuid + token stay globally unique.
-// Order numbers run on and never start over: 1001, 1002, 1003 … — one number means one order, on the ticket,
-// in the history and when a customer phones about it. (Before 17 Dec 2026 every day began again at 001, so
-// several orders shared a number.) The last number is kept in its own file, so it is never handed out twice,
-// even if old orders are cleared away.
-const ORDER_NUMBER_START = 1000;
+// Order numbers say which day and which turn: day of the month + the order's turn that day, always four
+// digits — 1701 is the first order on the 17th, 1802 the second on the 18th, 0101 the first on the 1st.
+// (Past 99 orders in one day the number grows instead of repeating: 170100, 170101 …) The day's last turn is kept in its own
+// file, so a number is never handed out twice the same day, even if an order is cleared away.
 function nextOrderNumber() {
+  const day = isoDate(new Date());
+  const dd = parseInt(day.slice(8), 10);
   const kept = loadJson('order-counter.json', {});
-  const highest = orders.reduce((m, o) => (o.number > m ? o.number : m), ORDER_NUMBER_START);
-  const n = Math.max(highest, parseInt(kept.last, 10) || 0, ORDER_NUMBER_START) + 1;
-  saveJson('order-counter.json', { last: n });
-  return n;
+  let turn = kept.day === day ? (parseInt(kept.turn, 10) || 0) : 0;
+  for (const o of orders) {              // never below what today's orders already hold
+    if (isoDate(new Date(o.createdAt)) !== day || !(o.number > 100)) continue;
+    const t = o.number > 9999 ? (Math.floor(o.number / 10000) === dd ? o.number % 10000 : 0) : (Math.floor(o.number / 100) === dd ? o.number % 100 : 0);
+    if (t > turn) turn = t;
+  }
+  turn += 1;
+  saveJson('order-counter.json', { day, turn });
+  return turn <= 99 ? dd * 100 + turn : dd * 10000 + turn;
 }
 
 // ---------------------------------------------------------------- menu (source of truth)
@@ -657,7 +663,7 @@ async function reconcileSwishOrder(o) {
 // ---------------------------------------------------------------- orders
 function sanitizeStr(s, max = 200) { return String(s || '').replace(/[\x00-\x1f]/g, ' ').trim().slice(0, max); }
 // zero-pad the daily ticket number to 3 digits for anything a customer sees (001..999)
-function pad3(n) { const s = String(n); return s.length >= 3 ? s : ('000' + s).slice(-3); }
+function pad3(n) { return String(n).padStart(4, '0'); } // the name is old: order numbers are four digits (day + turn), e.g. 0101
 // order activity log — a Wix-style timeline of what happened and when
 function logEvent(o, ev) { (o.events = o.events || []).push({ ev, t: new Date().toISOString() }); }
 

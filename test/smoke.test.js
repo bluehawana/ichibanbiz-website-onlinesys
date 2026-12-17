@@ -249,7 +249,7 @@ test('dine-in order reserves a table and links it to the order', async () => {
   assert.ok(linked, 'linked reservation exists');
   assert.equal(linked.status, 'confirmed');
   assert.equal(linked.guests, 4);
-  assert.ok(linked.note.includes('#' + o.number), 'reservation references the order by its number');
+  assert.ok(linked.note.includes('#' + pad(o.number)), 'reservation references the order by its number');
 
   // cancelling the order releases the table
   await fetch(`${B}/api/admin/orders/${o.id}/status`, {
@@ -424,14 +424,16 @@ test('public /display board: numbers only, correct buckets, newest-ready first, 
   assert.ok(!board.preparing.concat(board.ready).some((o) => o.n === undefined), 'every entry has a number');
 });
 
-test('order numbers run on from 1001 and are never handed out twice', async () => {
+test('order numbers are day + turn: the 17th gives 1701, 1702 …, the 1st gives 0101', async () => {
   const menu = await (await fetch(B + '/api/menu')).json();
   const item = menu.categories[0].items[0];
   const make = async () => (await (await post('/api/orders', { name: 'Ticket Test', phone: '0700000000', items: [{ id: item.id, qty: 1 }], pickupDate: PICK.date, pickupTime: PICK.time, lang: 'sv' })).json()).number;
   const first = await make();
   const second = await make();
-  assert.ok(first > 1000, 'numbers start above 1000, four digits (got ' + first + ')');
-  assert.equal(second, first + 1, 'the next order gets the next number — no restart, no repeat');
+  const dd = new Date().getDate();
+  assert.equal(Math.floor(first / (first > 9999 ? 10000 : 100)), dd, 'the number begins with the day of the month (got ' + first + ')');
+  assert.equal(second, first + 1, 'the next order the same day gets the next turn');
+  assert.match(pad(first), /^\d{4,6}$/, 'always shown with at least four digits');
 });
 
 test('order lines carry the hot-kitchen flag (fried/grilled dishes flagged, sushi not)', async () => {
@@ -478,7 +480,7 @@ test('order history: /all search + filter, and the activity log records each ste
   assert.ok(mine.events.every((e) => e.t), 'each event has a timestamp');
 });
 
-function pad(n) { const s = String(n); return s.length >= 3 ? s : ('000' + s).slice(-3); }
+function pad(n) { return String(n).padStart(4, '0'); }
 
 test('pause switch: paused blocks new online orders, resume restores them', async () => {
   const login = await post('/api/admin/login', { pin: TEST_PIN });

@@ -97,7 +97,7 @@ test('every order with an email gets a confirmation from info@ichiban.biz with a
   const o = await (await order({ lang: 'sv' })).json();
   const raw = await findMail((r, html) => html.includes(o.id));
   assert.ok(raw, 'confirmation was sent');
-  assert.match(subjectOf(raw), /^Orderbekräftelse #\d{4} — Ichiban Sushi$/);
+  assert.match(subjectOf(raw), /^Orderbekräftelse #\d{4,6} — Ichiban Sushi$/);
   assert.match(raw, /From: Ichiban Sushi <info@ichiban\.biz>/);
   assert.match(raw, /To: kund@example\.com/);
   const html = mailBody(raw);
@@ -110,7 +110,7 @@ test('English customers get the English confirmation', async () => {
   const o = await (await order({ lang: 'en', email: 'guest@example.com' })).json();
   const raw = await findMail((r, h) => h.includes(o.id));
   assert.ok(raw);
-  assert.match(subjectOf(raw), /^Order confirmation #\d{4} — Ichiban Sushi$/);
+  assert.match(subjectOf(raw), /^Order confirmation #\d{4,6} — Ichiban Sushi$/);
   assert.match(raw, /To: guest@example\.com/);
   const html = mailBody(raw);
   assert.ok(html.includes('Thank you for your order') && html.includes('Visa på svenska'));

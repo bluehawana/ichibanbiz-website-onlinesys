@@ -49,7 +49,7 @@
 <script>
 (function(){
   var prep=document.getElementById('prep'), ready=document.getElementById('ready');
-  function pad(n){n=''+n;return n.length>=3?n:('000'+n).slice(-3);}
+  function pad(n){return (''+n).padStart(4,'0');}
   function paint(d){
     var p=d.preparing||[], r=d.ready||[];
     prep.innerHTML = p.map(function(o){return '<div class="chip">'+pad(o.n)+'</div>';}).join('');

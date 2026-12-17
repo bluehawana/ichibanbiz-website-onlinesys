@@ -5,7 +5,7 @@
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const pad3 = (n) => { const s = String(n); return s.length >= 3 ? s : ('000' + s).slice(-3); }; // 3-digit ticket
+  const pad3 = (n) => String(n).padStart(4, '0'); // four digits: day + turn that day, e.g. 1701
 
   // ---------------- languages: staff pick SV / EN / 中文 (remembered on this device) ----------------
   const L = {
