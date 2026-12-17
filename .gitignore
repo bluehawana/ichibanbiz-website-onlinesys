@@ -7,3 +7,4 @@ node_modules/
 *contacts*.csv
 *kunder*.csv
 /private/
+__pycache__/
