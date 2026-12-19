@@ -992,3 +992,80 @@ red days it sells the website's menu.
   developer verification); the www callback address is to be added under Facebook Login → Settings. Wix: nothing to do
   before 17 Dec.
 
+
+## 2026-12-15 (cont.) — Mail signed as ichiban.biz, the Christmas letter, small things after the move
+
+- **Mail through Resend:** the server sends with `RESEND_API_KEY` (log line `MAIL sent (resend)`), From
+  `Ichiban Sushi <info@ichiban.biz>`; the domain is verified at Resend (DKIM `resend._domainkey`, CNAMEs `send`,
+  `rsend`). The Gmail SMTP settings stay in `.env` and are only used to read the inbox. Backup `.env.bak-2026-12-15`.
+  **To do:** the key was shown in a chat and should be replaced.
+- **Christmas letter 2026:** a campaign mail can be a designed letter (the letter picture as the mail's content). Sent to
+  242 subscribers; sent again to the Yahoo addresses once the mail was signed (six delivered). One address with a typed
+  error in the domain was corrected; three people unsubscribed (238 active).
+- **Site:** English pages with their own addresses (`/en`, `/en/menu` …); share photo and clearer titles for link
+  previews; the old Wix order-tracker address redirects to the order page; one switch closes online ordering and table
+  booking; a closure can say from which day the site announces it (Christmas 2026: from 23 Dec); a block list in the
+  data folder refuses an online order by name, mail or phone; the calendar page.
+- **Menu:** as on Wix — the five free-choice nigiri combos are gone; Yan's photos for Egen kombo. From now on Yan
+  replaces photos and checks the menu herself; nothing is added to the menu unasked.
+- **Staff:** an unaccepted order keeps reminding the staff phones; a table booking has its own soft chime in the app;
+  every sold-out change is logged (dish, direction, who); the owner and Admin edit the menu in the app.
+
+## 2026-12-16 — The orders board, mail that never arrived, a watchdog on the inbox
+
+- **Orders as a board** (`admin/app.js`, `admin/index.html`): one column per step — new, in progress, ready for pickup,
+  handed over — so parallel orders can be read at a glance; working columns sorted by pickup time; stacked below 1200 px.
+- **info@ichiban.biz dropped mail for about a week:** the Cloudflare Email Routing rule pointed at
+  `hongyanab+hongyanab@gmail.com` ("Destination address not found"). Now `info@ichiban.biz → hongyanab@gmail.com`;
+  about 30 mails had been dropped, mostly our own notices, the rest sales, marketing and spam.
+  `info@hongyanab.com → hongyanab@gmail.com` works too.
+- **Contact forms tested from a browser:** www.ichiban.biz and www.hongyanab.com both reach hongyanab@gmail.com
+  (hongyanab.com runs on `racknerd`, `/var/www/hongyanab`, and needed `SMTP_USER`, `SMTP_PASSWORD`, `CONTACT_TO`).
+- **Mailbox watchdog** (`scripts/mailwatch.py`, systemd timer every 5 min, user `ichiban`): reads the inbox read-only
+  and mails the owner when a real person writes (a customer, an authority, an answer to our mail), not for notices,
+  bounces or bulk mail. Once a day after 09:00 it sends a test mail to info@ichiban.biz and raises an alarm if it has
+  not arrived after 30 minutes. State in `data/mailwatch.json`.
+
+## 2026-12-17 — A week of orders in view; order numbers say the day
+
+- **Orders view keeps seven days** (`/api/admin/orders`; finished orders capped at 150, open ones never cut): a
+  handed-over order no longer disappears from the owner's app after two days.
+- **Order numbers:** day of the month + the turn that day, four digits — 1701 is the first order on the 17th, 0101 the
+  first on the 1st (`nextOrderNumber()`, `data/order-counter.json`; from the 100th order of a day the number grows to
+  `dd` + four digits). Site, kiosk, display, receipts and the apps show four digits. An in-between version that counted
+  on from 1001 lasted ten minutes.
+- **Apps:** Ichiban Personal 1.1.0 (14) for iPhone and build 9 for Android built with the four-digit numbers. Apple
+  released build 14 to TestFlight only on 19 Dec.
+- **Apple "trader" notice (DSA):** not sent in. The address that can be proved is the company's registered one
+  (c/o Harvad Li, Bergsfoten 5, Askim); showing it publicly on the App Store is the owner's decision. Case 103028124197.
+
+## 2026-12-19 — The alarm must ring for every order; Google, the logo, Stripe
+
+- **Report from the restaurant:** no alert on the till iPad and Yan's phone, orders had to be received by hand.
+  The log: orders on 17–18 Dec were accepted 1–9 minutes after payment. Pushes do arrive (a test push to the three
+  registered devices was accepted by Apple, receipts ok). What was weak: the looping alarm only ran while the Ordrar or
+  Kök tab was open; a locked device rang for five seconds, then nothing for two minutes; a tablet could fall asleep.
+- **Server** (`modules/push.js`): a reminder every minute (was two), up to an hour; a refused push is logged; a device
+  says which app build it runs and whether it carries the long alarm; `POST /api/admin/push-test` rings every device,
+  marked TEST, and lists them.
+- **Ichiban Personal 1.1.0 (15)** (TestFlight; Android build 10): the order feed and its alarm run for the whole app,
+  with a red bar on the other tabs; kassa and kök logins keep the screen awake; `alarm30.wav` (27 s) for the locked
+  screen; Jag → "Testa larmet". By the evening only the owner's phone had it; the till iPad still ran the old build.
+  The restaurant's phone for 031-83 17 86 is to get the app as well.
+- **46elks switched off:** the owner does not want to pay per order for now. `ORDER_CALL_TO` and `ORDER_SMS_TO` are
+  commented out in `.env` (`#OFF-2026-12-19`, backup `.env.bak-2026-12-19`). The app's alarm is the first line.
+- **Google Business Profile:** www.ichiban.biz is the preferred provider for pickup (it had no service option and stood
+  last; now first in "Beställ"); booking link `https://www.ichiban.biz/boka` added (there was none); new profile logo.
+  Google shows a plain link symbol beside owner links in the short list — not ours to change.
+- **Logo:** a thin cream ring around the round logo so the black edge shows on the dark page; the same file for the
+  site icon, `/favicon.ico`, the 192 px icon, the home-screen icon and the mails (`?v=2` on the pages).
+- **Stripe** (account "hong yan ab", the one the site's key belongs to): payouts daily instead of weekly; company
+  address c/o Harvad Li, Bergsfoten 5, 436 40 Askim and website www.ichiban.biz; the three people's addresses the
+  same; hongyanab@gmail.com added as Administrator with the payout mail on. Payouts go to the company's SEB account.
+  Since 1 Dec: 12 card payments in Stripe = 12 paid orders on the server, 3,051 kr, of which 285 kr test orders
+  refunded; 2,766 kr kept, 2,683.80 kr after card fees. The site takes no service fee. First payout due 21 Dec.
+- **Inkorg:** the two contact-form test messages deleted (backup `data/messages.json.bak-2026-12-19`).
+- **Checked:** 133 server tests; app type-check; the test alarm's tickets. **Not checked:** the alarm heard on the till
+  iPad with build 15; the booking link on the public Google panel; which version the App Store has.
+- **Open:** build 15 on the till iPad and the restaurant's phone; Apple's question about unlisted distribution
+  (case 103034471219); the trader address; a new Resend key.
