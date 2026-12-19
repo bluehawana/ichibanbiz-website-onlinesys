@@ -49,7 +49,7 @@ module.exports = function init(ctx) {
   // Wix page addresses -> ours. 301 so search results and old links keep working after the move.
   const REDIRECTS = { '/menu': '/meny', '/bokning': '/boka', '/tamed': '/bestall', '/tracker-page': '/bestall', '/eathere': '/bestall', '/experiences': '/', '/about': '/om', '/home': '/', '/contact': '/kontakt', '/book-online': '/boka', '/order-online': '/bestall', '/online-ordering': '/bestall', '/reservations': '/boka', '/book': '/boka', '/booking': '/boka', '/book-a-table': '/boka', '/privacy-policy': '/integritet' };
   const OG_IMAGE = '/assets/img/site/share.jpg'; // 1200×630, the picture shown when a link is shared
-  const PHOTOS = [OG_IMAGE, '/assets/img/site/inside.jpg', '/assets/img/site/logo-192.png'];
+  const PHOTOS = [OG_IMAGE, '/assets/img/site/inside.jpg', '/assets/img/site/logo-192.png?v=2'];
 
   const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
