@@ -12,8 +12,10 @@ module.exports = function init(ctx) {
   const save = () => saveJson('push-tokens.json', tokens);
   const pad3 = ctx.pad3;
 
+  // -> Promise of Expo's tickets (one per message). A refused message is logged, so a silent device leaves a trace.
   function send(messages) {
-    if (!messages.length) return;
+    if (!messages.length) return Promise.resolve([]);
+    return new Promise((resolve) => {
     const body = JSON.stringify(messages);
     const mod = PUSH_URL.protocol === 'http:' ? http : https;
     const req = mod.request({ hostname: PUSH_URL.hostname, port: PUSH_URL.port || undefined, path: PUSH_URL.pathname, method: 'POST',
@@ -30,15 +32,21 @@ module.exports = function init(ctx) {
             }
           });
           if (dropped) save();
-        } catch { /* not JSON: nothing to clean up */ }
+          const bad = tickets.filter((t) => t && t.status === 'error');
+          if (bad.length) console.error(`PUSH  ${bad.length} of ${tickets.length} refused: ${bad.map((t) => (t.details && t.details.error) || t.message || 'error').join(', ')}`);
+          resolve(tickets);
+        } catch { resolve([]); /* not JSON: nothing to clean up */ }
       });
     });
-    req.on('error', (e) => console.error('push failed:', e.message));
+    req.on('error', (e) => { console.error('push failed:', e.message); resolve([]); });
     req.setTimeout(10000, () => req.destroy(new Error('push timeout')));
     req.end(body);
+    });
   }
   // the staff app carries its own loud alarm (alarm.wav, Android channel "alarm"); an older app that lacks it plays the phone's own sound
-  const staffMessage = (title, body, data) => tokens.map((t) => ({ to: t.token, title, body, data, sound: 'alarm.wav', priority: 'high', channelId: 'alarm', interruptionLevel: 'time-sensitive' }));
+  // An app from build 15 on also carries a 27-second alarm (alarm30.wav, Android channel "alarm30"): a locked phone or
+  // tablet then rings for half a minute instead of five seconds. It says so when it registers (long: true).
+  const staffMessage = (title, body, data) => tokens.map((t) => ({ to: t.token, title, body, data, sound: t.long ? 'alarm30.wav' : 'alarm.wav', priority: 'high', channelId: t.long ? 'alarm30' : 'alarm', interruptionLevel: 'time-sensitive' }));
 
   // ---- staff: a new order or booking in the kitchen
   ctx.on('kitchen:order', (o) => {
@@ -47,10 +55,10 @@ module.exports = function init(ctx) {
     send(staffMessage(`Ny beställning #${pad3(o.number)} — ${o.total} kr`, `${o.serviceType === 'dinein' ? 'Äta här' : 'Avhämtning'} ${o.pickup ? o.pickup.time : ''} · ${lines}`, { type: 'order', id: o.id }));
     remind(o);
   });
-  // An order nobody has accepted keeps buzzing the staff phones: one more push every REPEAT_MS until it is accepted
+  // An order nobody has accepted keeps buzzing the staff phones: one more push every REPEAT_MS (a minute) until it is accepted
   // (or cancelled), at most REPEAT_MAX times. Quiet outside working hours: an order placed at night for tomorrow
   // starts reminding an hour before the kitchen opens. Not for orders the staff typed in themselves.
-  const REPEAT_MS = parseInt(env.PUSH_REPEAT_MS || '120000', 10), REPEAT_MAX = parseInt(env.PUSH_REPEAT_MAX || '30', 10);
+  const REPEAT_MS = parseInt(env.PUSH_REPEAT_MS || '60000', 10), REPEAT_MAX = parseInt(env.PUSH_REPEAT_MAX || '60', 10);
   function workingNow() {
     const now = new Date(), h = ctx.orderHours(now.getDay());
     if (!h || ctx.closureFor(ctx.isoDate(now)) || ctx.closedDay(now.getDay())) return false;
@@ -99,10 +107,21 @@ module.exports = function init(ctx) {
       const token = String(b.token || '');
       if (!TOKEN_RE.test(token)) return sendJson(res, 400, { error: 'Ogiltig push-token.' }), true;
       tokens = tokens.filter((t) => t.token !== token);
-      if (b.remove !== true) tokens.push({ token, sid: who.sid, role: who.role, name: who.name, platform: b.platform === 'ios' ? 'ios' : b.platform === 'android' ? 'android' : '', chime: b.chime === true, updatedAt: new Date().toISOString() });
+      if (b.remove !== true) tokens.push({ token, sid: who.sid, role: who.role, name: who.name, platform: b.platform === 'ios' ? 'ios' : b.platform === 'android' ? 'android' : '', chime: b.chime === true, long: b.long === true, build: String(b.build || '').replace(/[^\w .()-]/g, '').slice(0, 24), updatedAt: new Date().toISOString() });
       tokens = tokens.slice(-200);
       save();
       return sendJson(res, 200, { ok: true, devices: tokens.length }), true;
+    }
+    // "Testa larmet": rings every staff device once, clearly marked as a test, and tells which devices there are
+    // (who is logged in, which app build, when it last started) and whether the push service took each one.
+    if (p === '/api/admin/push-test' && req.method === 'POST') {
+      const who = ctx.adminSession(req);
+      if (!who) return sendJson(res, 401, { error: 'unauthorized' }), true;
+      const list = tokens.slice();
+      const tickets = await send(staffMessage('TEST av larmet — ingen beställning', '测试提示音，不是订单 · Det här är bara ett test.', { type: 'test' }));
+      console.log(`PUSH  test alarm to ${list.length} device(s) by ${who.name || who.role}`);
+      return sendJson(res, 200, { devices: list.map((t, i) => ({ name: t.name, role: t.role, platform: t.platform, build: t.build || '', long: !!t.long, lastStart: t.updatedAt,
+        sent: !!(tickets[i] && tickets[i].status === 'ok'), error: (tickets[i] && tickets[i].status === 'error' && ((tickets[i].details && tickets[i].details.error) || tickets[i].message)) || '' })) }), true;
     }
     return false;
   }

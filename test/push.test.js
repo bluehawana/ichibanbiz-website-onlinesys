@@ -69,6 +69,15 @@ test('a staff device is told about every new order and booking', async () => {
   const soft = await waitFor((x) => x.title === 'Ny bokning — 6 personer' && x.to === 'ExponentPushToken[kassaPhone0000001]');
   assert.ok(soft); assert.equal(soft.sound, 'booking.wav'); assert.equal(soft.channelId, 'booking');
   await app('/api/admin/push-token', { method: 'POST', body: { token: 'ExponentPushToken[kassaPhone0000001]', remove: true } });
+  // an app from build 15 says it carries the half-minute alarm and gets orders with it; the test alarm reaches every device and names them
+  await app('/api/admin/push-token', { method: 'POST', body: { token: 'ExponentPushToken[longPhone00000001]', platform: 'ios', chime: true, long: true, build: '1.1.0 (15)' } });
+  const tr = await (await app('/api/admin/push-test', { method: 'POST', body: {} })).json();
+  const lp = tr.devices.find((d) => d.build === '1.1.0 (15)');
+  assert.ok(lp && lp.sent && lp.long, 'the test names the device, its build and that the push was taken');
+  const tm = await waitFor((x) => x.to === 'ExponentPushToken[longPhone00000001]' && x.title.startsWith('TEST av larmet'));
+  assert.ok(tm); assert.equal(tm.sound, 'alarm30.wav'); assert.equal(tm.channelId, 'alarm30');
+  assert.equal(sent.find((x) => x.to === 'ExponentPushToken[staffPhone0000001]' && x.title.startsWith('TEST av larmet')).sound, 'alarm.wav', 'an older app keeps the short alarm');
+  await app('/api/admin/push-token', { method: 'POST', body: { token: 'ExponentPushToken[longPhone00000001]', remove: true } });
   // the device that has gone away is dropped after Expo says so; signing out removes the phone
   await new Promise((r) => setTimeout(r, 150));
   const list = JSON.parse(fs.readFileSync(path.join(tmpData, 'push-tokens.json'), 'utf8'));

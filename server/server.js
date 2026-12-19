@@ -288,12 +288,12 @@ const OWNER_ONLY = [/^\/api\/admin\/(staff|payroll|timecards|invoices)(\/|$)/, /
 const KASSA_ALLOWED = [
   ['GET', /^\/api\/admin\/(me|orders|orders\/all|reservations|stream|settings|closures|menu|calendar|calendar\/day|whatsapp-link|config|giftcards|loyalty)$/],
   ['POST', /^\/api\/admin\/orders\/manual$/], ['POST', /^\/api\/admin\/orders\/[a-f0-9-]+\/(status|pay)$/],
-  ['POST', /^\/api\/admin\/reservations\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/(menu\/item|timeclock|pause|push-token)$/],
+  ['POST', /^\/api\/admin\/reservations\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/(menu\/item|timeclock|pause|push-token|push-test)$/],
 ];
 // the kitchen: read the orders, change their status (accepted / ready only, checked in the handler), register for the alarm
 const KOK_ALLOWED = [
   ['GET', /^\/api\/admin\/(me|orders|stream)$/],
-  ['POST', /^\/api\/admin\/orders\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/push-token$/],
+  ['POST', /^\/api\/admin\/orders\/[a-f0-9-]+\/status$/], ['POST', /^\/api\/admin\/push-(token|test)$/],
 ];
 function roleAllows(role, method, p) {
   if (role === 'owner') return true;
