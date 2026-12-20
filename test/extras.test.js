@@ -436,4 +436,7 @@ test('fortune cookie: drawn at random, and the same guest does not get the same 
     seen.push(m[1]);
   }
   assert.equal(new Set(seen).size, seen.length, 'six orders, six different lines');
+  // a special day gets its own line: an order to be eaten on Lucia
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
+  assert.ok(src.includes("'12-13'") && src.includes('Glad Lucia'), 'Lucia has a line');
 });

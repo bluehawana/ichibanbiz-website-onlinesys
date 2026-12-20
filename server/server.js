@@ -966,8 +966,7 @@ function mailLang(o) {
 // times are hard — they should feel that we care). Old proverbs, Japanese sayings and lines of our own. Kind and
 // encouraging only: no promises about money, health or love that someone could take seriously.
 // Drawn at random like cards from a shuffled deck, so no line comes back before all the others have been out, and
-// a guest never gets one they have had before while there are new ones left. Add lines at the END only: an order
-// remembers its line by position.
+// a guest never gets one they have had before while there are new ones left.
 const FORTUNES = [
   ['Något gott är på väg till dig — och det är inte bara sushin.', 'Something good is on its way to you — and not only the sushi.'],
   ['Den som delar sin sista bit får alltid en vän.', 'Whoever shares the last piece always gains a friend.'],
@@ -1023,7 +1022,77 @@ const FORTUNES = [
   ['Hos oss är du alltid välkommen, hur dagen än har varit.', 'With us you are always welcome, whatever the day has been like.'],
   ['Det ordnar sig. Det brukar göra det.', 'It will work out. It usually does.'],
 ];
+// Lines for a season or one day of the year. from/to are month-day, both included; a range may pass New Year.
+// On a special day the guest gets that day's line; in a season, about six times in ten a line of the season.
+const FORTUNE_SEASONS = [
+  { from: '12-01', to: '12-26', lines: [ // jul
+    ['God jul! Må dagarna bli lugna och klapparna mjuka.', 'Merry Christmas! May the days be calm and the presents soft.'],
+    ['Julen är ljusen vi tänder för varandra.', 'Christmas is the candles we light for each other.'],
+    ['Årets bästa julklapp är tid tillsammans.', 'The best present this year is time together.'],
+    ['Tomten har sett att du har varit snäll i år.', 'Santa has noticed that you were kind this year.'],
+    ['Mörkret vänder snart — ljuset är redan på väg tillbaka.', 'The darkness turns soon — the light is already on its way back.'],
+    ['Lite sushi mellan skinkan och sillen har ingen ångrat.', 'Nobody ever regretted a little sushi between the ham and the herring.']] },
+  { from: '12-27', to: '01-06', lines: [ // nyår
+    ['Gott nytt år! Det nya året har sparat något fint åt dig.', 'Happy New Year! The new year has kept something good for you.'],
+    ['Nytt år, nya chanser — den första är redan din.', 'New year, new chances — the first one is already yours.'],
+    ['Ta med dig det som gjorde dig glad i år. Lämna resten.', 'Take with you what made you happy this year. Leave the rest.'],
+    ['Ett nyårslöfte som håller: ät gott med någon du tycker om.', 'A resolution that lasts: eat well with someone you like.'],
+    ['Det bästa kapitlet är inte skrivet än.', 'The best chapter is not written yet.']] },
+  { from: '01-07', to: '03-19', lines: [ // vinter
+    ['Dagarna blir längre nu, en minut i taget.', 'The days are getting longer now, one minute at a time.'],
+    ['Även januari tar slut. Vi lovar.', 'Even January ends. We promise.'],
+    ['Det som fryser i dag tinar till våren.', 'What is frozen today thaws by spring.']] },
+  { from: '03-20', to: '05-31', lines: [ // vår
+    ['Våren kommer alltid, även när den dröjer.', 'Spring always comes, even when it takes its time.'],
+    ['Ljuset är tillbaka — och du med det.', 'The light is back — and so are you.'],
+    ['Allt som blommar behövde först en vinter.', 'Everything that blooms needed a winter first.'],
+    ['Årets första lunch i solen smakar bäst.', 'The first lunch in the sun tastes best of all.']] },
+  { from: '06-15', to: '06-27', lines: [ // midsommar
+    ['Glad midsommar! Sju sorters blommor under kudden — och sushi innan dess.', 'Happy Midsummer! Seven kinds of flowers under your pillow — and sushi before that.'],
+    ['Årets ljusaste natt är din.', 'The brightest night of the year is yours.'],
+    ['Må jordgubbarna vara söta och regnet hålla sig borta.', 'May the strawberries be sweet and the rain stay away.'],
+    ['I år dansar små grodorna för dig.', 'This year the little frogs dance for you.']] },
+  { from: '06-28', to: '08-31', lines: [ // sommar, semester
+    ['Semester är när klockan slutar bestämma.', 'Holiday is when the clock stops deciding.'],
+    ['Sommaren är kort — ät ute när du kan.', 'Summer is short — eat outside when you can.'],
+    ['Ett dopp, en glass, en sushi. Mer behövs inte.', 'A swim, an ice cream, a sushi. Nothing more is needed.'],
+    ['Må hängmattan vara ledig och telefonen tyst.', 'May the hammock be free and the phone silent.'],
+    ['Ljusa kvällar är till för långa samtal.', 'Light evenings are made for long talks.']] },
+  { from: '09-01', to: '10-31', lines: [ // höst
+    ['Hösten är naturens sätt att säga: ta det lugnt.', "Autumn is nature's way of saying: take it easy."],
+    ['Tänd ett ljus. Mysigt räknas som en plan.', 'Light a candle. Cosy counts as a plan.'],
+    ['Ny termin, nya chanser.', 'New term, new chances.'],
+    ['Löven faller. Du står kvar.', 'The leaves fall. You stand firm.']] },
+  { from: '11-01', to: '11-30', lines: [ // november
+    ['November är mörk, så vi lyser lite extra för dig.', 'November is dark, so we shine a little extra for you.'],
+    ['Det är i mörkret man ser ljusen bäst.', 'It is in the dark that the lights show best.'],
+    ['Varm soppa, varmt hjärta.', 'Warm soup, warm heart.']] },
+];
+const FORTUNE_DAYS = {
+  '01-01': [['Gott nytt år! Dag ett av 365 nya chanser.', 'Happy New Year! Day one of 365 new chances.']],
+  '02-14': [['Glad alla hjärtans dag! Kärlek är att dela sin sista bit.', "Happy Valentine's Day! Love is sharing your last piece."]],
+  '04-30': [['Glad Valborg! Nu sjunger vi in våren.', 'Happy Walpurgis! Now we sing spring in.']],
+  '06-06': [['Glad nationaldag! I dag firar vi allt som är bra här.', 'Happy National Day! Today we celebrate what is good here.']],
+  '06-18': [['I dag är det internationella sushidagen — du firar helt rätt.', 'Today is International Sushi Day — you are celebrating it exactly right.']],
+  '10-04': [['Kanelbullens dag! Sushi först, bulle sen.', 'Cinnamon Bun Day! Sushi first, bun after.']],
+  '12-13': [['Glad Lucia! I dag kommer ljuset med sång.', "Happy Lucia! Today the light arrives with song."]],
+  '12-31': [['Gott slut! I kväll skålar vi för dig.', 'Happy New Year’s Eve! Tonight we raise a glass to you.']],
+};
+function seasonalFortunes(md) {
+  const inRange = (x) => (x.from <= x.to ? md >= x.from && md <= x.to : md >= x.from || md <= x.to);
+  return { day: FORTUNE_DAYS[md] || [], season: FORTUNE_SEASONS.filter(inRange).flatMap((x) => x.lines) };
+}
 function drawFortune(o) {
+  const tel = (x) => String((x && x.customer && x.customer.phone) || '').replace(/\D/g, '').slice(-9);
+  const mine = tel(o);
+  const had = new Set(mine ? orders.filter((x) => x !== o && x.fortune && x.fortune.sv && tel(x) === mine).map((x) => x.fortune.sv) : []);
+  const any = (list) => { const fresh = list.filter((l) => !had.has(l[0])); return fresh.length ? fresh[crypto.randomInt(fresh.length)] : null; };
+  // the day the food is eaten decides the season; without one, today in Sweden
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(String(o.pickup && o.pickup.date)) ? o.pickup.date : new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
+  const s = seasonalFortunes(iso.slice(5));
+  const special = any(s.day) || (crypto.randomInt(10) < 6 ? any(s.season) : null);
+  if (special) return special;
+  // otherwise the next card of the shuffled deck that this guest has not had
   const ok = (i) => Number.isInteger(i) && !!FORTUNES[i];
   const st = loadJson('fortunes.json', { deck: [] });
   let deck = (Array.isArray(st.deck) ? st.deck : []).filter(ok);
@@ -1031,17 +1100,16 @@ function drawFortune(o) {
     deck = FORTUNES.map((_, i) => i);
     for (let i = deck.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   }
-  const tel = (x) => String((x && x.customer && x.customer.phone) || '').replace(/\D/g, '').slice(-9);
-  const mine = tel(o);
-  const had = new Set(mine ? orders.filter((x) => x !== o && ok(x.fortune) && tel(x) === mine).map((x) => x.fortune) : []);
-  let k = deck.findIndex((i) => !had.has(i)); if (k < 0) k = 0;
+  let k = deck.findIndex((i) => !had.has(FORTUNES[i][0])); if (k < 0) k = 0;
   const pick = deck.splice(k, 1)[0];
   saveJson('fortunes.json', { deck });
-  return pick;
+  return FORTUNES[pick];
 }
+// the order keeps its own line (both languages), so it stays the same in every later mail whatever is added here
 function fortuneFor(o, en) {
-  if (!(Number.isInteger(o.fortune) && FORTUNES[o.fortune])) o.fortune = drawFortune(o);
-  return FORTUNES[o.fortune][en ? 1 : 0];
+  if (Number.isInteger(o.fortune) && FORTUNES[o.fortune]) o.fortune = { sv: FORTUNES[o.fortune][0], en: FORTUNES[o.fortune][1] };
+  if (!(o.fortune && o.fortune.sv)) { const l = drawFortune(o); o.fortune = { sv: l[0], en: l[1] }; }
+  return en ? (o.fortune.en || o.fortune.sv) : o.fortune.sv;
 }
 function receiptHtml(o) {
   // The order confirmation. A quiet letter: off-white paper, one column, thin lines, small spaced labels, the
