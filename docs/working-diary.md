@@ -1206,3 +1206,7 @@ red days it sells the website's menu.
   same code version as Prepaid, same mail-key fingerprint, `.env` root:ichiban 640, data in step, service stopped as
   it should be, sync and watchdog timers running every half minute, the left-over demo setting gone (only
   `baseurl.conf` → ichiban.biz). `PUBLIC_URL` of the watchdog still names the demo host (same server). No drill done.
+- **TestFlight public link, first half** (21 Dec, owner's yes): external group "Gäster" created in App Store Connect,
+  build 1.0.1 (9) added and sent to Beta App Review ("Waiting for Review"); contact Harvad Li, the restaurant's mail
+  and phone, no sign-in needed. When Apple approves: switch on the public link in the group and put it on the start
+  page and `/app` next to the hidden App Store button. App Review of 1.0.1 for the store: still "Waiting for Review".
