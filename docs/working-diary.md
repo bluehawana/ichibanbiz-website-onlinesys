@@ -1132,6 +1132,40 @@ red days it sells the website's menu.
   the last menu kept on the phone; the owner wants native apps (SwiftUI, Kotlin) built beside these and swapped in when
   ready; Oracle standby check and photo sync to Google, both planned for the evening of 21 Dec.
 
+## 2026-12-20 (afternoon and night) — The website checked end to end while the apps were down; the Oracle standby
+
+- **Why:** both customer apps were out of the stores, so the website had to be shown to carry orders, bookings and
+  payment on its own.
+- **Website, 16:30 Swedish time:** 16 customer pages answer; 112 dishes in 19 sections; pickup times for today and
+  tomorrow; booking times for today and tomorrow, 24–25 Dec closed; ordering not paused; card payment on. Services,
+  disk (7 %), data files and the morning check (look-only run) fine.
+- **One live test order, not paid:** #2001, "TEST webbkontroll (ej riktig)", 10 kr. Stripe's payment page opened (card
+  with Apple Pay and Google Pay, Klarna, Link, Amazon Pay); the session was then expired through Stripe's API and the
+  server cancelled the order within 2 seconds — Stripe's webhook reaches the server with the right secret. An unpaid
+  order does not ring the kitchen. It took the day's first number and stays in the list as cancelled.
+- **Stripe:** charges and payouts enabled, nothing asked for, no disputes. 10 finished orders on the server = 10
+  successful, not refunded payments (3,650 kr before fees). 474.06 kr available, 3,075.07 kr pending (available
+  22–24 Dec). No payout made yet. The server's key may not read the payout bank account.
+- **Receiving orders:** the till iPad and two owner phones are registered for the alarm; every paid order also mails
+  info@ichiban.biz. Call and SMS stay off. #1903 on 19 Dec waited 48 minutes to be accepted.
+- **Oracle standby (planned for 21 Dec, done this night):** the owner did not find the server in Oracle's console (the
+  page opened was "create instance"; the server is under Compute → Instances, compartment "bluehawana (root)"). It was
+  running all along and had contacted Prepaid every 20 seconds for 36 hours. SSH from the Mac timed out because
+  Oracle's firewall admits one address and the Mac's had changed: the rule was swapped from the old address to the new
+  one (owner's yes), nothing else. Code c6be236 and data identical to Prepaid; `FAILOVER=1`; sync and watchdog timers
+  running; app and connector stopped, as they should be; an isolated copy on port 3999 (copied data, no keys) served
+  pages, menu and slots.
+- **Fault found and fixed:** the standby would have answered as demo.bluehawana.com in mails and sign-in links after
+  a takeover. `demo-baseurl.conf`, removed on Prepaid at the switch to www, was still on Oracle: the sync unpacked the
+  settings folder over the old one. `standby-sync.sh` now replaces the folder; installed on Oracle, run once, the
+  standby resolves to https://www.ichiban.biz. Old script and old settings kept on Oracle
+  (`standby-sync.sh.bak-2026-12-20`, `/root/standby-backup-2026-12-20`).
+- **Checked:** 133 server tests; the live site after the work on Oracle. **Not checked:** a real table booking (it
+  would have rung the restaurant during service); a paid order; the order and booking pages at phone width (the
+  browser window did not resize); a live failover drill (the last one was 8 Dec).
+- **Open:** see that the first Stripe payout arrives; the App Store review login was printed in a work session's
+  output — change the code if that matters; a failover drill after the settings fix, some night.
+
 ## 2026-12-21 — Android approved; tips in kronor; the calendar counter; a new confirmation letter
 
 - **Android 1.0.0 (5)** was sent to Google in the morning and approved the same day (the owner's word; I could not see

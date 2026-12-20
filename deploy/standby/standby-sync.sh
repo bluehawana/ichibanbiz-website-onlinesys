@@ -8,7 +8,13 @@ systemctl is-active -q ichiban && exit 0
 mkdir -p /var/lib/ichiban-standby
 v=$($S version) || exit 0                                     # Prepaid unreachable: keep what we have
 if [ "$v" != "$(cat /var/lib/ichiban-standby/version 2>/dev/null)" ]; then
-  $S pull | tar -xz -C /opt && $S dropins | tar -xz -C /etc/systemd/system && systemctl daemon-reload && echo "$v" > /var/lib/ichiban-standby/version
+  # the settings folder is replaced, not added to: a file removed on Prepaid must go here too (a left-over
+  # demo-baseurl.conf made the standby answer as demo.bluehawana.com, found 2026-12-20)
+  d=$(mktemp -d)
+  if $S pull | tar -xz -C /opt && $S dropins | tar -xz -C "$d" && [ -s "$d/ichiban.service" ]; then
+    rm -rf /etc/systemd/system/ichiban.service.d; cp -a "$d"/. /etc/systemd/system/; systemctl daemon-reload; echo "$v" > /var/lib/ichiban-standby/version
+  fi
+  rm -rf "$d"
 else
   tmp=$(mktemp -d /opt/ichiban/.data.XXXX); $S pull-data | tar -xz -C "$tmp"
   [ -s "$tmp/data/orders.json" ] || { rm -rf "$tmp"; exit 1; }
