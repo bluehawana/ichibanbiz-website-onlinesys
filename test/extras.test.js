@@ -425,3 +425,15 @@ test('mail language: Swedish for Swedish and Nordic numbers even when the site w
     assert.ok(mailBody(raw).includes('Tack för din beställning') && mailBody(raw).includes('View this in English'), phone);
   }
 });
+
+test('fortune cookie: drawn at random, and the same guest does not get the same line twice', async () => {
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    const o = await (await order({ lang: 'sv', email: 'kaka@example.com', phone: '0709998877' })).json();
+    const raw = await findMail((r, h) => h.includes(o.id));
+    const m = mailBody(raw).match(/”([^”]+)”/);
+    assert.ok(m, 'the mail carries a fortune line');
+    seen.push(m[1]);
+  }
+  assert.equal(new Set(seen).size, seen.length, 'six orders, six different lines');
+});

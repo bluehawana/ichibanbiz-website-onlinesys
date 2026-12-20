@@ -962,9 +962,12 @@ function mailLang(o) {
   if (!intl) return 'sv';
   return NORDIC_CODES.some((c) => intl.startsWith(c)) ? 'sv' : 'en';
 }
-// A fortune cookie in the confirmation mail (owner, 21 Dec 2026: guests like a lucky word, and it costs nothing).
-// One line per order, always the same one for the same order. Kind and harmless only: no promises about money,
-// health or love that someone could take seriously.
+// A fortune cookie in the confirmation mail (owner, 21 Dec 2026: guests like a lucky word, it costs nothing, and
+// times are hard — they should feel that we care). Old proverbs, Japanese sayings and lines of our own. Kind and
+// encouraging only: no promises about money, health or love that someone could take seriously.
+// Drawn at random like cards from a shuffled deck, so no line comes back before all the others have been out, and
+// a guest never gets one they have had before while there are new ones left. Add lines at the END only: an order
+// remembers its line by position.
 const FORTUNES = [
   ['Något gott är på väg till dig — och det är inte bara sushin.', 'Something good is on its way to you — and not only the sushi.'],
   ['Den som delar sin sista bit får alltid en vän.', 'Whoever shares the last piece always gains a friend.'],
@@ -982,10 +985,63 @@ const FORTUNES = [
   ['Den här veckan har en trevlig överraskning åt dig.', 'This week has a pleasant surprise for you.'],
   ['Små steg räknas också — fortsätt.', 'Small steps count too — keep going.'],
   ['Någon tänker på dig just nu och ler.', 'Someone is thinking of you right now, and smiling.'],
+  // old Swedish sayings
+  ['Efter regn kommer solsken.', 'After rain comes sunshine.'],
+  ['Delad glädje är dubbel glädje.', 'Shared joy is double joy.'],
+  ['Den som väntar på något gott väntar aldrig för länge.', 'Whoever waits for something good never waits too long.'],
+  ['Finns det hjärterum, så finns det stjärterum.', 'Where there is room in the heart, there is room at the table.'],
+  ['Små smulor är också bröd.', 'Small crumbs are bread too.'],
+  ['Trägen vinner.', 'Those who keep at it win in the end.'],
+  ['Bättre sent än aldrig — det gäller drömmar också.', 'Better late than never — that goes for dreams too.'],
+  ['Morgonstund har guld i mun. Kvällsstund har sushi.', 'The morning has gold in its mouth. The evening has sushi.'],
+  ['Ingen ko på isen — du har mer tid än du tror.', 'No cow on the ice, as we say in Sweden: you have more time than you think.'],
+  ['Lagom är bäst, men i dag får du gärna ta lite extra.', 'Just enough is best — but today you may take a little extra.'],
+  // Japanese sayings
+  ['Fall sju gånger, res dig åtta. (七転び八起き)', 'Fall seven times, stand up eight. (七転び八起き)'],
+  ['Varje möte händer bara en gång — ta vara på det. (一期一会)', 'Every meeting happens only once — treasure it. (一期一会)'],
+  ['Även damm blir ett berg när det samlas. (塵も積もれば山となる)', 'Even dust becomes a mountain when it gathers. (塵も積もれば山となる)'],
+  ['Lyckan kommer till den som skrattar. (笑う門には福来る)', 'Good fortune comes to the home where people laugh. (笑う門には福来る)'],
+  ['Efter regnet blir marken fastare. (雨降って地固まる)', 'After the rain, the ground is firmer. (雨降って地固まる)'],
+  ['Tio människor, tio färger — var din egen. (十人十色)', 'Ten people, ten colours — be your own. (十人十色)'],
+  // for hard times
+  ['Tunga tider går över. Det du har lärt dig stannar kvar.', 'Hard times pass. What you learned from them stays.'],
+  ['Du gör bättre ifrån dig än du tror.', 'You are doing better than you think.'],
+  ['Det är okej att vila. Världen väntar på dig.', 'It is fine to rest. The world will wait for you.'],
+  ['En dörr som stängs gör plats för en som öppnas.', 'A door that closes makes room for one that opens.'],
+  ['Ditt nästa "ja" är på väg — ge inte upp.', 'Your next "yes" is on its way — do not give up.'],
+  ['Den som orkar lite varje dag kommer långt.', 'A little every day takes you far.'],
+  ['Du behöver inte bära allt själv i dag.', 'You do not have to carry everything alone today.'],
+  ['Även den längsta vintern slutar med vår.', 'Even the longest winter ends in spring.'],
+  ['Det du gör spelar roll för någon, också när ingen säger det.', 'What you do matters to someone, even when nobody says so.'],
+  ['I dag har du förtjänat något gott. Varsågod.', 'Today you have earned something good. Here you are.'],
+  ['Ta en bit i taget. Det gäller både sushi och livet.', 'One piece at a time. That goes for sushi and for life.'],
+  ['Mätt mage, lättare hjärta.', 'A full stomach, a lighter heart.'],
+  ['Modet växer av att användas.', 'Courage grows when it is used.'],
+  ['Någon är glad att du finns — vi också.', 'Someone is glad you exist — so are we.'],
+  ['Var lika snäll mot dig själv som du är mot andra.', 'Be as kind to yourself as you are to others.'],
+  ['Det bästa samtalet i veckan har du kvar.', 'The best conversation of your week is still ahead.'],
+  ['Hos oss är du alltid välkommen, hur dagen än har varit.', 'With us you are always welcome, whatever the day has been like.'],
+  ['Det ordnar sig. Det brukar göra det.', 'It will work out. It usually does.'],
 ];
+function drawFortune(o) {
+  const ok = (i) => Number.isInteger(i) && !!FORTUNES[i];
+  const st = loadJson('fortunes.json', { deck: [] });
+  let deck = (Array.isArray(st.deck) ? st.deck : []).filter(ok);
+  if (!deck.length) { // a new round: every line once, in a fresh random order
+    deck = FORTUNES.map((_, i) => i);
+    for (let i = deck.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  }
+  const tel = (x) => String((x && x.customer && x.customer.phone) || '').replace(/\D/g, '').slice(-9);
+  const mine = tel(o);
+  const had = new Set(mine ? orders.filter((x) => x !== o && ok(x.fortune) && tel(x) === mine).map((x) => x.fortune) : []);
+  let k = deck.findIndex((i) => !had.has(i)); if (k < 0) k = 0;
+  const pick = deck.splice(k, 1)[0];
+  saveJson('fortunes.json', { deck });
+  return pick;
+}
 function fortuneFor(o, en) {
-  let h = 0; for (const ch of String(o.id || o.number || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return FORTUNES[h % FORTUNES.length][en ? 1 : 0];
+  if (!(Number.isInteger(o.fortune) && FORTUNES[o.fortune])) o.fortune = drawFortune(o);
+  return FORTUNES[o.fortune][en ? 1 : 0];
 }
 function receiptHtml(o) {
   // The order confirmation. A quiet letter: off-white paper, one column, thin lines, small spaced labels, the
