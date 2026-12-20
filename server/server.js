@@ -1220,6 +1220,18 @@ const server = http.createServer(async (req, res) => {
       if (settings.orderingPaused) return sendJson(res, 200, { date, guests, slots: [], closed: false, paused: true, message: settings.pauseMessage || '', message_en: settings.pauseMessage_en || '' });
       return sendJson(res, 200, { date, guests, slots, closed: Boolean(closureFor(date)) });
     }
+    // The phone apps report an error they caught themselves (what went wrong, which build), so a crash on a guest's
+    // phone can be read here instead of from the phone. No personal data: only the error text and the app's version.
+    if (p === '/api/app-error' && req.method === 'POST') {
+      if (rateLimited(req, 6, 'app-error')) return sendJson(res, 429, { error: 'too many' });
+      const b = await readJsonBody(req).catch(() => ({}));
+      const line = JSON.stringify({ at: new Date().toISOString(), app: sanitizeStr(b.app, 40), build: sanitizeStr(b.build, 20), platform: sanitizeStr(b.platform, 40),
+        where: sanitizeStr(b.where, 60), message: sanitizeStr(b.message, 600), stack: sanitizeStr(b.stack, 3000), ua: sanitizeStr(req.headers['user-agent'], 120) }) + '\n';
+      const file = path.join(DATA_DIR, 'app-errors.log');
+      try { if (!fs.existsSync(file) || fs.statSync(file).size < 1024 * 1024) fs.appendFileSync(file, line); } catch {}
+      console.log('APP-ERROR', line.slice(0, 400).trim());
+      return sendJson(res, 200, { ok: true });
+    }
     if (p === '/api/pickup-slots' && req.method === 'GET') return sendJson(res, 200, { days: pickupSlots(), minLeadMin: MIN_LEAD_MIN });
 
     // public order board for the in-restaurant TV — numbers only, no personal data, no login
