@@ -209,7 +209,7 @@
     'app.f2': 'See your order and your earlier purchases in one place.',
     'app.f3': 'Follow your bonus in the app and use it at checkout.',
     'welcome.text': 'Dear guest — thank you for finding your way here! You now order pickup, book a table and buy gift cards directly with us. Our app makes it even easier: order ahead and see your orders and your bonus, at home or with us in the restaurant.',
-    'welcome.note': 'Free for iPhone and Android. In the App Store the app is called “Ichibangbg”.',
+    'welcome.note': 'Free for Android. The iPhone app will be back in the App Store soon — until then, order here on the website.',
     'hero.lead': 'Our ingredients are carefully selected quality products. Sushi, poké bowls, bibimbap and dumplings — dine with us or take away.',
     'order.lead': 'Add dishes, choose a pickup time and pay when you collect — or pay online by card. Earliest pickup is 40 minutes after ordering.',
     'order.paynote': 'Show your order number at the counter. Pay in the restaurant by card or Swish — or online if you chose card payment.',

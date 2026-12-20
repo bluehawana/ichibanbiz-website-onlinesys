@@ -98,6 +98,11 @@ for H in https://www.ichiban.biz https://demo.bluehawana.com; do
 done
 for U in $(grep -ohE 'https://(apps\.apple\.com|play\.google\.com)/[^"]+' "$ROOT/public/index.html" "$ROOT/public/app.html" 2>/dev/null | sed 's/&amp;/\&/g' | sort -u); do
   c=$(code -L -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15' "$U")
+  # a button we have hidden (hidden … href="…") is not a promise to customers: only say when its app is back
+  if grep -qF "hidden style=\"display:none\" href=\"$U\"" "$ROOT/public/index.html" "$ROOT/public/app.html" 2>/dev/null; then
+    [ "$c" = 200 ] && { bad "the app is back in the store, but its button on our website is still hidden: $U"; OPEN+=("show the store button again in public/index.html and public/app.html"); }
+    continue
+  fi
   [ "$c" = 200 ] || { bad "the store link on our website does not open (answer $c): $U"; OPEN+=("the app is not in that store: check its availability in App Store Connect / Play Console, or take the button off the site until it is"); }
 done
 
