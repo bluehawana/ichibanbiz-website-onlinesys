@@ -430,7 +430,9 @@ test('order numbers are day + turn: the 17th gives 1701, 1702 …, the 1st gives
   const make = async () => (await (await post('/api/orders', { name: 'Ticket Test', phone: '0700000000', items: [{ id: item.id, qty: 1 }], pickupDate: PICK.date, pickupTime: PICK.time, lang: 'sv' })).json()).number;
   const first = await make();
   const second = await make();
-  const dd = new Date().getDate();
+  // the server counts days in Swedish time whatever the machine's clock says: so must the test (it failed every night
+  // between midnight in Sweden and midnight on the build machine, and held back the deploy)
+  const dd = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', day: '2-digit' }).format(new Date()));
   assert.equal(Math.floor(first / (first > 9999 ? 10000 : 100)), dd, 'the number begins with the day of the month (got ' + first + ')');
   assert.equal(second, first + 1, 'the next order the same day gets the next turn');
   assert.match(pad(first), /^\d{4,6}$/, 'always shown with at least four digits');
