@@ -209,6 +209,7 @@
     'app.f2': 'See your order and your earlier purchases in one place.',
     'app.f3': 'Follow your bonus in the app and use it at checkout.',
     'welcome.text': 'Dear guest — thank you for finding your way here! You now order pickup, book a table and buy gift cards directly with us. Our app makes it even easier: order ahead and see your orders and your bonus, at home or with us in the restaurant.',
+    'tf.small': 'Try it now in', 'tf.note': 'On iPhone and want to try the app already? Install Apple\'s free TestFlight app, then tap the button above. The official version arrives in the App Store around Christmas — stay tuned!',
     'welcome.note': 'The Android app is on Google Play. The iPhone app is being updated and will be back in the App Store as soon as possible, around Christmas. We apologise for the inconvenience — until then, please order here on the website.',
     'hero.lead': 'Our ingredients are carefully selected quality products. Sushi, poké bowls, bibimbap and dumplings — dine with us or take away.',
     'order.lead': 'Add dishes, choose a pickup time and pay when you collect — or pay online by card. Earliest pickup is 40 minutes after ordering.',
