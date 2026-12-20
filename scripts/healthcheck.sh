@@ -83,6 +83,24 @@ import sys,json
 sys.exit(0 if any(t.get('role') in ('kassa','kok') for t in json.load(open(sys.argv[1]))) else 1)
 P
 
+# 8. what the phone apps depend on. Installed apps cannot be changed from here, so everything they call must keep
+#    answering: both server names (builds up to 8 of the customer app call demo.bluehawana.com, later ones www),
+#    the menu, the settings, a dish photo in both sizes, and the store pages the website sends customers to.
+for H in https://www.ichiban.biz https://demo.bluehawana.com; do
+  for P in /api/menu /api/config /api/liseberg /api/pickup-slots; do
+    c=$(code "$H$P"); [ "$c" = 200 ] || { sleep 5; c=$(code "$H$P"); }
+    [ "$c" = 200 ] || { bad "the apps cannot reach $H$P (answer $c)"; OPEN+=("$H$P must answer 200: installed apps depend on it"); }
+  done
+  IMG=$(curl -s -m 15 "$H/api/menu" | python3 -c 'import sys,json; i=json.load(sys.stdin)["categories"][0]["items"][0]["img"]; print(i if i.startswith("/") else "/assets/img/menu/s/"+i)' 2>/dev/null)
+  if [ -n "$IMG" ]; then
+    t=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type}' "$H$IMG"); case "$t" in "200 image/"*) ;; *) bad "a dish photo does not load for the apps: $H$IMG ($t)"; OPEN+=("dish photos must load on $H");; esac
+  fi
+done
+for U in $(grep -ohE 'https://(apps\.apple\.com|play\.google\.com)/[^"]+' "$ROOT/public/index.html" "$ROOT/public/app.html" 2>/dev/null | sed 's/&amp;/\&/g' | sort -u); do
+  c=$(code -L -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15' "$U")
+  [ "$c" = 200 ] || { bad "the store link on our website does not open (answer $c): $U"; OPEN+=("the app is not in that store: check its availability in App Store Connect / Play Console, or take the button off the site until it is"); }
+done
+
 # report
 NOW=$(date '+%Y-%m-%d %H:%M')
 if [ ${#PROBLEMS[@]} -eq 0 ]; then
@@ -99,7 +117,7 @@ BODY="Morning check $NOW (server time)"$'\n'
 [ ${#FIXED[@]} -gt 0 ] && BODY+=$'\nRepaired automatically:\n'"$(printf ' - %s\n' "${FIXED[@]}")"$'\n'
 [ ${#OPEN[@]} -gt 0 ] && BODY+=$'\nNOT repaired, needs a person:\n'"$(printf ' - %s\n' "${OPEN[@]}")"$'\n'
 [ ${#NOTES[@]} -gt 0 ] && BODY+=$'\nNotes:\n'"$(printf ' - %s\n' "${NOTES[@]}")"$'\n'
-[ ${#PROBLEMS[@]} -eq 0 ] && BODY+=$'\nSettings, services, site (inside and outside), menu, card payment, Stripe key, disk and data files: all fine.\n'
+[ ${#PROBLEMS[@]} -eq 0 ] && BODY+=$'\nSettings, services, site (inside and outside), menu, card payment, Stripe key, disk, data files, what the apps call on both server names, and the store links: all fine.\n'
 echo "HEALTH $SUBJECT"; echo "$BODY"
 TO=$(val NOTIFY_EMAIL); FROM=$(val MAIL_FROM); RK=$(val RESEND_API_KEY)
 if [ -n "$TO" ] && [ -n "$RK" ]; then
