@@ -401,3 +401,16 @@ test('a campaign can go out as a designed letter: the picture is the mail, the t
   assert.ok(!plain.html.includes('evil.example'), 'only a picture from our own mail folder is accepted');
   assert.equal((await fetch(B + '/assets/img/mail/julbrev-2026-b.jpg')).status, 200);
 });
+
+test('fixed tip amounts in kr: the website gets them, an app that only knows percentages is told "no tips"', async () => {
+  await admin('/api/admin/config', { tips: { enabled: true, presets: [5, 10, 15], amounts: [8, 18, 28] } });
+  const web = await (await fetch(B + '/api/config')).json();
+  assert.deepEqual(web.extras.tips, { enabled: true, presets: [5, 10, 15], amounts: [8, 18, 28] });
+  const oldApp = await (await fetch(B + '/api/config', { headers: { 'X-Client': 'app' } })).json();
+  assert.equal(oldApp.extras.tips.enabled, false);
+  const newApp = await (await fetch(B + '/api/config', { headers: { 'X-Client': 'app', 'X-App-Caps': 'tip-kr' } })).json();
+  assert.equal(newApp.extras.tips.enabled, true);
+  const q = await (await post('/api/quote', { items: ITEMS, tip: 18 })).json();
+  assert.equal(q.tip, 18);
+  await admin('/api/admin/config', { tips: { enabled: false } });
+});

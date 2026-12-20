@@ -1206,7 +1206,7 @@ const server = http.createServer(async (req, res) => {
         orderingPaused: !!settings.orderingPaused, pauseMessage: settings.pauseMessage || '', pauseMessage_en: settings.pauseMessage_en || '',
         payAtRestaurant: payAtRestaurantAllowed(),
         hours: { open: [0, 1, 2, 3, 4, 5, 6].map((d) => (closedDay(d) ? null : openHours(d))), order: [0, 1, 2, 3, 4, 5, 6].map((d) => (closedDay(d) ? null : orderHours(d))) }, // index 0 = Sunday, minutes from midnight, null = closed that weekday
-        extras: services.pricing ? services.pricing.publicConfig() : null,
+        extras: services.pricing ? services.pricing.publicConfig(req) : null,
       });
     }
 

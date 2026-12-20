@@ -166,9 +166,11 @@
     if (!t || !t.enabled) return;
     const row = document.getElementById('tip-row');
     row.innerHTML = `<button type="button" data-pct="0" class="${!tipChoice.pct && !tipChoice.kr ? 'active' : ''}">${en() ? 'No tip' : 'Ingen'}</button>`
-      + t.presets.map((p) => `<button type="button" data-pct="${p}" class="${tipChoice.pct === p ? 'active' : ''}">${p} %</button>`).join('')
-      + `<input id="tip-custom" type="number" min="0" max="5000" inputmode="numeric" placeholder="${en() ? 'Other, kr' : 'Annat, kr'}" value="${tipChoice.kr || ''}">`;
-    row.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { tipChoice = { pct: Number(b.dataset.pct), kr: 0 }; renderTips(); requestQuote(); }));
+      + (t.amounts && t.amounts.length
+        ? t.amounts.map((a) => `<button type="button" data-pct="0" data-kr="${a}" class="${tipChoice.kr === a ? 'active' : ''}">${a} kr</button>`).join('')
+        : t.presets.map((p) => `<button type="button" data-pct="${p}" class="${tipChoice.pct === p ? 'active' : ''}">${p} %</button>`).join(''))
+      + `<input id="tip-custom" type="number" min="0" max="5000" inputmode="numeric" placeholder="${en() ? 'Other, kr' : 'Annat, kr'}" value="${tipChoice.kr && !(t.amounts || []).includes(tipChoice.kr) ? tipChoice.kr : ''}">`;
+    row.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { tipChoice = { pct: Number(b.dataset.pct), kr: Number(b.dataset.kr) || 0 }; renderTips(); requestQuote(); }));
     document.getElementById('tip-custom').addEventListener('change', (e) => { tipChoice = { pct: 0, kr: Math.max(0, Math.min(5000, parseInt(e.target.value, 10) || 0)) }; renderTips(); requestQuote(); });
   }
   function renderSummary() {

@@ -28,7 +28,10 @@ module.exports = function init(ctx) {
   const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24);
 
   // ------------------------------------------------------------------ settings with defaults
-  const tips = () => ({ enabled: false, presets: [5, 10, 15], ...(S().tips || {}) });
+  // presets are percentages; amounts are fixed sums in kr (e.g. 8, 18, 28). When amounts are set, the checkout shows
+  // them instead of the percentages. Apps built before amounts existed only know percentages, so they are told
+  // "no tips" (see publicConfig) and never show 8 % where 8 kr was meant.
+  const tips = () => ({ enabled: false, presets: [5, 10, 15], amounts: [], ...(S().tips || {}) });
   const fee = () => ({ enabled: false, type: 'fixed', value: 0, label: 'Serviceavgift', label_en: 'Service fee', ...(S().serviceFee || {}) });
   const loy = () => ({ enabled: false, percent: 5, minRedeem: 10, ...(S().loyalty || {}) });
   const cross = () => ({ enabled: true, itemIds: [], ...(S().crossSell || {}) });
@@ -192,10 +195,12 @@ module.exports = function init(ctx) {
     return out.sort((a, b) => a.price - b.price).map((it) => it.id);
   }
 
-  function publicConfig() {
+  function publicConfig(req) {
     const t = tips(), f = fee(), l = loy();
+    const amounts = Array.isArray(t.amounts) ? t.amounts : [];
+    const oldApp = !!(req && ctx.isAppClient && ctx.isAppClient(req) && !/\btip-kr\b/.test(String(req.headers['x-app-caps'] || '')));
     return {
-      tips: { enabled: !!t.enabled, presets: t.presets },
+      tips: { enabled: !!t.enabled && !(amounts.length && oldApp), presets: t.presets, ...(amounts.length ? { amounts } : {}) },
       serviceFee: f.enabled && f.value > 0 ? { type: f.type, value: f.value, label: f.label, label_en: f.label_en } : null,
       loyalty: l.enabled ? { percent: l.percent, minRedeem: l.minRedeem } : null,
       giftCards: { redeem: true, buyOnline: ctx.ONLINE_PAYMENT },
@@ -341,7 +346,8 @@ module.exports = function init(ctx) {
       // company details, VAT, invoice numbering, the staff mailbox and pay-in-restaurant are the owner's call
       const who = ctx.adminSession ? ctx.adminSession(req) : null;
       if (who && who.role !== 'owner' && ['company', 'vat', 'invoiceStart', 'notifyEmail', 'payAtRestaurant'].some((k) => k in b)) return sendJson(res, 403, { error: 'Bara ägaren kan ändra företagsuppgifter, moms och betalsätt.' }), true;
-      if (b.tips) s.tips = { enabled: !!b.tips.enabled, presets: (Array.isArray(b.tips.presets) ? b.tips.presets : [5, 10, 15]).map((x) => int(x, 1, 50)).filter(Boolean).slice(0, 4) };
+      if (b.tips) s.tips = { enabled: !!b.tips.enabled, presets: (Array.isArray(b.tips.presets) ? b.tips.presets : [5, 10, 15]).map((x) => int(x, 1, 50)).filter(Boolean).slice(0, 4),
+        amounts: (Array.isArray(b.tips.amounts) ? b.tips.amounts : []).map((x) => int(x, 1, 500)).filter(Boolean).slice(0, 4) };
       if (b.serviceFee) s.serviceFee = { enabled: !!b.serviceFee.enabled, type: b.serviceFee.type === 'percent' ? 'percent' : 'fixed', value: int(b.serviceFee.value, 0, b.serviceFee.type === 'percent' ? 30 : 500), label: sanitizeStr(b.serviceFee.label, 40) || 'Serviceavgift', label_en: sanitizeStr(b.serviceFee.label_en, 40) || 'Service fee' };
       if (b.loyalty) s.loyalty = { enabled: !!b.loyalty.enabled, percent: int(b.loyalty.percent, 1, 30, 5), minRedeem: int(b.loyalty.minRedeem, 1, 1000, 10) };
       if (b.crossSell) s.crossSell = { enabled: !!b.crossSell.enabled, itemIds: (Array.isArray(b.crossSell.itemIds) ? b.crossSell.itemIds : []).map(String).filter((id) => ctx.ITEM_INDEX[id]).slice(0, 12) };
