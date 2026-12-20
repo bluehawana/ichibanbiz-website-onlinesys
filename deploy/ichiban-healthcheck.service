@@ -1,0 +1,8 @@
+[Unit]
+Description=Ichiban morning check before opening (repairs what a restart can repair, mails the owner on trouble)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/ichiban/scripts/healthcheck.sh
+TimeoutStartSec=300

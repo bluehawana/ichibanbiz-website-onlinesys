@@ -1069,3 +1069,21 @@ red days it sells the website's menu.
   iPad with build 15; the booking link on the public Google panel; which version the App Store has.
 - **Open:** build 15 on the till iPad and the restaurant's phone; Apple's question about unlisted distribution
   (case 103034471219); the trader address; a new Resend key.
+
+## 2026-12-20 — Google menu from the website, a new Resend key, a morning check
+
+- **Google Business Profile menu:** "Din meny" is now the public menu source (not Wolt, foodora or Uber Eats): all 112
+  dishes in 19 sections copied from `/api/menu` — names, prices, descriptions, vegan/vegetarian/gluten-free marks — and
+  compared with the website by checksum. A one-time copy: Google does not follow the website. No photos yet; no section
+  descriptions (Google has no field); a dish is vegan or vegetarian there, not both.
+- **Orders on 19 Dec** were accepted 9, 15 and 48 minutes after payment: nobody was in the restaurant and Yan's phone
+  was muted. Not an alarm fault. The till iPad got build 15 that evening. No 46elks before 26 Dec (owner's decision).
+- **Resend key replaced.** Two mistakes on the way: a one-line command saved an empty key (mail through Resend off for a
+  minute), and the backup put back with `cp -p` was `root:root`, so the server (user `ichiban`) started without its
+  settings — default admin PIN and no card payment from 12:57:11 to 12:58:14. Nobody logged in, no orders. **The
+  settings file must be `root:ichiban 640`.**
+- **Morning check** (`scripts/healthcheck.sh`, `deploy/ichiban-healthcheck.{service,timer}`, runs as root Mon–Fri 09:00
+  and Sat–Sun 11:00 Swedish time): settings file and its essential keys, `ichiban`, `cloudflared`, `nginx`, the mailbox
+  watchdog timer, the default-PIN start, the site inside and outside, the menu, card payment, the Stripe key, disk, data
+  files. Repairs with a permission fix or a restart; mails `NOTIFY_EMAIL` only when something was wrong. Tested with
+  two faults put in on purpose (settings file `root:root`, watchdog timer stopped): both repaired and mailed.

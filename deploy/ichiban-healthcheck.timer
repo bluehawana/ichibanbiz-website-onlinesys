@@ -1,0 +1,10 @@
+[Unit]
+Description=Ichiban morning check: weekdays 09:00, weekends 11:00 (Swedish time)
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09:00:00 Europe/Stockholm
+OnCalendar=Sat,Sun *-*-* 11:00:00 Europe/Stockholm
+Persistent=true
+
+[Install]
+WantedBy=timers.target
