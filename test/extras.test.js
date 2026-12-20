@@ -104,6 +104,7 @@ test('every order with an email gets a confirmation from info@ichiban.biz with a
   assert.ok(html.includes(`/kvitto?id=${o.id}&token=${o.token}&lang=sv`), 'receipt link');
   assert.ok(html.includes('View this in English') && html.includes(`&lang=en`), 'language switch');
   assert.ok(html.includes('Varav moms (6 %)'), 'VAT rate of a takeaway order');
+  assert.ok(html.includes('Din lyckokaka'), 'a fortune cookie line');
 });
 
 test('English customers get the English confirmation', async () => {

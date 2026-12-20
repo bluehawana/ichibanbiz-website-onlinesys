@@ -962,6 +962,31 @@ function mailLang(o) {
   if (!intl) return 'sv';
   return NORDIC_CODES.some((c) => intl.startsWith(c)) ? 'sv' : 'en';
 }
+// A fortune cookie in the confirmation mail (owner, 21 Dec 2026: guests like a lucky word, and it costs nothing).
+// One line per order, always the same one for the same order. Kind and harmless only: no promises about money,
+// health or love that someone could take seriously.
+const FORTUNES = [
+  ['Något gott är på väg till dig — och det är inte bara sushin.', 'Something good is on its way to you — and not only the sushi.'],
+  ['Den som delar sin sista bit får alltid en vän.', 'Whoever shares the last piece always gains a friend.'],
+  ['Ett leende i dag kommer tillbaka i morgon.', 'A smile today comes back tomorrow.'],
+  ['Lyckan gillar den som tar sig tid att äta gott.', 'Luck likes those who take time to eat well.'],
+  ['En liten paus kan bli dagens bästa beslut.', 'A short break may be the best decision of the day.'],
+  ['Snart får du ett glatt besked.', 'Good news will reach you soon.'],
+  ['Det du har väntat på är närmare än du tror.', 'What you have been waiting for is closer than you think.'],
+  ['God mat, gott sällskap — resten löser sig.', 'Good food, good company — the rest works itself out.'],
+  ['I dag är en bra dag att ringa någon du tycker om.', 'Today is a good day to call someone you like.'],
+  ['Tålamod är som ris: det blir bäst när det får ta sin tid.', 'Patience is like rice: best when it gets the time it needs.'],
+  ['Din vänlighet märks mer än du tror.', 'Your kindness is noticed more than you think.'],
+  ['Ett nytt äventyr börjar med lite nyfikenhet.', 'A new adventure starts with a little curiosity.'],
+  ['Lycka är när sojan räcker till sista biten.', 'Happiness is when the soy sauce lasts to the final piece.'],
+  ['Den här veckan har en trevlig överraskning åt dig.', 'This week has a pleasant surprise for you.'],
+  ['Små steg räknas också — fortsätt.', 'Small steps count too — keep going.'],
+  ['Någon tänker på dig just nu och ler.', 'Someone is thinking of you right now, and smiling.'],
+];
+function fortuneFor(o, en) {
+  let h = 0; for (const ch of String(o.id || o.number || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return FORTUNES[h % FORTUNES.length][en ? 1 : 0];
+}
 function receiptHtml(o) {
   // The order confirmation. A quiet letter: off-white paper, one column, thin lines, small spaced labels, the
   // restaurant's red only as an accent; a warm greeting and a thank-you, in the guest's language. Tables and inline
@@ -1008,6 +1033,11 @@ function receiptHtml(o) {
       ? `<a href="${receiptUrl(o, mailLang(o))}" style="${F};display:inline-block;border:1px solid ${INK};color:${INK};text-decoration:none;font-size:13px;letter-spacing:1.5px;padding:13px 30px">${en ? 'Receipt (PDF) →' : 'Kvitto (PDF) →'}</a>`
       : `<span style="${F};font-size:13px;color:${DIM}">${en ? `Not paid yet: the <a href="${receiptUrl(o, mailLang(o))}" style="color:${RED}">receipt</a> is available once the order is paid.` : `Inte betald ännu: <a href="${receiptUrl(o, mailLang(o))}" style="color:${RED}">kvittot</a> finns när beställningen är betald.`}</span>`}
       <div style="${F};font-size:13px;padding-top:14px"><a href="${BASE_URL}/order?id=${o.id}&token=${o.token}" style="color:${RED};text-decoration:none">${en ? 'Follow your order live →' : 'Följ din beställning live →'}</a></div>
+    </div>
+
+    <div style="background:#f6f3ec;margin-top:26px;padding:20px 22px;text-align:center">
+      <div style="${F};font-size:10px;letter-spacing:2px;text-transform:uppercase;color:${DIM};padding-bottom:8px">${en ? 'Your fortune cookie' : 'Din lyckokaka'} 🥠</div>
+      <div style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:16px;line-height:25px;color:${INK}">”${esc(fortuneFor(o, en))}”</div>
     </div>
 
     <div style="border-top:1px solid ${LINE};margin-top:26px;padding-top:24px;text-align:center">
