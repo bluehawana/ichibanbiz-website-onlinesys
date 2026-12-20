@@ -1131,3 +1131,35 @@ red days it sells the website's menu.
   1.0.1; a copy of menu and photos at Cloudflare that answers when the server is down, and a daily copy to the Mac;
   the last menu kept on the phone; the owner wants native apps (SwiftUI, Kotlin) built beside these and swapped in when
   ready; Oracle standby check and photo sync to Google, both planned for the evening of 21 Dec.
+
+## 2026-12-21 — Android approved; tips in kronor; the calendar counter; a new confirmation letter
+
+- **Android 1.0.0 (5)** was sent to Google in the morning and approved the same day (the owner's word; I could not see
+  Play Console at that moment). The Google Play button is back on the start page and `/app`, same link as before. The
+  App Store button stays hidden. **iPhone 1.0.1 (9)** works on the owner's iPhone 12 Pro Max and is with App Review;
+  the trader verification still decides whether Sweden can download it.
+- **Tips, website only** (owner: fixed sums, not percentages — "8, 18, 28 kr is enough"): `tips.amounts` in the
+  settings; the web checkout shows Ingen / 8 kr / 18 kr / 28 kr / own amount. Apps that only know percentages
+  (`X-Client: app` without `X-App-Caps: tip-kr`) are told "no tips", so nobody sees 8 % where 8 kr was meant. No VAT on
+  a tip; own line on the receipt, in the reports and in the CSV export — all of that was already there. Checked with a
+  price request on the live server (78 + 18 = 96 kr); no paid test order. **For the accountant:** how tips are paid on
+  to staff (salary, with tax and employer contributions); "revenue" in the report includes tips.
+- **Calendars page** (`/kalender`): "Nedladdad N gånger hittills". `GET/POST /api/kalender/downloads`, one count per
+  file in `data/kalender-downloads.json`, nothing about who. Started at 25: the downloads in the server log before the
+  counter existed, one per visitor and file, bots left out (the raw log had 73 requests).
+- **Order confirmation mail, new letter** (owner: "no temperature, like the 80s" → calm and careful, Muji-like):
+  off-white paper, one card, thin lines, small spaced labels; "Tack för din beställning, <first name> 🍣", order number,
+  time and address side by side, dishes, tip and VAT, total, an outlined "Kvitto (PDF)" button, "Följ din beställning
+  live", a thank-you line with ❤️ and ありがとうございます 🙏. The printable receipt page itself is unchanged.
+- **Language of mails to guests** (owner's rule): Swedish; English only when the phone number has a country code from
+  outside the Nordic countries; a language the guest picks on the receipt page wins for later mails of that order
+  (`mailLang` in `server/server.js`). Before, the mail followed the language of the site at the moment of ordering.
+- **Two table bookings for 22 Dec** under one name since 20 Dec, one from an Android app at about 22:00 Swedish time:
+  probably Google's reviewer. Left as they are; the owner or Yan cancels them if they are not guests.
+- **Checked:** 135 server tests (run with Swedish time: one order-number test fails on a computer whose clock is past
+  midnight in another time zone — a fault of the test, not of the server); each change on the live site.
+  **Not checked:** version 5 on a real Android phone; a paid order with a tip; the new mail in a real inbox.
+- **Open:** Apple's review and trader verification; tips in the apps; changing a paid order with the difference
+  charged or refunded automatically (to design with the owner and Yan); restyling the receipt page; the copy of menu
+  and photos at Cloudflare and the daily copy to the Mac; native apps (SwiftUI, Kotlin); the order-number test's time
+  zone; Oracle standby check and dish photos to the Google menu, both planned for this evening.
