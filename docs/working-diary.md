@@ -1087,3 +1087,47 @@ red days it sells the website's menu.
   watchdog timer, the default-PIN start, the site inside and outside, the menu, card payment, the Stripe key, disk, data
   files. Repairs with a permission fix or a restart; mails `NOTIFY_EMAIL` only when something was wrong. Tested with
   two faults put in on purpose (settings file `root:root`, watchdog timer stopped): both repaired and mailed.
+
+## 2026-12-20 (evening) to 21 — The customer app crashed; the App Store listing was gone
+
+- **What the owner saw (in China, on mobile data):** Ichiban GBG on his iPhone (TestFlight builds 7 and 8) went black on
+  "Beställ" and then crashed, three times; the Android app sat on "Hämtar menyn…". The App Store link on our website
+  answered 404.
+- **The crash, found and proven:** in the menu screen (`apps/customer/src/screens/Shop.tsx`) one `useState` came after
+  the early return for "no menu yet". When the menu arrived while that screen was already open, React threw "Rendered
+  more hooks than during the previous render" and the app ended. It needs a slow line: tap "Beställ" before the menu is
+  there. Reproduced on the Android emulator with the network off, then on; the three iPhone crash files (.ips) show the
+  same abort 3–5 s after start but carry no error text. Not a server change, not a photo, not memory — I suspected
+  each of these first and each was ruled out by test.
+- **Second fault, same symptom:** a first menu request that failed was only tried again after 60 s, with no message.
+- **Fixed in the apps repo** (`ichiban-apps`, commits 1633b87, 9e51eb2): the hook moved above the return; the menu is
+  asked for again after 2, 4, 8 … s; after three tries "Menyn är inte tillgänglig just nu" with "Försök igen" and a
+  link to the site; an error boundary and a global handler so an error shows a screen instead of ending the app; errors
+  are sent to the server. Tested: emulator, network off then on — message, then the menu, no crash. iPhone build 9
+  confirmed by the owner on his iPhone 12 Pro Max.
+- **Server:** `POST /api/app-error` (error text, build, platform; no personal data; rate-limited; `data/app-errors.log`).
+- **Sent to the stores, 21 Dec:** Android 1.0.0 (version code 5) to Google review (version 4, which still had the
+  crash, was never sent; version 3 is what Google Play serves until 5 is approved). iPhone 1.0.1 (9) uploaded to
+  TestFlight and submitted to App Review.
+- **Why the app is not in the App Store:** App Store Connect → Pricing and Availability: Sweden "Trader Contact
+  Information Verification Failed" (EU Digital Services Act), every other country "Not Available". Version 1.0 itself
+  is approved. Trader details were resubmitted on 16 Dec; the owner wrote to Apple again on 20 Dec (case 103028124197).
+  A restaurant selling through the app is a trader even though the app is free. Approval of 1.0.1 does not lift this.
+- **Website:** both store buttons hidden, with a note that the apps are being updated and are back around Christmas.
+  The Google Play button comes back when version 5 is live (it went up for a few minutes on 21 Dec by mistake, before
+  the owner's "check first" arrived, and was taken down again).
+- **Morning check, new section 8 — what the apps depend on:** `/api/menu`, `/api/config`, `/api/liseberg`,
+  `/api/pickup-slots` and a dish photo on both `www.ichiban.biz` and `demo.bluehawana.com`, and the store links on the
+  site (a hidden App Store button is reported only when the app is back). **`demo.bluehawana.com` must stay:** every
+  build made before 14 Dec (iPhone up to 8, the Android versions before 4) calls it.
+- **Rule number one (owner, 20 Dec):** nothing changes on the server, the menu, the photos or Google without first
+  checking what the installed apps do with it; the app must never crash or show nothing.
+- **First copy of menu and photos off the server:** `~/Backups/ichiban-app-assets` on the owner's Mac (menu, config,
+  dish photos; no customer data). By hand, once.
+- **Checked:** 133 server tests; app type-check; the crash and the fix on the emulator; build 9 on the owner's phone;
+  the live site after each deploy. **Not checked:** version 5 on a real Android phone; the retry on a real slow line
+  (in every test the first request happened to succeed or the network was fully off).
+- **Open:** Google's and Apple's reviews; Apple's trader verification; the App Store button and the release setting of
+  1.0.1; a copy of menu and photos at Cloudflare that answers when the server is down, and a daily copy to the Mac;
+  the last menu kept on the phone; the owner wants native apps (SwiftUI, Kotlin) built beside these and swapped in when
+  ready; Oracle standby check and photo sync to Google, both planned for the evening of 21 Dec.
