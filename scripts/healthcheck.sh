@@ -100,6 +100,8 @@ for U in $(grep -ohE 'https://(apps\.apple\.com|play\.google\.com)/[^"]+' "$ROOT
   c=$(code -L -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15' "$U")
   # a button we have hidden (hidden … href="…") is not a promise to customers: only say when its app is back
   if grep -qF "hidden style=\"display:none\" href=\"$U\"" "$ROOT/public/index.html" "$ROOT/public/app.html" 2>/dev/null; then
+    # (only the App Store button: it was hidden because the app left the store; Google Play was hidden while the app is being fixed)
+    case "$U" in *apps.apple.com*) ;; *) continue;; esac
     [ "$c" = 200 ] && { bad "the app is back in the store, but its button on our website is still hidden: $U"; OPEN+=("show the store button again in public/index.html and public/app.html"); }
     continue
   fi
