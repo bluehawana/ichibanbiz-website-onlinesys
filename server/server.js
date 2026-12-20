@@ -952,38 +952,63 @@ function extraRows(o, en) {
 // the customer's printable receipt page (server/modules/receipt.js); `lang` also switches the order's language
 function receiptUrl(o, lang) { return `${BASE_URL}/kvitto?id=${o.id}&token=${o.token}${lang ? '&lang=' + lang : ''}`; }
 function receiptHtml(o) {
+  // The order confirmation. A quiet letter: off-white paper, one column, thin lines, small spaced labels, the
+  // restaurant's red only as an accent; a warm greeting and a thank-you, in the guest's language. Tables and inline
+  // styles only, so every mail program shows it the same.
   const en = o.lang === 'en';
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const vat = priceParts(o).vat;
-  const rows = o.lines.map((l) => `<tr><td style="padding:6px 0">${l.qty} × ${esc(l.name)}${l.option ? ' · ' + esc(l.option) : ''}</td><td align="right">${l.lineTotal} kr</td></tr>`).join('');
-  return `<div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;color:#26211a">
-    <div style="text-align:center;padding:6px 0 14px"><img src="${BASE_URL}/assets/img/site/logo-192.png" alt="Ichiban Sushi" width="84" height="84" style="display:inline-block"></div>
-    <div style="background:#8a0018;color:#fff;border-radius:10px;padding:18px 22px">
-      <div style="font-size:22px;font-weight:bold">Ichiban Sushi</div>
-      <div style="opacity:.85;font-size:13px">Södra Vägen 91, 412 63 Göteborg · 031-83 17 86</div>
+  const pp = priceParts(o), vat = pp.vat;
+  const F = "font-family:'Helvetica Neue',Helvetica,Arial,sans-serif";
+  const INK = '#2b2925', DIM = '#8c867b', LINE = '#e6e1d6', RED = '#8a0018';
+  const label = (t) => `<div style="${F};font-size:10px;letter-spacing:2px;text-transform:uppercase;color:${DIM};padding-bottom:5px">${t}</div>`;
+  const first = esc(String(o.customer.name || '').trim().split(/\s+/)[0] || '');
+  const dinein = o.serviceType === 'dinein';
+  const paidOk = o.paid && !o.refunded && o.status !== 'cancelled';
+  const rows = o.lines.map((l) => `<tr>
+      <td style="${F};font-size:15px;color:${INK};padding:11px 0;border-bottom:1px solid ${LINE}"><span style="color:${DIM}">${l.qty} ×</span>&nbsp; ${esc(l.name)}${l.option ? `<br><span style="font-size:12px;color:${DIM}">${esc(l.option)}</span>` : ''}</td>
+      <td align="right" valign="top" style="${F};font-size:15px;color:${INK};padding:11px 0;border-bottom:1px solid ${LINE};white-space:nowrap">${l.lineTotal} kr</td></tr>`).join('');
+  const extras = extraRows(o, en).replace(/<td>/g, `<td style="${F};font-size:13px;color:${DIM};padding:3px 0">`).replace(/<td align="right">/g, `<td align="right" style="${F};font-size:13px;color:${DIM};padding:3px 0">`);
+  return `<div style="background:#f6f3ec;padding:28px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid ${LINE}"><tr><td style="padding:40px 34px 34px">
+    <div style="text-align:center"><img src="${BASE_URL}/assets/img/site/logo-192.png" alt="Ichiban Sushi" width="56" height="56" style="display:inline-block;border:0"></div>
+    <div style="${F};text-align:center;font-size:11px;letter-spacing:4px;color:${DIM};padding:14px 0 30px">ICHIBAN SUSHI &nbsp;·&nbsp; 一番</div>
+
+    <div style="${F};font-size:25px;line-height:33px;font-weight:300;color:${INK}">${en ? 'Thank you for your order' : 'Tack för din beställning'}${first ? ', ' + first : ''} 🍣</div>
+    <div style="${F};font-size:15px;line-height:24px;color:#5d584f;padding:12px 0 28px">${dinein
+      ? (en ? 'Your table is reserved, and the food is served shortly after you arrive. We look forward to seeing you.' : 'Ert bord är reserverat, och maten serveras strax efter att ni kommit. Vi ser fram emot att ses.')
+      : (en ? 'We have your order and will prepare it with care, fresh for the time you chose.' : 'Vi har tagit emot din beställning och lagar den med omsorg, färsk till den tid du valt.')}</div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${INK};border-bottom:1px solid ${LINE}"><tr>
+      <td valign="top" style="padding:16px 0;width:34%">${label(en ? 'Order' : 'Beställning')}<div style="${F};font-size:20px;color:${INK}">#${pad3(o.number)}</div></td>
+      <td valign="top" style="padding:16px 0;width:33%">${label(dinein ? (en ? `Table for ${o.guests}` : `Bord för ${o.guests}`) : (en ? 'Pickup' : 'Avhämtning'))}<div style="${F};font-size:20px;color:${INK}">${en ? 'at' : 'kl'} ${esc(o.pickup.time)}</div><div style="${F};font-size:12px;color:${DIM};padding-top:2px">${esc(o.pickup.date)}</div></td>
+      <td valign="top" style="padding:16px 0;width:33%">${label(en ? 'Where' : 'Var')}<div style="${F};font-size:14px;line-height:20px;color:${INK}">Södra Vägen 91<br>Göteborg</div></td>
+    </tr></table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px">${rows}</table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px">
+      ${extras}
+      <tr><td style="${F};font-size:13px;color:${DIM};padding:3px 0">${en ? `VAT (${vatRateFor(o)}%) included` : `Varav moms (${vatRateFor(o)} %)`}</td><td align="right" style="${F};font-size:13px;color:${DIM};padding:3px 0">${vat} kr</td></tr>
+      <tr><td style="${F};font-size:18px;color:${INK};padding-top:12px">${en ? 'Total' : 'Summa'}</td><td align="right" style="${F};font-size:18px;color:${INK};padding-top:12px">${o.total} kr</td></tr>
+      <tr><td colspan="2" style="${F};font-size:12px;color:${DIM};padding-top:4px">${o.paid ? (en ? 'Paid online. Thank you!' : 'Betald online. Tack!') : (en ? 'Payment at pickup (card/Swish).' : 'Betalas vid avhämtning (kort/Swish).')}</td></tr>
+    </table>
+
+    <!-- the receipt is what many guests open this mail for -->
+    <div style="text-align:center;padding:30px 0 8px">${paidOk
+      ? `<a href="${receiptUrl(o, o.lang)}" style="${F};display:inline-block;border:1px solid ${INK};color:${INK};text-decoration:none;font-size:13px;letter-spacing:1.5px;padding:13px 30px">${en ? 'Receipt (PDF) →' : 'Kvitto (PDF) →'}</a>`
+      : `<span style="${F};font-size:13px;color:${DIM}">${en ? `Not paid yet: the <a href="${receiptUrl(o, o.lang)}" style="color:${RED}">receipt</a> is available once the order is paid.` : `Inte betald ännu: <a href="${receiptUrl(o, o.lang)}" style="color:${RED}">kvittot</a> finns när beställningen är betald.`}</span>`}
+      <div style="${F};font-size:13px;padding-top:14px"><a href="${BASE_URL}/order?id=${o.id}&token=${o.token}" style="color:${RED};text-decoration:none">${en ? 'Follow your order live →' : 'Följ din beställning live →'}</a></div>
     </div>
-    <div style="padding:20px 6px">
-      <p style="font-size:16px">${en ? 'Thank you for your order' : 'Tack för din beställning'}, ${esc(o.customer.name)}!</p>
-      <p><b>${en ? 'Order' : 'Beställning'} #${pad3(o.number)}</b> — ${o.serviceType === 'dinein'
-        ? (en ? `table for ${o.guests}, arrival` : `bord för ${o.guests}, ankomst`)
-        : (en ? 'pickup' : 'avhämtning')} ${esc(o.pickup.date)} ${en ? 'at' : 'kl'} ${esc(o.pickup.time)}</p>
-      <!-- the receipt is what most guests open this mail for: first thing under the order number -->
-      ${o.paid && !o.refunded && o.status !== 'cancelled'
-        ? `<p style="margin:16px 0 18px"><a href="${receiptUrl(o, o.lang)}" style="background:#8a0018;color:#fff;text-decoration:none;padding:13px 24px;border-radius:8px;display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold">${en ? 'Receipt (PDF) →' : 'Kvitto (PDF) →'}</a></p>`
-        : `<p style="font-size:13px;color:#666;margin:12px 0">${en ? `Not paid yet: the <a href="${receiptUrl(o, o.lang)}" style="color:#8a0018">receipt</a> is available once the order is paid.` : `Inte betald ännu: <a href="${receiptUrl(o, o.lang)}" style="color:#8a0018">kvittot</a> finns när beställningen är betald.`}</p>`}
-      ${o.serviceType === 'dinein' ? `<p style="font-size:13px;color:#666">${en ? 'Your table is reserved — the food is served shortly after you arrive.' : 'Ert bord är reserverat — maten serveras strax efter att ni kommit.'}</p>` : ''}
-      <table width="100%" style="border-top:1px solid #ddd;border-bottom:1px solid #ddd;margin:12px 0;font-size:14px">${rows}</table>
-      <table width="100%" style="font-size:14px">
-        ${extraRows(o, en)}
-        <tr><td>${en ? `VAT (${vatRateFor(o)}%) included` : `Varav moms (${vatRateFor(o)} %)`}</td><td align="right">${vat} kr</td></tr>
-        <tr><td style="font-size:17px;font-weight:bold;padding-top:6px">${en ? 'Total' : 'Summa'}</td><td align="right" style="font-size:17px;font-weight:bold;padding-top:6px">${o.total} kr</td></tr>
-      </table>
-      <p style="font-size:13px;color:#666">${o.paid ? (en ? 'Paid online.' : 'Betald online.') : (en ? 'Payment at pickup (card/Swish).' : 'Betalas vid avhämtning (kort/Swish).')}
-      ${en ? 'Order status' : 'Beställningsstatus'}: <a href="${BASE_URL}/order?id=${o.id}&token=${o.token}" style="color:#8a0018">${BASE_URL}/order</a></p>
-      <p style="font-size:13px;color:#666">${en ? `Föredrar du svenska? <a href="${receiptUrl(o, 'sv')}" style="color:#8a0018">Visa på svenska</a>` : `Prefer English? <a href="${receiptUrl(o, 'en')}" style="color:#8a0018">View this in English</a>`}</p>
-      <p style="font-size:12px;color:#999">${en ? 'Questions about your order? Reply to this email or call 031-83 17 86. Welcome back!' : 'Frågor om din beställning? Svara på det här mejlet eller ring 031-83 17 86. Välkommen åter!'} いらっしゃいませ</p>
+
+    <div style="border-top:1px solid ${LINE};margin-top:26px;padding-top:24px;text-align:center">
+      <div style="${F};font-size:16px;line-height:25px;color:${INK}">${en ? 'Made with care, every piece.<br>See you soon! ❤️' : 'Gjord med omsorg, varje bit.<br>Varmt välkommen — vi ses snart! ❤️'}</div>
+      <div style="${F};font-size:12px;letter-spacing:2px;color:${DIM};padding-top:8px">ありがとうございます 🙏</div>
     </div>
-  </div>`;
+  </td></tr></table>
+  <div style="${F};max-width:520px;margin:0 auto;text-align:center;font-size:12px;line-height:19px;color:${DIM};padding:18px 10px 0">
+    ${en ? 'Questions about your order? Reply to this email or call 031-83 17 86.' : 'Frågor om din beställning? Svara på det här mejlet eller ring 031-83 17 86.'}<br>
+    Ichiban Sushi · Södra Vägen 91, 412 63 Göteborg<br>
+    ${en ? `Föredrar du svenska? <a href="${receiptUrl(o, 'sv')}" style="color:${DIM}">Visa på svenska</a>` : `Prefer English? <a href="${receiptUrl(o, 'en')}" style="color:${DIM}">View this in English</a>`}
+  </div></div>`;
 }
 
 function sendReceipt(o) {
