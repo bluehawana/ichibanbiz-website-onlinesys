@@ -1025,18 +1025,21 @@ const FORTUNES = [
 // Lines for a season or one day of the year. from/to are month-day, both included; a range may pass New Year.
 // On a special day the guest gets that day's line; in a season, about six times in ten a line of the season.
 const FORTUNE_SEASONS = [
+  // jul and nyår (owner, 21 Dec 2026): not only a greeting — something to take along
   { from: '12-01', to: '12-26', lines: [ // jul
-    ['God jul! Må dagarna bli lugna och klapparna mjuka.', 'Merry Christmas! May the days be calm and the presents soft.'],
-    ['Julen är ljusen vi tänder för varandra.', 'Christmas is the candles we light for each other.'],
-    ['Årets bästa julklapp är tid tillsammans.', 'The best present this year is time together.'],
-    ['Tomten har sett att du har varit snäll i år.', 'Santa has noticed that you were kind this year.'],
-    ['Mörkret vänder snart — ljuset är redan på väg tillbaka.', 'The darkness turns soon — the light is already on its way back.'],
-    ['Lite sushi mellan skinkan och sillen har ingen ångrat.', 'Nobody ever regretted a little sushi between the ham and the herring.']] },
+    ['Julen frågar inte vad du har hunnit med i år. Den ber dig bara sätta dig ner en stund.', 'Christmas does not ask what you got done this year. It only asks you to sit down for a while.'],
+    ['Det viktigaste på julbordet är vilka som sitter runt det.', 'The most important thing on the Christmas table is who sits around it.'],
+    ['Ljusen i fönstret är till för dem som går förbi. Tänd ett för någon i år.', 'The candles in the window are for those who walk past. Light one for somebody this year.'],
+    ['Året var tungt för många. Att du tog dig igenom det är värt att fira.', 'This year was heavy for many. That you made it through is worth celebrating.'],
+    ['En julklapp behöver inte kosta något: ring, skriv, eller säg det du menar.', 'A Christmas present need not cost anything: call, write, or say what you mean.'],
+    ['Snart vänder mörkret, och sedan blir varje dag lite ljusare. Så är det med svåra tider också.', 'Soon the darkness turns, and then every day gets a little lighter. Hard times work the same way.'],
+    ['Ingen ska behöva känna sig ensam i jul. Hos oss finns alltid en plats.', 'Nobody should have to feel alone this Christmas. With us there is always a seat.']] },
   { from: '12-27', to: '01-06', lines: [ // nyår
-    ['Gott nytt år! Det nya året har sparat något fint åt dig.', 'Happy New Year! The new year has kept something good for you.'],
-    ['Nytt år, nya chanser — den första är redan din.', 'New year, new chances — the first one is already yours.'],
+    ['Du behöver inte bli en ny människa i år. Den du är räcker långt.', 'You do not have to become a new person this year. The one you are goes a long way.'],
     ['Ta med dig det som gjorde dig glad i år. Lämna resten.', 'Take with you what made you happy this year. Leave the rest.'],
-    ['Ett nyårslöfte som håller: ät gott med någon du tycker om.', 'A resolution that lasts: eat well with someone you like.'],
+    ['Ett år är 365 chanser att börja om. Du behöver bara en.', 'A year is 365 chances to start again. You only need one.'],
+    ['Lova mindre, gör lite varje dag. Det är så ett år blir bra.', 'Promise less, do a little every day. That is how a year turns out well.'],
+    ['Tacka året som gick för det du lärde dig — också det som var svårt.', 'Thank the past year for what it taught you — the hard parts too.'],
     ['Det bästa kapitlet är inte skrivet än.', 'The best chapter is not written yet.']] },
   { from: '01-07', to: '03-19', lines: [ // vinter
     ['Dagarna blir längre nu, en minut i taget.', 'The days are getting longer now, one minute at a time.'],
@@ -1069,14 +1072,14 @@ const FORTUNE_SEASONS = [
     ['Varm soppa, varmt hjärta.', 'Warm soup, warm heart.']] },
 ];
 const FORTUNE_DAYS = {
-  '01-01': [['Gott nytt år! Dag ett av 365 nya chanser.', 'Happy New Year! Day one of 365 new chances.']],
+  '01-01': [['Första dagen på året. Inget är för sent, och inget behöver bli klart i dag.', 'The first day of the year. Nothing is too late, and nothing has to be finished today.']],
   '02-14': [['Glad alla hjärtans dag! Kärlek är att dela sin sista bit.', "Happy Valentine's Day! Love is sharing your last piece."]],
   '04-30': [['Glad Valborg! Nu sjunger vi in våren.', 'Happy Walpurgis! Now we sing spring in.']],
   '06-06': [['Glad nationaldag! I dag firar vi allt som är bra här.', 'Happy National Day! Today we celebrate what is good here.']],
   '06-18': [['I dag är det internationella sushidagen — du firar helt rätt.', 'Today is International Sushi Day — you are celebrating it exactly right.']],
   '10-04': [['Kanelbullens dag! Sushi först, bulle sen.', 'Cinnamon Bun Day! Sushi first, bun after.']],
-  '12-13': [['Glad Lucia! I dag kommer ljuset med sång.', "Happy Lucia! Today the light arrives with song."]],
-  '12-31': [['Gott slut! I kväll skålar vi för dig.', 'Happy New Year’s Eve! Tonight we raise a glass to you.']],
+  '12-13': [['Lucia bär ljuset in när natten är som längst. Var det ljuset för någon i dag.', 'Lucia carries the light in when the night is longest. Be that light for someone today.']],
+  '12-31': [['I kväll räknar vi inte vad som blev gjort, utan vilka vi fick göra det med.', 'Tonight we do not count what got done, but who we got to do it with.']],
 };
 function seasonalFortunes(md) {
   const inRange = (x) => (x.from <= x.to ? md >= x.from && md <= x.to : md >= x.from || md <= x.to);

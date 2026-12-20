@@ -1197,3 +1197,12 @@ red days it sells the website's menu.
   charged or refunded automatically (to design with the owner and Yan); restyling the receipt page; the copy of menu
   and photos at Cloudflare and the daily copy to the Mac; native apps (SwiftUI, Kotlin); the order-number test's time
   zone; Oracle standby check and dish photos to the Google menu, both planned for this evening.
+- **Fortune cookie in the confirmation mail** ("Din lyckokaka 🥠", owner's idea, later the same day): 50 everyday
+  lines (old Swedish sayings, Japanese sayings, our own, a group for hard times) drawn like a shuffled deck
+  (`data/fortunes.json`); a guest never gets a line twice while new ones remain; lines for each season and for special
+  days (the pickup date decides); jul and nyår lines say something, not only a greeting. The order keeps its line in
+  `fortune {sv,en}`. 136 tests. Not yet seen in a real inbox.
+- **Oracle standby checked** (21 Dec 00:23 Swedish time, SSH worked from the mobile line this time): `FAILOVER=1`,
+  same code version as Prepaid, same mail-key fingerprint, `.env` root:ichiban 640, data in step, service stopped as
+  it should be, sync and watchdog timers running every half minute, the left-over demo setting gone (only
+  `baseurl.conf` → ichiban.biz). `PUBLIC_URL` of the watchdog still names the demo host (same server). No drill done.
