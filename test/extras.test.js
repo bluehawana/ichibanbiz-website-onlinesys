@@ -107,7 +107,8 @@ test('every order with an email gets a confirmation from info@ichiban.biz with a
 });
 
 test('English customers get the English confirmation', async () => {
-  const o = await (await order({ lang: 'en', email: 'guest@example.com' })).json();
+  // the mail's language follows the phone number: English only for a number from outside the Nordic countries
+  const o = await (await order({ lang: 'en', email: 'guest@example.com', phone: '+44 7700 900123' })).json();
   const raw = await findMail((r, h) => h.includes(o.id));
   assert.ok(raw);
   assert.match(subjectOf(raw), /^Order confirmation #\d{4,6} — Ichiban Sushi$/);
@@ -413,4 +414,13 @@ test('fixed tip amounts in kr: the website gets them, an app that only knows per
   const q = await (await post('/api/quote', { items: ITEMS, tip: 18 })).json();
   assert.equal(q.tip, 18);
   await admin('/api/admin/config', { tips: { enabled: false } });
+});
+
+test('mail language: Swedish for Swedish and Nordic numbers even when the site was in English', async () => {
+  for (const phone of ['0701234567', '+46 70 123 45 67', '0047 912 34 567']) {
+    const o = await (await order({ lang: 'en', email: 'nordic@example.com', phone })).json();
+    const raw = await findMail((r, h) => h.includes(o.id));
+    assert.match(subjectOf(raw), /^Orderbekräftelse #/, phone);
+    assert.ok(mailBody(raw).includes('Tack för din beställning') && mailBody(raw).includes('View this in English'), phone);
+  }
 });

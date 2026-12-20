@@ -94,7 +94,7 @@ module.exports = function init(ctx) {
         return true;
       }
       const want = url.searchParams.get('lang');
-      if ((want === 'en' || want === 'sv') && o.lang !== want) { o.lang = want; ctx.saveOrders(); } // the customer's choice sticks for later emails
+      if ((want === 'en' || want === 'sv') && (o.lang !== want || o.mailLang !== want)) { o.lang = want; o.mailLang = want; ctx.saveOrders(); } // the customer's choice sticks for later emails
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
       const state = receiptState(o);
       if (state !== 'ok') { res.end(noReceipt(o, want === 'en' || want === 'sv' ? want : (o.lang || 'sv'), state)); return true; }

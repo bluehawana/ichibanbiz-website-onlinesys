@@ -951,11 +951,22 @@ function extraRows(o, en) {
 }
 // the customer's printable receipt page (server/modules/receipt.js); `lang` also switches the order's language
 function receiptUrl(o, lang) { return `${BASE_URL}/kvitto?id=${o.id}&token=${o.token}${lang ? '&lang=' + lang : ''}`; }
+// The language of the mails to a guest (owner's rule, 21 Dec 2026): Swedish, since nearly all guests are Swedish.
+// English only when the phone number is written with a country code from outside the Nordic countries. A number
+// without a country code (07…) is a Swedish one. The other language is always one link away in the mail.
+const NORDIC_CODES = ['46', '45', '47', '358', '354', '298', '299'];
+function mailLang(o) {
+  if (o.mailLang === 'en' || o.mailLang === 'sv') return o.mailLang; // the guest chose a language on the receipt page: that wins
+  const raw = String((o.customer && o.customer.phone) || '').replace(/[\s()-]/g, '');
+  const intl = raw.startsWith('+') ? raw.slice(1) : raw.startsWith('00') ? raw.slice(2) : null;
+  if (!intl) return 'sv';
+  return NORDIC_CODES.some((c) => intl.startsWith(c)) ? 'sv' : 'en';
+}
 function receiptHtml(o) {
   // The order confirmation. A quiet letter: off-white paper, one column, thin lines, small spaced labels, the
   // restaurant's red only as an accent; a warm greeting and a thank-you, in the guest's language. Tables and inline
   // styles only, so every mail program shows it the same.
-  const en = o.lang === 'en';
+  const en = mailLang(o) === 'en';
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pp = priceParts(o), vat = pp.vat;
   const F = "font-family:'Helvetica Neue',Helvetica,Arial,sans-serif";
@@ -994,8 +1005,8 @@ function receiptHtml(o) {
 
     <!-- the receipt is what many guests open this mail for -->
     <div style="text-align:center;padding:30px 0 8px">${paidOk
-      ? `<a href="${receiptUrl(o, o.lang)}" style="${F};display:inline-block;border:1px solid ${INK};color:${INK};text-decoration:none;font-size:13px;letter-spacing:1.5px;padding:13px 30px">${en ? 'Receipt (PDF) →' : 'Kvitto (PDF) →'}</a>`
-      : `<span style="${F};font-size:13px;color:${DIM}">${en ? `Not paid yet: the <a href="${receiptUrl(o, o.lang)}" style="color:${RED}">receipt</a> is available once the order is paid.` : `Inte betald ännu: <a href="${receiptUrl(o, o.lang)}" style="color:${RED}">kvittot</a> finns när beställningen är betald.`}</span>`}
+      ? `<a href="${receiptUrl(o, mailLang(o))}" style="${F};display:inline-block;border:1px solid ${INK};color:${INK};text-decoration:none;font-size:13px;letter-spacing:1.5px;padding:13px 30px">${en ? 'Receipt (PDF) →' : 'Kvitto (PDF) →'}</a>`
+      : `<span style="${F};font-size:13px;color:${DIM}">${en ? `Not paid yet: the <a href="${receiptUrl(o, mailLang(o))}" style="color:${RED}">receipt</a> is available once the order is paid.` : `Inte betald ännu: <a href="${receiptUrl(o, mailLang(o))}" style="color:${RED}">kvittot</a> finns när beställningen är betald.`}</span>`}
       <div style="${F};font-size:13px;padding-top:14px"><a href="${BASE_URL}/order?id=${o.id}&token=${o.token}" style="color:${RED};text-decoration:none">${en ? 'Follow your order live →' : 'Följ din beställning live →'}</a></div>
     </div>
 
@@ -1013,7 +1024,7 @@ function receiptHtml(o) {
 
 function sendReceipt(o) {
   if (mailer.configured && o.customer.email) {
-    const en = o.lang === 'en';
+    const en = mailLang(o) === 'en';
     sendMail({ to: o.customer.email,
       subject: en ? `Order confirmation #${pad3(o.number)} — Ichiban Sushi` : `Orderbekräftelse #${pad3(o.number)} — Ichiban Sushi`,
       html: receiptHtml(o) }).then((ok) => { if (ok) { o.confirmationSentAt = new Date().toISOString(); saveJson('orders.json', orders); } });
@@ -1597,12 +1608,12 @@ const server = http.createServer(async (req, res) => {
         if (o.status === 'cancelled') cancelLinkedReservation(o);
         if (prevStatus !== o.status) emit('order:status', o, prevStatus);
         if (body.status === 'ready' && prevStatus !== 'ready' && mailer.configured && o.customer && o.customer.email) {
-          const en = o.lang === 'en'; const dine = o.serviceType === 'dinein';
+          const en = mailLang(o) === 'en'; const dine = o.serviceType === 'dinein';
           sendMail({ to: o.customer.email,
             subject: en ? `Your order #${pad3(o.number)} is ready — Ichiban Sushi` : `Din beställning #${pad3(o.number)} är klar — Ichiban Sushi`,
             html: `<div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;color:#26211a"><div style="background:#8a0018;color:#fff;border-radius:10px;padding:18px 22px"><div style="font-size:22px;font-weight:bold">Ichiban Sushi</div><div style="opacity:.85;font-size:13px">Södra Vägen 91, 412 63 Göteborg · 031-83 17 86</div></div>
               <div style="padding:20px 6px"><p style="font-size:18px"><b>#${pad3(o.number)}</b> — ${dine ? (en ? 'your food is ready and will be served at your table.' : 'maten är klar och serveras vid ert bord.') : (en ? 'your food is ready for pickup. Welcome!' : 'maten är klar att hämtas. Välkommen!')}</p>
-              <p style="font-size:13px;color:#666"><a href="${receiptUrl(o, o.lang)}" style="color:#8a0018">${en ? 'Receipt' : 'Kvitto'}</a></p></div></div>` });
+              <p style="font-size:13px;color:#666"><a href="${receiptUrl(o, mailLang(o))}" style="color:#8a0018">${en ? 'Receipt' : 'Kvitto'}</a></p></div></div>` });
         }
         if (body.status === 'ready' && SMS_ON_READY) {
           sendSms(o.customer.phone, o.lang === 'en'
