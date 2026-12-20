@@ -1232,6 +1232,20 @@ const server = http.createServer(async (req, res) => {
       console.log('APP-ERROR', line.slice(0, 400).trim());
       return sendJson(res, 200, { ok: true });
     }
+    // The Christmas gift (the 2027 calendars on /kalender): how many times they have been downloaded. The page tells us
+    // on each click; only a count per file is kept, nothing about who.
+    if (p === '/api/kalender/downloads' && (req.method === 'GET' || req.method === 'POST')) {
+      const d = loadJson('kalender-downloads.json', { total: 0, files: {} });
+      if (req.method === 'POST') {
+        if (rateLimited(req, 12, 'kalender')) return sendJson(res, 200, { total: d.total });
+        const b = await readJsonBody(req).catch(() => ({}));
+        const file = String(b.file || '').replace(/[?#].*$/, '').split('/').pop();
+        if (!/^ichiban-kalender-2027-[a-z-]+\.pdf$/.test(file)) return sendJson(res, 400, { error: 'unknown file' });
+        d.total = (d.total || 0) + 1; d.files = d.files || {}; d.files[file] = (d.files[file] || 0) + 1;
+        saveJson('kalender-downloads.json', d);
+      }
+      return sendJson(res, 200, { total: d.total || 0 });
+    }
     if (p === '/api/pickup-slots' && req.method === 'GET') return sendJson(res, 200, { days: pickupSlots(), minLeadMin: MIN_LEAD_MIN });
 
     // public order board for the in-restaurant TV — numbers only, no personal data, no login
