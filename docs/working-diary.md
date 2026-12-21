@@ -1210,3 +1210,18 @@ red days it sells the website's menu.
   build 1.0.1 (9) added and sent to Beta App Review ("Waiting for Review"); contact Harvad Li, the restaurant's mail
   and phone, no sign-in needed. When Apple approves: switch on the public link in the group and put it on the start
   page and `/app` next to the hidden App Store button. App Review of 1.0.1 for the store: still "Waiting for Review".
+- **Dish photos on the Google menu** (21 Dec evening, owner's memo): Google's "Din meny" first compared with the live
+  `/api/menu` — all 112 dishes equal in name, price and description, nothing to correct. Then every dish got its
+  website photo in Google's menu editor, by a script in the editor page that fetches the photo from www.ichiban.biz and
+  puts it in the dish's file field (for that, public pictures under `/assets/img/` and `/uploads/` now answer with
+  `Access-Control-Allow-Origin: *`). Checked on a fresh load of the editor: 112 dishes, 112 photos. Still a one-time
+  copy: a photo Yan replaces on the website does not change on Google by itself. Google may take a while to show the
+  photos publicly and can reject single ones; not looked at yet from a guest's view.
+- **Copies of menu and photos** (owner: "Cloudflare and my MacBook first"): `scripts/app-assets-copy.sh` copies
+  `/api/menu`, `/api/config`, dish photos and uploaded photos to `~/Backups/ichiban-app-assets` on the Mac and to the
+  Cloudflare key-value store "ichiban-app-assets" (free plan; 223 files + a time stamp). Public things only. Run by
+  hand so far; nothing at Cloudflare serves the copy yet (that would be a Worker in front of the site — to agree first).
+- **Oracle from the home wifi in China:** SSH to Oracle times out (also through Prepaid), so the evening check could
+  only confirm from Prepaid that Oracle still logs in to sync. The full check was done at 00:23 Swedish time (above).
+- **Apple, 21 Dec evening:** beta build 1.0.1 (9) in the group "Gäster": "Waiting for Review"; store version 1.0.1:
+  "Waiting for Review". The TestFlight button on the site is still hidden.
