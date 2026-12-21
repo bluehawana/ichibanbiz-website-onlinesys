@@ -107,7 +107,7 @@ module.exports = function init(ctx) {
       const token = String(b.token || '');
       if (!TOKEN_RE.test(token)) return sendJson(res, 400, { error: 'Ogiltig push-token.' }), true;
       tokens = tokens.filter((t) => t.token !== token);
-      if (b.remove !== true) tokens.push({ token, sid: who.sid, role: who.role, name: who.name, platform: b.platform === 'ios' ? 'ios' : b.platform === 'android' ? 'android' : '', chime: b.chime === true, long: b.long === true, build: String(b.build || '').replace(/[^\w .()-]/g, '').slice(0, 24), updatedAt: new Date().toISOString() });
+      if (b.remove !== true) tokens.push({ token, sid: who.sid, role: who.role, name: who.name, platform: b.platform === 'ios' ? 'ios' : b.platform === 'android' ? 'android' : '', chime: b.chime === true, long: b.long === true, build: String(b.build || '').replace(/[^\w .()-]/g, '').slice(0, 24), model: String(b.model || '').replace(/[^\w .,()-]/g, '').slice(0, 40), ...(b.perm && typeof b.perm === 'object' ? { perm: { sound: b.perm.sound === true, alert: b.perm.alert === true, lock: b.perm.lock === true, timeSensitive: b.perm.timeSensitive === true, critical: b.perm.critical === true } } : {}), updatedAt: new Date().toISOString() });
       tokens = tokens.slice(-200);
       save();
       return sendJson(res, 200, { ok: true, devices: tokens.length }), true;
@@ -120,7 +120,7 @@ module.exports = function init(ctx) {
       const list = tokens.slice();
       const tickets = await send(staffMessage('TEST av larmet — ingen beställning', '测试提示音，不是订单 · Det här är bara ett test.', { type: 'test' }));
       console.log(`PUSH  test alarm to ${list.length} device(s) by ${who.name || who.role}`);
-      return sendJson(res, 200, { devices: list.map((t, i) => ({ name: t.name, role: t.role, platform: t.platform, build: t.build || '', long: !!t.long, lastStart: t.updatedAt,
+      return sendJson(res, 200, { devices: list.map((t, i) => ({ name: t.name, role: t.role, platform: t.platform, build: t.build || '', long: !!t.long, model: t.model || '', perm: t.perm || null, lastStart: t.updatedAt,
         sent: !!(tickets[i] && tickets[i].status === 'ok'), error: (tickets[i] && tickets[i].status === 'error' && ((tickets[i].details && tickets[i].details.error) || tickets[i].message)) || '' })) }), true;
     }
     return false;
