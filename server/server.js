@@ -1329,6 +1329,8 @@ function serveStatic(res, baseDir, urlPath, fallback) {
     const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream' };
     if (/\/assets\//.test(p) || ext === '.woff2') headers['Cache-Control'] = 'public, max-age=604800';
     else headers['Cache-Control'] = 'no-cache';
+    // public pictures may be read by pages elsewhere (used to copy dish photos into Google's menu editor)
+    if (/^\/assets\/img\//.test(p)) headers['Access-Control-Allow-Origin'] = '*';
     res.writeHead(200, headers);
     res.end(data);
   });
@@ -1861,7 +1863,7 @@ const server = http.createServer(async (req, res) => {
       if (!/^[a-z0-9]+\.(jpg|png|webp)$/.test(name)) { res.writeHead(404); return res.end('not found'); }
       return fs.readFile(path.join(UPLOAD_DIR, name), (err, data) => {
         if (err) { res.writeHead(404); return res.end('not found'); }
-        res.writeHead(200, { 'Content-Type': MIME[path.extname(name)], 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(name)], 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*' });
         res.end(data);
       });
     }
