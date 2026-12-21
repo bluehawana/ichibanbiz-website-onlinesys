@@ -1501,7 +1501,11 @@ const server = http.createServer(async (req, res) => {
           }
         }
         return sendJson(res, 201, { id: order.id, token: order.token, number: order.number, total: order.total, pickup: order.pickup, payUrl, swishPending: order.paymentMethod === 'swish' && order.status === 'pending_payment', swishToken: (order.paymentMethod === 'swish' && order.swishToken) || '' });
-      } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      } catch (e) {
+        // why a guest's order was turned away: the message only (dish name, time, code rule), never who it was
+        console.log('ORDER refused: ' + e.message + (isAppClient(req) ? ' [app]' : ''));
+        return sendJson(res, 400, { error: e.message });
+      }
     }
 
     // Swish callback: we only use it as a wake-up signal, then verify with Swish directly
