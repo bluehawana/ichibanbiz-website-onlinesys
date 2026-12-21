@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Morning check before the restaurant opens (systemd timer: Mon–Fri 09:00, Sat–Sun 11:00, server time = Swedish time).
-# Looks at everything an online order depends on, repairs what a restart or a permission fix can repair,
+# Looks at everything an online order depends on (and places one test order that the server removes again), repairs what a restart or a permission fix can repair,
 # and mails the owner (NOTIFY_EMAIL) only when something was wrong. Runs as root.
 #   HEALTH_FORCE_MAIL=1  send the report even when all is well (to test the mail)
 #   HEALTH_NO_REPAIR=1   look only, change nothing
@@ -9,7 +9,7 @@ ROOT=/opt/ichiban
 ENVF=$ROOT/.env
 SITE=https://www.ichiban.biz
 REQUIRED="ADMIN_PIN SECRET STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY BASE_URL"
-PROBLEMS=(); FIXED=(); OPEN=(); NOTES=()
+PROBLEMS=(); FIXED=(); OPEN=(); NOTES=(); INFO=()
 repair() { [ "${HEALTH_NO_REPAIR:-}" != 1 ]; }
 val() { grep -E "^$1=" "$ENVF" 2>/dev/null | tail -1 | cut -d= -f2-; }
 code() { curl -s -o /dev/null -m 15 -w '%{http_code}' "$@" 2>/dev/null; }
@@ -72,6 +72,51 @@ if [ -n "$SK" ]; then
   [ "$c" = 200 ] || { bad "Stripe refused the key (answer $c): customers cannot pay by card"; OPEN+=("check the key in the Stripe dashboard"); }
 fi
 
+# 6b. one order of our own, the way a guest's order goes: dishes, prices, pickup time, the order record and Stripe's
+#     payment page. The server takes it away again itself (no order number used, nothing to the kitchen, no mail).
+HK=$(printf 'morning-check' | openssl dgst -sha256 -hmac "$(val SECRET)" 2>/dev/null | awk '{print $NF}')
+order_test() { curl -s -m 40 -X POST -H "X-Health-Check: $HK" "http://127.0.0.1:$PORT/api/health/order-test"; }
+field() { python3 -c 'import sys,json
+try: d=json.load(sys.stdin)
+except Exception: d={}
+v=d.get(sys.argv[1]); print("" if v is None else v)' "$1" 2>/dev/null; }
+if [ "$ENV_OK" = 1 ] && [ -n "$HK" ]; then
+  T=$(order_test)
+  if [ "$(echo "$T" | field ok)" != True ] && [ -z "$(echo "$T" | field skipped)" ]; then sleep 20; T=$(order_test); fi   # once more before calling it a fault
+  if [ "$(echo "$T" | field ok)" = True ]; then
+    ORDER_TEST="a test order ($(echo "$T" | field dish), $(echo "$T" | field total) kr, pickup $(echo "$T" | field pickup)) reached Stripe's payment page and was removed again"
+    N=$(echo "$T" | field note); [ -n "$N" ] && NOTES+=("$N")
+  elif [ -n "$(echo "$T" | field skipped)" ]; then
+    NOTES+=("no test order was placed: $(echo "$T" | field skipped)")
+  else
+    E=$(echo "$T" | field error)
+    bad "a test order could not be placed: ${E:-the server gave no usable answer}"
+    OPEN+=("guests probably cannot order or pay right now: try an order on $SITE/bestall and read journalctl -u ichiban")
+  fi
+fi
+
+# 6c. yesterday's guests who started an order and did not pay, and orders the site turned away (why, not who)
+ABANDONED=$(python3 - "$ROOT/data/orders.json" <<'PY' 2>/dev/null
+import sys,json,datetime
+y=(datetime.datetime.now().astimezone()-datetime.timedelta(days=1)).date()
+for o in json.load(open(sys.argv[1])):
+    try: t=datetime.datetime.fromisoformat(o['createdAt'].replace('Z','+00:00')).astimezone()
+    except Exception: continue
+    if t.date()!=y or o.get('paid') or str(o.get('note','')).startswith('TEST'): continue
+    if [e.get('ev') for e in o.get('events',[])]!=['awaiting_payment']: continue
+    print('%s, %s kr, %d dishes%s' % (t.strftime('%H:%M'), o.get('total'), sum(l.get('qty',1) for l in o.get('lines',[])), ', with a note to the kitchen' if o.get('note') else ''))
+PY
+)
+if [ -n "$ABANDONED" ]; then
+  INFO+=("$(echo "$ABANDONED" | wc -l | tr -d ' ') guest(s) started an order yesterday and did not pay (the kitchen never saw these):")
+  while IFS= read -r l; do INFO+=("    $l"); done <<< "$ABANDONED"
+fi
+REFUSED=$(journalctl -u ichiban --since yesterday --until today --no-pager -o cat 2>/dev/null | grep -o 'ORDER refused: .*' | sed 's/^ORDER refused: //' | sort | uniq -c | sort -rn | head -8)
+if [ -n "$REFUSED" ]; then
+  INFO+=("orders the site turned away yesterday (times, reason):")
+  while IFS= read -r l; do INFO+=("    $l"); done <<< "$REFUSED"
+fi
+
 # 7. room on the disk, data files readable, the till registered for the alarm
 USED=$(df --output=pcent "$ROOT" | tail -1 | tr -dc 0-9)
 [ "${USED:-0}" -lt 90 ] || { bad "disk is ${USED}% full"; OPEN+=("free space on the server"); }
@@ -111,9 +156,10 @@ done
 # report
 NOW=$(date '+%Y-%m-%d %H:%M')
 if [ ${#PROBLEMS[@]} -eq 0 ]; then
-  echo "HEALTH ok $NOW${NOTES[*]:+ — notes: ${NOTES[*]}}"
-  [ "${HEALTH_FORCE_MAIL:-}" = 1 ] || exit 0
+  echo "HEALTH ok $NOW${ORDER_TEST:+ — $ORDER_TEST}${NOTES[*]:+ — notes: ${NOTES[*]}}"
+  [ "${HEALTH_FORCE_MAIL:-}" = 1 ] || [ ${#INFO[@]} -gt 0 ] || exit 0
   SUBJECT="Ichiban morgonkoll $NOW: allt fungerar"
+  [ ${#INFO[@]} -gt 0 ] && SUBJECT="Ichiban morgonkoll $NOW: allt fungerar, men titta på gårdagens beställningar"
 elif [ ${#OPEN[@]} -eq 0 ]; then
   SUBJECT="Ichiban morgonkoll $NOW: fel hittat och åtgärdat"
 else
@@ -124,7 +170,9 @@ BODY="Morning check $NOW (server time)"$'\n'
 [ ${#FIXED[@]} -gt 0 ] && BODY+=$'\nRepaired automatically:\n'"$(printf ' - %s\n' "${FIXED[@]}")"$'\n'
 [ ${#OPEN[@]} -gt 0 ] && BODY+=$'\nNOT repaired, needs a person:\n'"$(printf ' - %s\n' "${OPEN[@]}")"$'\n'
 [ ${#NOTES[@]} -gt 0 ] && BODY+=$'\nNotes:\n'"$(printf ' - %s\n' "${NOTES[@]}")"$'\n'
-[ ${#PROBLEMS[@]} -eq 0 ] && BODY+=$'\nSettings, services, site (inside and outside), menu, card payment, Stripe key, disk, data files, what the apps call on both server names, and the store links: all fine.\n'
+[ ${#INFO[@]} -gt 0 ] && BODY+=$'\nYesterday:\n'"$(printf ' %s\n' "${INFO[@]}")"$'\n'
+[ -n "${ORDER_TEST:-}" ] && BODY+=$'\nOrder test: '"$ORDER_TEST"$'.\n'
+[ ${#PROBLEMS[@]} -eq 0 ] && BODY+=$'\nSettings, services, site (inside and outside), menu, card payment, Stripe key, a test order, disk, data files, what the apps call on both server names, and the store links: all fine.\n'
 echo "HEALTH $SUBJECT"; echo "$BODY"
 TO=$(val NOTIFY_EMAIL); FROM=$(val MAIL_FROM); RK=$(val RESEND_API_KEY)
 if [ -n "$TO" ] && [ -n "$RK" ]; then

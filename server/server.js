@@ -1454,6 +1454,42 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // The morning check's own order (scripts/healthcheck.sh). It goes the way a guest's order goes — dishes, prices,
+    // pickup time, the order record, Stripe's payment page — and is taken away again before this request answers:
+    // no order number is used up, the kitchen never hears of it, nothing is mailed. Only the server's own check can
+    // call it (a key derived from SECRET); to everybody else the address does not exist.
+    if (p === '/api/health/order-test' && req.method === 'POST') {
+      const key = crypto.createHmac('sha256', SECRET).update('morning-check').digest('hex');
+      const got = String(req.headers['x-health-check'] || '');
+      if (got.length !== key.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(key))) return sendJson(res, 404, { error: 'Not found' });
+      if (settings.orderingPaused) return sendJson(res, 200, { ok: false, skipped: 'online ordering is paused' });
+      // without card payment an order goes straight to the kitchen: never make a test order then
+      if (!ONLINE_PAYMENT) return sendJson(res, 200, { ok: false, skipped: 'card payment is off' });
+      const day = pickupSlots()[0];
+      if (!day) return sendJson(res, 200, { ok: false, skipped: 'no pickup time today or tomorrow (closed)' });
+      const dish = Object.values(ITEM_INDEX).filter((it) => { const o = ov(String(it.id)); return !o.hidden && !o.soldOut && (o.price != null ? o.price : it.price) >= 3; })
+        .sort((a, b) => a.price - b.price)[0];
+      if (!dish) return sendJson(res, 200, { ok: false, error: 'no dish on the menu can be ordered' });
+      const counterBefore = loadJson('order-counter.json', {});
+      let order = null; const out = { ok: false, dish: dish.name, pickup: `${day.date} ${day.slots[0]}` };
+      try {
+        order = createOrder({ name: 'Morgonkoll (test)', phone: '031831786', email: 'morgonkoll@ichiban.biz', note: 'TEST - automatic morning check, not a real order',
+          pickupDate: day.date, pickupTime: day.slots[0], items: [{ id: dish.id, qty: 1 }], serviceType: 'pickup', paymentMethod: 'online', lang: 'sv' }, { headers: {}, socket: req.socket });
+        out.total = order.total;
+        if (order.status !== 'pending_payment') throw new Error('the order did not wait for payment (status ' + order.status + ')');
+        const session = await createCheckoutSession(order, BASE_URL);
+        if (!/^https:\/\//.test(session.url || '')) throw new Error('Stripe gave no payment page');
+        out.ok = true;
+        try { await stripeRequest('POST', `/v1/checkout/sessions/${session.id}/expire`, {}); } catch (e) { out.note = 'the test payment page was left to expire by itself: ' + e.message; }
+      } catch (e) { out.error = e.message; }
+      if (order) { // take it away again, whatever happened
+        const i = orders.indexOf(order); if (i >= 0) orders.splice(i, 1);
+        saveJson('orders.json', orders);
+        saveJson('order-counter.json', counterBefore);
+      }
+      console.log('HEALTH order test: ' + (out.ok ? 'ok' : 'FAILED ' + (out.error || '')));
+      return sendJson(res, 200, out);
+    }
     if (p === '/api/orders' && req.method === 'POST') {
       if (rateLimited(req, RATE_MAX)) return sendJson(res, 429, { error: 'För många försök — vänta en stund.' });
       if (settings.orderingPaused) return sendJson(res, 503, { error: settings.pauseMessage || 'Vi tar tyvärr inte emot beställningar just nu — ring oss på 031-83 17 86.' });

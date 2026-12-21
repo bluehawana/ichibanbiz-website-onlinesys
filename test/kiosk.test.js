@@ -308,3 +308,24 @@ test('sold-out dishes, an empty cart and a paused restaurant are refused; "switc
   assert.equal((await req('/api/kiosk/config', { cookie: pass })).status, 401);
   assert.equal((await order({})).status, 401);
 });
+
+test("the morning check's own order goes through Stripe and leaves nothing behind", async () => {
+  const key = crypto.createHmac('sha256', 'k'.repeat(24)).update('morning-check').digest('hex');
+  const call = (k) => fetch(B + '/api/health/order-test', { method: 'POST', headers: k ? { 'X-Health-Check': k } : {} });
+  assert.equal((await call()).status, 404, 'nobody else can call it');
+  assert.equal((await call('x'.repeat(64))).status, 404);
+  const read = (f) => { try { return fs.readFileSync(path.join(tmpData, f), 'utf8'); } catch { return ''; } };
+  const before = { orders: JSON.parse(read('orders.json') || '[]').length, counter: read('order-counter.json'), kitchen: (await kitchen()).length, sessions: sessions.size };
+  const r = await (await call(key)).json();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.total > 0 && r.dish && r.pickup);
+  assert.equal(sessions.size, before.sessions + 1, 'a real payment page was asked for');
+  assert.equal([...sessions.values()].pop().status, 'expired', 'and closed again');
+  assert.equal(JSON.parse(read('orders.json') || '[]').length, before.orders, 'the order is gone');
+  assert.equal(read('order-counter.json'), before.counter, 'no order number was used up');
+  assert.equal((await kitchen()).length, before.kitchen, 'the kitchen never saw it');
+  // while ordering is paused the check does not try
+  await post('/api/admin/pause', { paused: true }, adm);
+  assert.match((await (await call(key)).json()).skipped, /paused/);
+  await post('/api/admin/pause', { paused: false }, adm);
+});
