@@ -193,11 +193,17 @@ test('stripe webhook: bad signature rejected, good signature accepted', async ()
   assert.equal(second.status, 200);
 });
 
-test('pickup times are on the hour and half hour only', async () => {
+test('pickup times are on the hour and half hour, and the last one is 20 minutes before closing', async () => {
   const days = (await (await fetch(B + '/api/pickup-slots')).json()).days;
-  const all = days.flatMap((d) => d.slots);
-  assert.ok(all.length > 0, 'some pickup times exist');
-  for (const t of all) assert.match(t, /^\d\d:(00|30)$/, `pickup time ${t}`);
+  assert.ok(days.flatMap((d) => d.slots).length > 0, 'some pickup times exist');
+  for (const d of days) {
+    const dow = new Date(d.date + 'T12:00:00').getDay();
+    const last = [0, 5, 6].includes(dow) ? '20:40' : '19:40'; // closes 21:00 Friday to Sunday, 20:00 otherwise
+    assert.ok(d.slots.every((t) => t <= last), `no pickup after ${last} on ${d.date}: ${d.slots.slice(-2)}`);
+    // the last time of a whole day is on offer (today's list may already be shorter, or empty late in the evening)
+    if (d !== days[0] || d.slots.length > 6) assert.equal(d.slots[d.slots.length - 1], last, `last pickup on ${d.date}`);
+    for (const t of d.slots.slice(0, -1)) assert.match(t, /^\d\d:(00|30)$/, `pickup time ${t}`);
+  }
 });
 
 // ---------------------------------------------------------------- bookings

@@ -83,6 +83,9 @@ const SLOT_STEP_MIN = 15;   // table bookings
 const PICKUP_STEP_MIN = 30; // pickup times: on the hour and half hour (11:30, 12:00, 12:30 …), easier to pick
 const MIN_LEAD_MIN = 40; // minimum preparation time (as on Wix: the kitchen needs 40 minutes)
 const MIN_PREP_AFTER_PAY_MIN = 30; // the kitchen always gets 30 minutes from the moment the payment is in
+const LAST_PICKUP_BEFORE_CLOSE_MIN = 20; // the last pickup of the day is 20 minutes before closing (closes 20:00 -> 19:40)
+// the day's last pickup time: the end of the ordering hours, but never later than 20 minutes before closing
+function lastPickupMin(dow) { return Math.min(orderHours(dow)[1], openHours(dow)[1] - LAST_PICKUP_BEFORE_CLOSE_MIN); }
 
 // table bookings: how many guests can sit at once, and how long a table is held
 const MAX_CONCURRENT_GUESTS = parseInt(process.env.MAX_CONCURRENT_GUESTS || '40', 10);
@@ -381,14 +384,16 @@ function fmt2(n) { return String(n).padStart(2, '0'); }
 function slotsForDate(date, now) {
   const dow = date.getDay();
   if (closureFor(isoDate(date)) || closedDay(dow)) return []; // closed that day: no pickup at all
-  const [open, close] = orderHours(dow);
+  const open = orderHours(dow)[0], close = lastPickupMin(dow);
   const isToday = date.toDateString() === now.toDateString();
   const earliest = isToday ? (now.getHours() * 60 + now.getMinutes() + MIN_LEAD_MIN) : 0;
   const out = [];
-  // first slot = the window's start rounded up to a half hour; the last slot is at or before the window's end
+  // first slot = the window's start rounded up to a half hour; the last slot is at or before the day's last pickup time
   for (let m = Math.ceil(open / PICKUP_STEP_MIN) * PICKUP_STEP_MIN; m <= close; m += PICKUP_STEP_MIN) {
     if (m >= earliest) out.push(fmt2(Math.floor(m / 60)) + ':' + fmt2(m % 60));
   }
+  // the last pickup time itself is offered too when it is not on a half hour (19:40 after 19:30)
+  if (close % PICKUP_STEP_MIN && close > open && close >= earliest) out.push(fmt2(Math.floor(close / 60)) + ':' + fmt2(close % 60));
   return out;
 }
 function pickupSlots() {
@@ -828,8 +833,9 @@ function ensurePrepTime(o, now) {
   const chosen = Number(o.pickup.time.slice(0, 2)) * 60 + Number(o.pickup.time.slice(3));
   const earliest = now.getHours() * 60 + now.getMinutes() + MIN_PREP_AFTER_PAY_MIN;
   if (chosen >= earliest) return false;
-  const m = Math.ceil(earliest / PICKUP_STEP_MIN) * PICKUP_STEP_MIN;
-  if (m > orderHours(now.getDay())[1]) return false; // never past the last pickup time of the day
+  let m = Math.ceil(earliest / PICKUP_STEP_MIN) * PICKUP_STEP_MIN;
+  const last = lastPickupMin(now.getDay());
+  if (m > last) { if (earliest > last) return false; m = last; } // never past the last pickup time of the day
   o.pickup = { ...o.pickup, time: fmt2(Math.floor(m / 60)) + ':' + fmt2(m % 60), movedFrom: o.pickup.time };
   return true;
 }
